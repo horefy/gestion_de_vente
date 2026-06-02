@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
 import {
   LayoutDashboard,
@@ -23,12 +24,10 @@ import {
   Store,
   Image as ImageIcon,
   Tag,
-  Layers,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -72,6 +71,8 @@ type SellerTab = 'overview' | 'products' | 'orders' | 'settings';
 interface SellerInfo {
   id: string;
   shopName: string;
+  description?: string;
+  logo?: string;
   rating: number;
   totalSales: number;
   isApproved: boolean;
@@ -114,11 +115,14 @@ interface SellerProduct {
   id: string;
   name: string;
   slug: string;
+  description?: string;
+  shortDesc?: string;
   price: number;
   comparePrice?: number;
   images: string;
   isActive: boolean;
   isFeatured: boolean;
+  isDigital: boolean;
   sku: string;
   tags: string;
   rating: number;
@@ -159,12 +163,16 @@ interface Category {
 // ============================================
 // HELPERS
 // ============================================
-function formatCurrency(amount: number) {
+function formatCurrency(amount: number, lang: 'fr' | 'en') {
+  if (lang === 'fr') {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(amount);
+  }
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 }
 
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('en-US', {
+function formatDate(dateStr: string, lang: 'fr' | 'en') {
+  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+  return new Date(dateStr).toLocaleDateString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -174,7 +182,7 @@ function formatDate(dateStr: string) {
 function getStatusColor(status: string) {
   switch (status) {
     case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-    case 'CONFIRMED': return 'bg-blue-100 text-blue-800 border-blue-200';
+    case 'CONFIRMED': return 'bg-teal-100 text-teal-800 border-teal-200';
     case 'PROCESSING': return 'bg-purple-100 text-purple-800 border-purple-200';
     case 'SHIPPED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     case 'DELIVERED': return 'bg-green-100 text-green-800 border-green-200';
@@ -250,7 +258,7 @@ function StatCard({
 }) {
   const colorMap: Record<string, string> = {
     emerald: 'bg-emerald-50 text-emerald-600',
-    blue: 'bg-blue-50 text-blue-600',
+    teal: 'bg-teal-50 text-teal-600',
     purple: 'bg-purple-50 text-purple-600',
     orange: 'bg-orange-50 text-orange-600',
     green: 'bg-green-50 text-green-600',
@@ -278,7 +286,7 @@ function StatCard({
 // MAIN COMPONENT
 // ============================================
 export default function SellerDashboard() {
-  const { user, navigate } = useStore();
+  const { user, navigate, language } = useStore();
   const [activeTab, setActiveTab] = useState<SellerTab>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -312,13 +320,24 @@ export default function SellerDashboard() {
     isActive: true,
   });
 
+  // Delete confirmation
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingProduct, setDeletingProduct] = useState<SellerProduct | null>(null);
+
+  // Shorthand
+  const fmt = (amount: number) => formatCurrency(amount, language);
+  const fmtDate = (dateStr: string) => formatDate(dateStr, language);
+  const tr = (key: string) => t(key, language);
+
   // Fetch dashboard data
   const fetchDashboard = useCallback(async () => {
     try {
       const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/seller/dashboard', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers,
       });
       const data = await res.json();
       if (data.success && data.data) {
@@ -334,9 +353,11 @@ export default function SellerDashboard() {
   const fetchProducts = useCallback(async () => {
     try {
       const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/seller/products', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers,
       });
       const data = await res.json();
       if (data.success && data.data) {
@@ -350,9 +371,11 @@ export default function SellerDashboard() {
   const fetchSellerOrders = useCallback(async () => {
     try {
       const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/seller/orders', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers,
       });
       const data = await res.json();
       if (data.success) {
@@ -361,22 +384,13 @@ export default function SellerDashboard() {
     } catch { /* silent */ }
   }, []);
 
-  // Fetch categories
-  const fetchCategories = useCallback(async () => {
-    try {
-      const res = await fetch('/api/categories', { credentials: 'include' });
-      const data = await res.json();
-      if (data.success && data.data) {
-        setCategories(data.data.map((c: Category) => ({ id: c.id, name: c.name, slug: c.slug })));
-      }
-    } catch { /* silent */ }
-  }, []);
-
+  // Initial data load
   useEffect(() => {
     let cancelled = false;
     async function loadAll() {
       const token = localStorage.getItem('marketzone_auth_token');
-      const authHeaders = (token ? { 'x-auth-token': token } : {}) as Record<string, string>;
+      const authHeaders: Record<string, string> = {};
+      if (token) authHeaders['x-auth-token'] = token;
       const [dashboardRes, productsRes, ordersRes, categoriesRes] = await Promise.all([
         fetch('/api/seller/dashboard', { credentials: 'include', headers: authHeaders }),
         fetch('/api/seller/products', { credentials: 'include', headers: authHeaders }),
@@ -507,6 +521,26 @@ export default function SellerDashboard() {
     } catch { /* silent */ }
   };
 
+  const deleteProduct = async () => {
+    if (!deletingProduct) return;
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch(`/api/seller/products/${deletingProduct.id}`, {
+        method: 'DELETE',
+        headers,
+        credentials: 'include',
+      });
+      if (res.ok) {
+        fetchProducts();
+        fetchDashboard();
+      }
+    } catch { /* silent */ }
+    setDeleteDialogOpen(false);
+    setDeletingProduct(null);
+  };
+
   // Order status update
   const updateOrderItemStatus = async (orderId: string, status: string) => {
     try {
@@ -535,10 +569,20 @@ export default function SellerDashboard() {
 
   // Nav items
   const navItems: { key: SellerTab; icon: React.ReactNode; label: string }[] = [
-    { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: 'Overview' },
-    { key: 'products', icon: <Package className="size-4" />, label: 'Products' },
-    { key: 'orders', icon: <ShoppingBag className="size-4" />, label: 'Orders' },
-    { key: 'settings', icon: <Settings className="size-4" />, label: 'Settings' },
+    { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: tr('seller.overview') },
+    { key: 'products', icon: <Package className="size-4" />, label: tr('seller.products') },
+    { key: 'orders', icon: <ShoppingBag className="size-4" />, label: tr('seller.orders') },
+    { key: 'settings', icon: <Settings className="size-4" />, label: tr('seller.settings') },
+  ];
+
+  // Status options for dropdown
+  const statusOptions = [
+    { value: 'PENDING', label: tr('status.PENDING') },
+    { value: 'CONFIRMED', label: tr('status.CONFIRMED') },
+    { value: 'PROCESSING', label: tr('status.PROCESSING') },
+    { value: 'SHIPPED', label: tr('status.SHIPPED') },
+    { value: 'DELIVERED', label: tr('status.DELIVERED') },
+    { value: 'CANCELLED', label: tr('status.CANCELLED') },
   ];
 
   // ============================================
@@ -573,22 +617,43 @@ export default function SellerDashboard() {
       {/* Welcome */}
       <div>
         <h2 className="text-2xl font-bold">
-          Welcome, <span className="text-emerald-600">{seller?.shopName || 'Seller'}</span>! 🏪
+          {tr('seller.welcome')}, <span className="text-emerald-600">{seller?.shopName || tr('seller.yourShop')}</span> !
         </h2>
-        <p className="text-muted-foreground mt-1">Here&apos;s your shop performance overview.</p>
+        <p className="text-muted-foreground mt-1">{tr('seller.overviewDesc')}</p>
         {seller && !seller.isApproved && (
           <div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800 flex items-center gap-2">
-            <Clock className="size-4" /> Your seller account is pending approval.
+            <Clock className="size-4" /> {tr('seller.pendingApprovalMsg')}
           </div>
         )}
       </div>
 
       {/* Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={<DollarSign className="size-5" />} label="Total Revenue" value={formatCurrency(stats?.totalRevenue || 0)} color="emerald" />
-        <StatCard icon={<ShoppingBag className="size-5" />} label="Total Orders" value={stats?.totalOrders || 0} color="blue" />
-        <StatCard icon={<Package className="size-5" />} label="Total Products" value={stats?.totalProducts || 0} subtitle={`${stats?.activeProducts || 0} active`} color="purple" />
-        <StatCard icon={<Clock className="size-5" />} label="Pending Orders" value={stats?.pendingOrders || 0} color="orange" />
+        <StatCard
+          icon={<DollarSign className="size-5" />}
+          label={tr('seller.totalRevenue')}
+          value={fmt(stats?.totalRevenue || 0)}
+          color="emerald"
+        />
+        <StatCard
+          icon={<ShoppingBag className="size-5" />}
+          label={tr('seller.totalOrders')}
+          value={stats?.totalOrders || 0}
+          color="teal"
+        />
+        <StatCard
+          icon={<Package className="size-5" />}
+          label={tr('seller.totalProducts')}
+          value={stats?.totalProducts || 0}
+          subtitle={`${stats?.activeProducts || 0} ${tr('seller.activeCount')}`}
+          color="purple"
+        />
+        <StatCard
+          icon={<Clock className="size-5" />}
+          label={tr('seller.pendingOrders')}
+          value={stats?.pendingOrders || 0}
+          color="orange"
+        />
       </div>
 
       {/* Revenue Chart */}
@@ -596,7 +661,7 @@ export default function SellerDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="size-5 text-emerald-600" /> Revenue by Product
+              <BarChart3 className="size-5 text-emerald-600" /> {tr('seller.revenueByProduct')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -605,8 +670,8 @@ export default function SellerDashboard() {
                 <BarChart data={revenueChartData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v}`} />
-                  <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                  <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v} €` : `$${v}`} />
+                  <Tooltip formatter={(value: number) => fmt(value)} />
                   <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -619,25 +684,29 @@ export default function SellerDashboard() {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">Recent Orders</CardTitle>
+            <CardTitle className="text-lg">{tr('seller.recentOrders')}</CardTitle>
             <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('orders')}>
-              View All <ChevronRight className="size-4 ml-1" />
+              {tr('seller.viewAll')} <ChevronRight className="size-4 ml-1" />
             </Button>
           </div>
         </CardHeader>
         <CardContent>
           {recentOrders.length === 0 ? (
-            <EmptyState icon={<ShoppingBag className="size-12" strokeWidth={1} />} title="No orders yet" description="Orders for your products will appear here." />
+            <EmptyState
+              icon={<ShoppingBag className="size-12" strokeWidth={1} />}
+              title={tr('seller.noOrders')}
+              description={tr('seller.noOrdersDesc')}
+            />
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Qty</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{tr('seller.product')}</TableHead>
+                    <TableHead>{tr('seller.customer')}</TableHead>
+                    <TableHead>{tr('seller.qty')}</TableHead>
+                    <TableHead>{tr('seller.total')}</TableHead>
+                    <TableHead>{tr('seller.status')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -646,9 +715,11 @@ export default function SellerDashboard() {
                       <TableCell className="font-medium max-w-[200px] truncate">{item.productName}</TableCell>
                       <TableCell className="text-muted-foreground">{item.order?.user?.name || '—'}</TableCell>
                       <TableCell>{item.quantity}</TableCell>
-                      <TableCell className="font-medium">{formatCurrency(item.totalPrice)}</TableCell>
+                      <TableCell className="font-medium">{fmt(item.totalPrice)}</TableCell>
                       <TableCell>
-                        <Badge className={`${getStatusColor(item.status)} border text-xs`}>{item.status}</Badge>
+                        <Badge className={`${getStatusColor(item.status)} border text-xs`}>
+                          {tr(`status.${item.status}`)}
+                        </Badge>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -664,7 +735,7 @@ export default function SellerDashboard() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
-              <TrendingUp className="size-5 text-emerald-600" /> Top Selling Products
+              <TrendingUp className="size-5 text-emerald-600" /> {tr('seller.topProducts')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -675,15 +746,19 @@ export default function SellerDashboard() {
                   <div key={product.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
                     <span className="text-sm font-bold text-emerald-600 w-6 text-center">#{idx + 1}</span>
                     <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden shrink-0">
-                      {imgs[0] ? <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" /> : (
-                        <div className="w-full h-full flex items-center justify-center"><Package className="size-4 text-muted-foreground" /></div>
+                      {imgs[0] ? (
+                        <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Package className="size-4 text-muted-foreground" />
+                        </div>
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{product.name}</p>
-                      <p className="text-xs text-muted-foreground">{product.totalQuantity || 0} sold</p>
+                      <p className="text-xs text-muted-foreground">{product.totalQuantity || 0} {tr('seller.sold')}</p>
                     </div>
-                    <span className="font-semibold text-sm text-emerald-700">{formatCurrency(product.totalRevenue || 0)}</span>
+                    <span className="font-semibold text-sm text-emerald-700">{fmt(product.totalRevenue || 0)}</span>
                   </div>
                 );
               })}
@@ -701,20 +776,20 @@ export default function SellerDashboard() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Products</h2>
-          <p className="text-muted-foreground">{products.length} products listed</p>
+          <h2 className="text-2xl font-bold">{tr('seller.products')}</h2>
+          <p className="text-muted-foreground">{products.length} {tr('seller.productsListed')}</p>
         </div>
         <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddProduct}>
-          <Plus className="size-4 mr-2" /> Add Product
+          <Plus className="size-4 mr-2" /> {tr('seller.addProduct')}
         </Button>
       </div>
 
       {products.length === 0 ? (
         <EmptyState
           icon={<Package className="size-16" strokeWidth={1} />}
-          title="No products yet"
-          description="Start adding products to your shop."
-          actionLabel="Add Product"
+          title={tr('seller.noProducts')}
+          description={tr('seller.noProductsDesc')}
+          actionLabel={tr('seller.addProduct')}
           onAction={openAddProduct}
         />
       ) : (
@@ -724,12 +799,12 @@ export default function SellerDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Stock</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead>{tr('seller.product')}</TableHead>
+                    <TableHead>{tr('seller.category')}</TableHead>
+                    <TableHead>{tr('seller.price')}</TableHead>
+                    <TableHead>{tr('seller.stock')}</TableHead>
+                    <TableHead>{tr('seller.status')}</TableHead>
+                    <TableHead className="text-right">{tr('seller.actions')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -741,8 +816,12 @@ export default function SellerDashboard() {
                         <TableCell>
                           <div className="flex items-center gap-3">
                             <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden shrink-0">
-                              {imgs[0] ? <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" /> : (
-                                <div className="w-full h-full flex items-center justify-center"><Package className="size-4 text-muted-foreground" /></div>
+                              {imgs[0] ? (
+                                <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center">
+                                  <Package className="size-4 text-muted-foreground" />
+                                </div>
                               )}
                             </div>
                             <div className="min-w-0">
@@ -754,9 +833,9 @@ export default function SellerDashboard() {
                         <TableCell className="text-muted-foreground">{product.category?.name || '—'}</TableCell>
                         <TableCell>
                           <div>
-                            <span className="font-medium">{formatCurrency(product.price)}</span>
+                            <span className="font-medium">{fmt(product.price)}</span>
                             {product.comparePrice && product.comparePrice > product.price && (
-                              <span className="text-xs text-muted-foreground line-through ml-1">{formatCurrency(product.comparePrice)}</span>
+                              <span className="text-xs text-muted-foreground line-through ml-1">{fmt(product.comparePrice)}</span>
                             )}
                           </div>
                         </TableCell>
@@ -767,19 +846,32 @@ export default function SellerDashboard() {
                         </TableCell>
                         <TableCell>
                           <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
-                            {product.isActive ? 'Active' : 'Inactive'}
+                            {product.isActive ? tr('common.active') : tr('common.inactive')}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="size-8" onClick={() => navigate('product', { id: product.id, slug: product.slug })}>
+                            <Button variant="ghost" size="icon" className="size-8" onClick={() => navigate('product', { id: product.id, slug: product.slug })} title={tr('common.view')}>
                               <Eye className="size-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditProduct(product)}>
+                            <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditProduct(product)} title={tr('common.edit')}>
                               <Pencil className="size-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="size-8 text-red-600" onClick={() => toggleProductStatus(product)}>
-                              {product.isActive ? <Trash2 className="size-4" /> : <Plus className="size-4" />}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="size-8"
+                              onClick={() => {
+                                if (product.isActive) {
+                                  setDeletingProduct(product);
+                                  setDeleteDialogOpen(true);
+                                } else {
+                                  toggleProductStatus(product);
+                                }
+                              }}
+                              title={product.isActive ? tr('common.delete') : tr('seller.activeLabel')}
+                            >
+                              {product.isActive ? <Trash2 className="size-4 text-red-500" /> : <Plus className="size-4 text-emerald-500" />}
                             </Button>
                           </div>
                         </TableCell>
@@ -797,34 +889,34 @@ export default function SellerDashboard() {
       <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingProduct ? 'Edit Product' : 'Add New Product'}</DialogTitle>
+            <DialogTitle>{editingProduct ? tr('seller.editProduct') : tr('seller.addNewProduct')}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
-                <Label>Product Name *</Label>
-                <Input value={productForm.name} onChange={(e) => setProductForm(f => ({ ...f, name: e.target.value }))} placeholder="Product name" />
+                <Label>{tr('seller.productName')} *</Label>
+                <Input value={productForm.name} onChange={(e) => setProductForm(f => ({ ...f, name: e.target.value }))} placeholder={tr('seller.productName')} />
               </div>
               <div className="sm:col-span-2">
-                <Label>Description *</Label>
-                <Textarea value={productForm.description} onChange={(e) => setProductForm(f => ({ ...f, description: e.target.value }))} placeholder="Product description" rows={3} />
+                <Label>{tr('product.description')} *</Label>
+                <Textarea value={productForm.description} onChange={(e) => setProductForm(f => ({ ...f, description: e.target.value }))} placeholder={tr('seller.productDescription')} rows={3} />
               </div>
               <div className="sm:col-span-2">
-                <Label>Short Description</Label>
-                <Input value={productForm.shortDesc} onChange={(e) => setProductForm(f => ({ ...f, shortDesc: e.target.value }))} placeholder="Brief product summary" />
+                <Label>{tr('seller.shortDescription')}</Label>
+                <Input value={productForm.shortDesc} onChange={(e) => setProductForm(f => ({ ...f, shortDesc: e.target.value }))} placeholder={tr('seller.briefSummary')} />
               </div>
               <div>
-                <Label>Price *</Label>
+                <Label>{tr('seller.price')} *</Label>
                 <Input type="number" step="0.01" value={productForm.price} onChange={(e) => setProductForm(f => ({ ...f, price: e.target.value }))} placeholder="0.00" />
               </div>
               <div>
-                <Label>Compare Price</Label>
+                <Label>{tr('seller.comparePrice')}</Label>
                 <Input type="number" step="0.01" value={productForm.comparePrice} onChange={(e) => setProductForm(f => ({ ...f, comparePrice: e.target.value }))} placeholder="0.00" />
               </div>
               <div>
-                <Label>Category *</Label>
+                <Label>{tr('seller.category')} *</Label>
                 <Select value={productForm.categoryId} onValueChange={(v) => setProductForm(f => ({ ...f, categoryId: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select category" /></SelectTrigger>
+                  <SelectTrigger><SelectValue placeholder={tr('seller.selectCategory')} /></SelectTrigger>
                   <SelectContent>
                     {categories.map((cat) => (
                       <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
@@ -837,35 +929,54 @@ export default function SellerDashboard() {
                 <Input value={productForm.sku} onChange={(e) => setProductForm(f => ({ ...f, sku: e.target.value }))} placeholder="SKU-XXXX" />
               </div>
               <div className="sm:col-span-2">
-                <Label className="flex items-center gap-2"><ImageIcon className="size-4" /> Image URLs (one per line)</Label>
-                <Textarea value={productForm.images} onChange={(e) => setProductForm(f => ({ ...f, images: e.target.value }))} placeholder="https://example.com/image1.jpg&#10;https://example.com/image2.jpg" rows={3} />
+                <Label className="flex items-center gap-2"><ImageIcon className="size-4" /> {tr('seller.imageUrls')}</Label>
+                <Textarea value={productForm.images} onChange={(e) => setProductForm(f => ({ ...f, images: e.target.value }))} placeholder="https://example.com/image1.jpg" rows={3} />
               </div>
               <div className="sm:col-span-2">
-                <Label className="flex items-center gap-2"><Tag className="size-4" /> Tags (comma separated)</Label>
+                <Label className="flex items-center gap-2"><Tag className="size-4" /> {tr('seller.tagsLabel')}</Label>
                 <Input value={productForm.tags} onChange={(e) => setProductForm(f => ({ ...f, tags: e.target.value }))} placeholder="electronics, gadget, wireless" />
               </div>
-              <div className="flex items-center gap-6 sm:col-span-2">
+              <div className="flex items-center gap-6 sm:col-span-2 flex-wrap">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={productForm.isFeatured} onChange={(e) => setProductForm(f => ({ ...f, isFeatured: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
-                  <span className="text-sm">Featured</span>
+                  <span className="text-sm">{tr('seller.featured')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={productForm.isDigital} onChange={(e) => setProductForm(f => ({ ...f, isDigital: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
-                  <span className="text-sm">Digital Product</span>
+                  <span className="text-sm">{tr('seller.digitalProduct')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" checked={productForm.isActive} onChange={(e) => setProductForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
-                  <span className="text-sm">Active</span>
+                  <span className="text-sm">{tr('seller.activeLabel')}</span>
                 </label>
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setProductDialogOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setProductDialogOpen(false)}>{tr('common.cancel')}</Button>
             <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveProduct} disabled={savingProduct}>
               {savingProduct ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
-              {editingProduct ? 'Save Changes' : 'Add Product'}
+              {editingProduct ? tr('seller.saveChanges') : tr('seller.addProduct')}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{tr('common.delete')}</DialogTitle>
+          </DialogHeader>
+          <p className="text-muted-foreground">
+            {language === 'fr'
+              ? `Voulez-vous vraiment désactiver "${deletingProduct?.name || ''}" ?`
+              : `Are you sure you want to deactivate "${deletingProduct?.name || ''}"?`
+            }
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>{tr('common.cancel')}</Button>
+            <Button variant="destructive" onClick={deleteProduct}>{tr('common.confirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -878,12 +989,16 @@ export default function SellerDashboard() {
   const renderOrders = () => (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">Orders</h2>
-        <p className="text-muted-foreground">{sellerOrders.length} order items</p>
+        <h2 className="text-2xl font-bold">{tr('seller.orders')}</h2>
+        <p className="text-muted-foreground">{sellerOrders.length} {tr('seller.orderItems')}</p>
       </div>
 
       {sellerOrders.length === 0 ? (
-        <EmptyState icon={<ShoppingBag className="size-16" strokeWidth={1} />} title="No orders yet" description="Orders for your products will appear here." />
+        <EmptyState
+          icon={<ShoppingBag className="size-16" strokeWidth={1} />}
+          title={tr('seller.noOrders')}
+          description={tr('seller.noOrdersDesc')}
+        />
       ) : (
         <Card>
           <CardContent className="p-0">
@@ -891,13 +1006,13 @@ export default function SellerDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Order</TableHead>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Qty</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Order Status</TableHead>
-                    <TableHead>Item Status</TableHead>
+                    <TableHead>{tr('seller.order')}</TableHead>
+                    <TableHead>{tr('seller.product')}</TableHead>
+                    <TableHead>{tr('seller.customer')}</TableHead>
+                    <TableHead>{tr('seller.qty')}</TableHead>
+                    <TableHead>{tr('seller.total')}</TableHead>
+                    <TableHead>{tr('seller.orderStatus')}</TableHead>
+                    <TableHead>{tr('seller.itemStatus')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -906,7 +1021,7 @@ export default function SellerDashboard() {
                       <TableCell>
                         <div>
                           <p className="font-medium text-sm text-emerald-700">{item.order?.orderNumber || '—'}</p>
-                          <p className="text-xs text-muted-foreground">{formatDate(item.createdAt)}</p>
+                          <p className="text-xs text-muted-foreground">{fmtDate(item.createdAt)}</p>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -915,10 +1030,10 @@ export default function SellerDashboard() {
                       </TableCell>
                       <TableCell className="text-muted-foreground text-sm">{item.order?.user?.name || '—'}</TableCell>
                       <TableCell>{item.quantity}</TableCell>
-                      <TableCell className="font-medium">{formatCurrency(item.totalPrice)}</TableCell>
+                      <TableCell className="font-medium">{fmt(item.totalPrice)}</TableCell>
                       <TableCell>
                         <Badge className={`${getStatusColor(item.order?.status || 'PENDING')} border text-xs`}>
-                          {item.order?.status || 'PENDING'}
+                          {tr(`status.${item.order?.status || 'PENDING'}`)}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -928,16 +1043,13 @@ export default function SellerDashboard() {
                             if (item.order?.id) updateOrderItemStatus(item.order.id, value);
                           }}
                         >
-                          <SelectTrigger className="w-32 h-8 text-xs">
+                          <SelectTrigger className="w-36 h-8 text-xs">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="PENDING">Pending</SelectItem>
-                            <SelectItem value="CONFIRMED">Confirmed</SelectItem>
-                            <SelectItem value="PROCESSING">Processing</SelectItem>
-                            <SelectItem value="SHIPPED">Shipped</SelectItem>
-                            <SelectItem value="DELIVERED">Delivered</SelectItem>
-                            <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                            {statusOptions.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </TableCell>
@@ -957,27 +1069,27 @@ export default function SellerDashboard() {
   // ============================================
   const renderSettings = () => (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold">Shop Settings</h2>
+      <h2 className="text-2xl font-bold">{tr('seller.shopSettings')}</h2>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Shop Info */}
         <Card className="lg:col-span-1">
           <CardContent className="p-6 flex flex-col items-center text-center">
-            <div className="size-20 rounded-xl bg-emerald-50 flex items-center justify-center mb-4">
-              {seller?.shopName ? (
-                <Store className="size-10 text-emerald-600" />
+            <div className="size-20 rounded-xl bg-emerald-50 flex items-center justify-center mb-4 overflow-hidden">
+              {seller?.logo ? (
+                <img src={seller.logo} alt={seller.shopName} className="w-full h-full object-cover" />
               ) : (
-                <Store className="size-10 text-muted-foreground" />
+                <Store className="size-10 text-emerald-600" />
               )}
             </div>
-            <h3 className="text-lg font-bold">{seller?.shopName || 'Your Shop'}</h3>
+            <h3 className="text-lg font-bold">{seller?.shopName || tr('seller.yourShop')}</h3>
             <div className="flex items-center gap-1 mt-1">
-              <span className="text-yellow-500">★</span>
+              <span className="text-yellow-500">&#9733;</span>
               <span className="text-sm text-muted-foreground">{seller?.rating?.toFixed(1) || '0.0'}</span>
-              <span className="text-xs text-muted-foreground">• {seller?.totalSales || 0} sales</span>
+              <span className="text-xs text-muted-foreground">&#8226; {seller?.totalSales || 0} {tr('seller.sales')}</span>
             </div>
             <Badge className={`mt-2 ${seller?.isApproved ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border`}>
-              {seller?.isApproved ? 'Approved' : 'Pending Approval'}
+              {seller?.isApproved ? tr('seller.approved') : tr('seller.pendingApproval')}
             </Badge>
           </CardContent>
         </Card>
@@ -985,33 +1097,30 @@ export default function SellerDashboard() {
         {/* Settings Form */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Shop Details</CardTitle>
+            <CardTitle>{tr('seller.shopDetails')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <Label>Shop Name</Label>
+                <Label>{tr('seller.shopName')}</Label>
                 <Input value={seller?.shopName || ''} disabled className="bg-muted" />
               </div>
               <div>
-                <Label>Owner Email</Label>
+                <Label>{tr('seller.ownerEmail')}</Label>
                 <Input value={user?.email || ''} disabled className="bg-muted" />
               </div>
               <div className="sm:col-span-2">
-                <Label>Shop Description</Label>
-                <Textarea placeholder="Describe your shop..." rows={3} />
+                <Label>{tr('seller.shopDescriptionLabel')}</Label>
+                <Textarea value={seller?.description || ''} disabled className="bg-muted" rows={3} />
               </div>
               <div className="sm:col-span-2">
-                <Label>Shop Logo URL</Label>
-                <Input placeholder="https://example.com/logo.png" />
+                <Label>{tr('seller.shopLogoUrl')}</Label>
+                <Input value={seller?.logo || ''} disabled className="bg-muted" />
               </div>
               <div className="sm:col-span-2">
-                <Label>Shop Banner URL</Label>
-                <Input placeholder="https://example.com/banner.png" />
+                <Label>{tr('seller.shopBannerUrl')}</Label>
+                <Input disabled className="bg-muted" />
               </div>
-            </div>
-            <div className="flex gap-2 pt-2">
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">Save Settings</Button>
             </div>
           </CardContent>
         </Card>
@@ -1020,33 +1129,23 @@ export default function SellerDashboard() {
   );
 
   // ============================================
-  // RENDER
+  // MAIN RENDER
   // ============================================
   return (
-    <div className="flex min-h-[calc(100vh-200px)]">
-      {/* Mobile overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
-      )}
-
+    <div className="flex min-h-screen">
       {/* Sidebar */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-72 bg-background border-r transform transition-transform duration-200 lg:transform-none ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-background border-r transform transition-transform duration-200 lg:relative lg:translate-x-0 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex flex-col h-full">
           {/* Sidebar Header */}
-          <div className="p-6 border-b">
-            <div className="flex items-center justify-between lg:justify-start">
-              <div className="flex items-center gap-3">
-                <div className="size-12 rounded-xl bg-emerald-50 flex items-center justify-center">
-                  <Store className="size-6 text-emerald-600" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{seller?.shopName || 'My Shop'}</p>
-                  <p className="text-xs text-muted-foreground">Seller Dashboard</p>
-                </div>
+          <div className="p-4 border-b">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Store className="size-5 text-emerald-600" />
+                <span className="font-semibold text-emerald-700">{seller?.shopName || tr('seller.dashboard')}</span>
               </div>
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(false)}>
                 <X className="size-5" />
@@ -1070,11 +1169,16 @@ export default function SellerDashboard() {
           {/* Sidebar Footer */}
           <div className="p-4 border-t">
             <Button variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50" onClick={() => navigate('home')}>
-              ← Back to Store
+              {tr('seller.backToStore')}
             </Button>
           </div>
         </div>
       </aside>
+
+      {/* Mobile Overlay */}
+      {sidebarOpen && (
+        <div className="fixed inset-0 bg-black/50 z-30 lg:hidden" onClick={() => setSidebarOpen(false)} />
+      )}
 
       {/* Main Content */}
       <main className="flex-1 min-w-0">
@@ -1083,7 +1187,7 @@ export default function SellerDashboard() {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
             <Menu className="size-5" />
           </Button>
-          <h1 className="font-semibold">Seller Dashboard</h1>
+          <h1 className="font-semibold">{tr('seller.dashboard')}</h1>
         </div>
 
         {/* Content */}

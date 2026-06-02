@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,10 +22,12 @@ import {
   ShoppingBag,
   ArrowRight,
   Loader2,
+  Globe,
 } from 'lucide-react';
 
 export default function AuthPage() {
-  const { pageParams, navigate, setAuth } = useStore();
+  const { pageParams, navigate, setAuth, language, setLanguage } = useStore();
+  const lang = language;
   const initialTab = pageParams?.mode === 'register' ? 'register' : 'login';
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(initialTab);
 
@@ -54,23 +57,23 @@ export default function AuthPage() {
 
   const validateLogin = () => {
     const errors: Record<string, string> = {};
-    if (!loginEmail.trim()) errors.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) errors.email = 'Invalid email format';
-    if (!loginPassword) errors.password = 'Password is required';
+    if (!loginEmail.trim()) errors.email = t('auth.emailRequired', lang);
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) errors.email = t('auth.emailInvalid', lang);
+    if (!loginPassword) errors.password = t('auth.passwordRequired', lang);
     setLoginErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
   const validateRegister = () => {
     const errors: Record<string, string> = {};
-    if (!regName.trim()) errors.name = 'Name is required';
-    if (!regEmail.trim()) errors.email = 'Email is required';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail)) errors.email = 'Invalid email format';
-    if (!regPassword) errors.password = 'Password is required';
-    else if (regPassword.length < 6) errors.password = 'Password must be at least 6 characters';
-    if (regPassword !== regConfirmPassword) errors.confirmPassword = 'Passwords do not match';
-    if (regRole === 'SELLER' && !regShopName.trim()) errors.shopName = 'Shop name is required';
-    if (!regTerms) errors.terms = 'You must agree to the terms';
+    if (!regName.trim()) errors.name = t('auth.nameRequired', lang);
+    if (!regEmail.trim()) errors.email = t('auth.emailRequired', lang);
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail)) errors.email = t('auth.emailInvalid', lang);
+    if (!regPassword) errors.password = t('auth.passwordRequired', lang);
+    else if (regPassword.length < 6) errors.password = t('auth.passwordMin', lang);
+    if (regPassword !== regConfirmPassword) errors.confirmPassword = t('auth.passwordMismatch', lang);
+    if (regRole === 'SELLER' && !regShopName.trim()) errors.shopName = t('auth.shopNameRequired', lang);
+    if (!regTerms) errors.terms = t('auth.termsRequired', lang);
     setRegErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -89,7 +92,7 @@ export default function AuthPage() {
       if (data.success && data.data) {
         // Set user directly from login response + store token
         setAuth(data.data.user, data.data.token);
-        toast.success('Welcome back!', { description: 'You have been logged in successfully.' });
+        toast.success(t('auth.welcomeBack', lang), { description: t('auth.loggedIn', lang) });
         // Navigate based on role
         const role = data.data.user.role;
         if (role === 'ADMIN') {
@@ -100,10 +103,10 @@ export default function AuthPage() {
           navigate('home');
         }
       } else {
-        toast.error('Login failed', { description: data.error || 'Invalid credentials' });
+        toast.error(t('auth.loginFailed', lang), { description: data.error || t('auth.invalidCredentials', lang) });
       }
     } catch {
-      toast.error('Login failed', { description: 'Something went wrong. Please try again.' });
+      toast.error(t('auth.loginFailed', lang), { description: t('auth.somethingWentWrong', lang) });
     } finally {
       setLoginLoading(false);
     }
@@ -144,18 +147,14 @@ export default function AuthPage() {
             });
             const sellerData = await sellerRes.json();
             if (!sellerData.success) {
-              toast.warning('Shop registration pending', {
-                description: 'Your account was created but shop registration needs attention. You can complete it later from your dashboard.',
-              });
+              toast.warning(t('auth.shopRegPending', lang));
             }
           } catch {
-            toast.warning('Shop registration pending', {
-              description: 'Your account was created. You can complete shop setup from your dashboard.',
-            });
+            toast.warning(t('auth.shopRegPending', lang));
           }
         }
-        toast.success('Account created!', {
-          description: 'Welcome to MarketZone!',
+        toast.success(t('auth.accountCreated', lang), {
+          description: t('auth.welcomeMarket', lang),
         });
         // Navigate based on role
         const role = data.data.user.role;
@@ -165,11 +164,11 @@ export default function AuthPage() {
           navigate('home');
         }
       } else {
-        toast.error('Registration failed', { description: data.error || 'Could not create account' });
+        toast.error(t('auth.registerFailed', lang), { description: data.error || t('auth.registerFailed', lang) });
       }
     } catch (error) {
       console.error('Registration error:', error);
-      toast.error('Registration failed', { description: 'Something went wrong. Please try again.' });
+      toast.error(t('auth.registerFailed', lang), { description: t('auth.somethingWentWrong', lang) });
     } finally {
       setRegLoading(false);
     }
@@ -178,13 +177,23 @@ export default function AuthPage() {
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
-        {/* Logo */}
+        {/* Logo + Language Toggle */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-600 mb-4">
             <Store className="size-7 text-white" />
           </div>
-          <h1 className="text-2xl font-bold text-foreground">Welcome to MarketZone</h1>
-          <p className="text-muted-foreground mt-1">Your premium marketplace destination</p>
+          <h1 className="text-2xl font-bold text-foreground">{t('auth.welcome', lang)}</h1>
+          <p className="text-muted-foreground mt-1">{t('auth.subtitle', lang)}</p>
+          {/* Language toggle */}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setLanguage(lang === 'fr' ? 'en' : 'fr')}
+            className="mt-3 gap-1.5 text-muted-foreground hover:text-emerald-600"
+          >
+            <Globe className="size-4" />
+            {lang === 'fr' ? 'Français / English' : 'English / Français'}
+          </Button>
         </div>
 
         <Card className="border-0 shadow-lg">
@@ -192,10 +201,10 @@ export default function AuthPage() {
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'register')}>
               <TabsList className="w-full bg-muted/50">
                 <TabsTrigger value="login" className="flex-1 data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
-                  Login
+                  {t('auth.login', lang)}
                 </TabsTrigger>
                 <TabsTrigger value="register" className="flex-1 data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
-                  Register
+                  {t('auth.register', lang)}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -206,7 +215,7 @@ export default function AuthPage() {
               /* ====== LOGIN FORM ====== */
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">Email Address</Label>
+                  <Label htmlFor="login-email">{t('auth.email', lang)}</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
@@ -222,13 +231,13 @@ export default function AuthPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="login-password">Password</Label>
+                  <Label htmlFor="login-password">{t('auth.password', lang)}</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="login-password"
                       type={showLoginPassword ? 'text' : 'password'}
-                      placeholder="Enter your password"
+                      placeholder="••••••••"
                       value={loginPassword}
                       onChange={(e) => { setLoginPassword(e.target.value); setLoginErrors((p) => ({ ...p, password: '' })); }}
                       className="pl-10 pr-10"
@@ -252,14 +261,14 @@ export default function AuthPage() {
                       checked={loginRemember}
                       onCheckedChange={(v) => setLoginRemember(v as boolean)}
                     />
-                    <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">Remember me</Label>
+                    <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">{t('auth.rememberMe', lang)}</Label>
                   </div>
                   <button
                     type="button"
                     className="text-sm text-emerald-600 hover:text-emerald-700 font-medium"
-                    onClick={() => toast.info('Password reset coming soon')}
+                    onClick={() => toast.info(t('auth.forgotPassword', lang))}
                   >
-                    Forgot password?
+                    {t('auth.forgotPassword', lang)}
                   </button>
                 </div>
 
@@ -273,20 +282,20 @@ export default function AuthPage() {
                   ) : (
                     <ArrowRight className="size-4 mr-2" />
                   )}
-                  Sign In
+                  {t('auth.signIn', lang)}
                 </Button>
 
                 <div className="relative my-6">
                   <Separator />
                   <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-3 text-xs text-muted-foreground uppercase">
-                    Or continue with
+                    {t('auth.orContinueWith', lang)}
                   </span>
                 </div>
 
                 <Button
                   variant="outline"
                   className="w-full h-11"
-                  onClick={() => toast.info('Coming soon', { description: 'Google OAuth will be available soon!' })}
+                  onClick={() => toast.info(t('auth.continueWithGoogle', lang))}
                 >
                   <svg className="size-5 mr-2" viewBox="0 0 24 24">
                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
@@ -294,17 +303,17 @@ export default function AuthPage() {
                     <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
                     <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                   </svg>
-                  Continue with Google
+                  {t('auth.continueWithGoogle', lang)}
                 </Button>
 
                 <p className="text-center text-sm text-muted-foreground mt-4">
-                  Don&apos;t have an account?{' '}
+                  {t('auth.noAccount', lang)}{' '}
                   <button
                     type="button"
                     onClick={() => setActiveTab('register')}
                     className="text-emerald-600 hover:text-emerald-700 font-medium"
                   >
-                    Register
+                    {t('auth.register', lang)}
                   </button>
                 </p>
               </div>
@@ -312,12 +321,12 @@ export default function AuthPage() {
               /* ====== REGISTER FORM ====== */
               <div className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="reg-name">Full Name</Label>
+                  <Label htmlFor="reg-name">{t('auth.fullName', lang)}</Label>
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="reg-name"
-                      placeholder="John Doe"
+                      placeholder={lang === 'fr' ? 'Jean Dupont' : 'John Doe'}
                       value={regName}
                       onChange={(e) => { setRegName(e.target.value); setRegErrors((p) => ({ ...p, name: '' })); }}
                       className="pl-10"
@@ -327,7 +336,7 @@ export default function AuthPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="reg-email">Email Address</Label>
+                  <Label htmlFor="reg-email">{t('auth.email', lang)}</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
@@ -343,13 +352,13 @@ export default function AuthPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="reg-password">Password</Label>
+                  <Label htmlFor="reg-password">{t('auth.password', lang)}</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="reg-password"
                       type={showRegPassword ? 'text' : 'password'}
-                      placeholder="At least 6 characters"
+                      placeholder={lang === 'fr' ? 'Au moins 6 caractères' : 'At least 6 characters'}
                       value={regPassword}
                       onChange={(e) => { setRegPassword(e.target.value); setRegErrors((p) => ({ ...p, password: '' })); }}
                       className="pl-10 pr-10"
@@ -366,13 +375,13 @@ export default function AuthPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="reg-confirm-password">Confirm Password</Label>
+                  <Label htmlFor="reg-confirm-password">{t('auth.confirmPassword', lang)}</Label>
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
                       id="reg-confirm-password"
                       type={showRegConfirmPassword ? 'text' : 'password'}
-                      placeholder="Repeat your password"
+                      placeholder={lang === 'fr' ? 'Répétez votre mot de passe' : 'Repeat your password'}
                       value={regConfirmPassword}
                       onChange={(e) => { setRegConfirmPassword(e.target.value); setRegErrors((p) => ({ ...p, confirmPassword: '' })); }}
                       className="pl-10 pr-10"
@@ -390,7 +399,7 @@ export default function AuthPage() {
 
                 {/* Role Selector */}
                 <div className="space-y-2">
-                  <Label>I want to</Label>
+                  <Label>{t('auth.iWantTo', lang)}</Label>
                   <div className="grid grid-cols-2 gap-3">
                     <button
                       type="button"
@@ -402,8 +411,8 @@ export default function AuthPage() {
                       }`}
                     >
                       <ShoppingBag className="size-6" />
-                      <span className="text-sm font-medium">Shop</span>
-                      <span className="text-xs">Buy products</span>
+                      <span className="text-sm font-medium">{t('auth.shop', lang)}</span>
+                      <span className="text-xs">{t('auth.shopDesc', lang)}</span>
                     </button>
                     <button
                       type="button"
@@ -415,8 +424,8 @@ export default function AuthPage() {
                       }`}
                     >
                       <Store className="size-6" />
-                      <span className="text-sm font-medium">Sell</span>
-                      <span className="text-xs">Open a shop</span>
+                      <span className="text-sm font-medium">{t('auth.sell', lang)}</span>
+                      <span className="text-xs">{t('auth.sellDesc', lang)}</span>
                     </button>
                   </div>
                 </div>
@@ -424,22 +433,22 @@ export default function AuthPage() {
                 {/* Seller-specific fields */}
                 {regRole === 'SELLER' && (
                   <div className="space-y-4 p-4 bg-emerald-50/50 rounded-lg border border-emerald-100">
-                    <p className="text-sm font-medium text-emerald-700">Shop Information</p>
+                    <p className="text-sm font-medium text-emerald-700">{t('auth.shopInfo', lang)}</p>
                     <div className="space-y-2">
-                      <Label htmlFor="shop-name">Shop Name</Label>
+                      <Label htmlFor="shop-name">{t('auth.shopName', lang)}</Label>
                       <Input
                         id="shop-name"
-                        placeholder="My Awesome Shop"
+                        placeholder={lang === 'fr' ? 'Ma super boutique' : 'My Awesome Shop'}
                         value={regShopName}
                         onChange={(e) => { setRegShopName(e.target.value); setRegErrors((p) => ({ ...p, shopName: '' })); }}
                       />
                       {regErrors.shopName && <p className="text-xs text-red-500">{regErrors.shopName}</p>}
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="shop-desc">Shop Description</Label>
+                      <Label htmlFor="shop-desc">{t('auth.shopDescription', lang)}</Label>
                       <Textarea
                         id="shop-desc"
-                        placeholder="Tell us about your shop..."
+                        placeholder={lang === 'fr' ? 'Parlez-nous de votre boutique...' : 'Tell us about your shop...'}
                         value={regShopDescription}
                         onChange={(e) => setRegShopDescription(e.target.value)}
                         rows={3}
@@ -457,10 +466,10 @@ export default function AuthPage() {
                     className="mt-0.5"
                   />
                   <Label htmlFor="terms" className="text-sm font-normal leading-snug cursor-pointer">
-                    I agree to the{' '}
-                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">Terms of Service</span>
-                    {' '}and{' '}
-                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">Privacy Policy</span>
+                    {t('auth.termsAgree', lang)}{' '}
+                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">{t('auth.termsOfService', lang)}</span>
+                    {' '}{t('auth.and', lang)}{' '}
+                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">{t('auth.privacyPolicy', lang)}</span>
                   </Label>
                 </div>
                 {regErrors.terms && <p className="text-xs text-red-500">{regErrors.terms}</p>}
@@ -475,17 +484,17 @@ export default function AuthPage() {
                   ) : (
                     <ArrowRight className="size-4 mr-2" />
                   )}
-                  Create Account
+                  {t('auth.createAccount', lang)}
                 </Button>
 
                 <p className="text-center text-sm text-muted-foreground mt-4">
-                  Already have an account?{' '}
+                  {t('auth.hasAccount', lang)}{' '}
                   <button
                     type="button"
                     onClick={() => setActiveTab('login')}
                     className="text-emerald-600 hover:text-emerald-700 font-medium"
                   >
-                    Sign In
+                    {t('auth.signIn', lang)}
                   </button>
                 </p>
               </div>

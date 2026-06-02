@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useStore, CartItemType } from '@/store/useStore';
+import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -54,28 +55,23 @@ interface ShippingMethod {
   isActive: boolean;
 }
 
-function formatPrice(price: number): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(price);
-}
-
-function parseImages(imagesJson: string): string[] {
-  try {
-    const parsed = JSON.parse(imagesJson);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-const STEPS = [
-  { id: 1, label: 'Shipping', icon: MapPin },
-  { id: 2, label: 'Payment', icon: CreditCard },
-  { id: 3, label: 'Review', icon: ClipboardCheck },
-  { id: 4, label: 'Confirmation', icon: CheckCircle2 },
-];
-
 export default function CheckoutPage() {
-  const { cartItems, cartTotal, navigate, user, clearCart } = useStore();
+  const { cartItems, cartTotal, navigate, user, clearCart, language } = useStore();
+  const lang = language;
+  const currency = lang === 'fr' ? 'EUR' : 'USD';
+  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(price);
+
+  function parseImages(imagesJson: string): string[] {
+    try {
+      const parsed = JSON.parse(imagesJson);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
 
   // Step
   const [currentStep, setCurrentStep] = useState(1);
@@ -99,7 +95,7 @@ export default function CheckoutPage() {
     city: '',
     state: '',
     zipCode: '',
-    country: 'France',
+    country: lang === 'fr' ? 'France' : 'United States',
     isDefault: false,
   });
   const [addressErrors, setAddressErrors] = useState<Record<string, string>>({});
@@ -118,6 +114,14 @@ export default function CheckoutPage() {
   // Step 4 - Confirmation
   const [orderNumber, setOrderNumber] = useState('');
   const [estimatedDelivery, setEstimatedDelivery] = useState('');
+
+  // Steps config
+  const STEPS = [
+    { id: 1, label: t('checkout.shipping', lang), icon: MapPin },
+    { id: 2, label: t('checkout.payment', lang), icon: CreditCard },
+    { id: 3, label: t('checkout.review', lang), icon: ClipboardCheck },
+    { id: 4, label: t('checkout.confirmation', lang), icon: CheckCircle2 },
+  ];
 
   // Load addresses and shipping methods
   const loadAddresses = useCallback(async () => {
@@ -160,13 +164,13 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!user) {
-      toast.error('Please sign in to checkout');
+      toast.error(t('checkout.pleaseSignIn', lang));
       navigate('auth', { mode: 'login' });
       return;
     }
     loadAddresses();
     loadShippingMethods();
-  }, [user, navigate, loadAddresses, loadShippingMethods]);
+  }, [user, navigate, loadAddresses, loadShippingMethods, lang]);
 
   // Redirect if cart is empty (except on confirmation step)
   useEffect(() => {
@@ -184,11 +188,11 @@ export default function CheckoutPage() {
   // Validation
   const validateAddress = () => {
     const errors: Record<string, string> = {};
-    if (!newAddress.firstName.trim()) errors.firstName = 'First name is required';
-    if (!newAddress.lastName.trim()) errors.lastName = 'Last name is required';
-    if (!newAddress.street.trim()) errors.street = 'Street is required';
-    if (!newAddress.city.trim()) errors.city = 'City is required';
-    if (!newAddress.zipCode.trim()) errors.zipCode = 'Zip code is required';
+    if (!newAddress.firstName.trim()) errors.firstName = t('checkout.firstNameRequired', lang);
+    if (!newAddress.lastName.trim()) errors.lastName = t('checkout.lastNameRequired', lang);
+    if (!newAddress.street.trim()) errors.street = t('checkout.streetRequired', lang);
+    if (!newAddress.city.trim()) errors.city = t('checkout.cityRequired', lang);
+    if (!newAddress.zipCode.trim()) errors.zipCode = t('checkout.zipCodeRequired', lang);
     setAddressErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -196,10 +200,10 @@ export default function CheckoutPage() {
   const validatePayment = () => {
     const errors: Record<string, string> = {};
     const cleanCard = cardNumber.replace(/\s/g, '');
-    if (!cleanCard || cleanCard.length < 16) errors.cardNumber = 'Valid card number is required';
-    if (!cardExpiry || !/^\d{2}\/\d{2}$/.test(cardExpiry)) errors.cardExpiry = 'Use MM/YY format';
-    if (!cardCvv || cardCvv.length < 3) errors.cardCvv = 'Valid CVV is required';
-    if (!cardName.trim()) errors.cardName = 'Cardholder name is required';
+    if (!cleanCard || cleanCard.length < 16) errors.cardNumber = t('checkout.validCardRequired', lang);
+    if (!cardExpiry || !/^\d{2}\/\d{2}$/.test(cardExpiry)) errors.cardExpiry = t('checkout.expiryFormat', lang);
+    if (!cardCvv || cardCvv.length < 3) errors.cardCvv = t('checkout.validCvvRequired', lang);
+    if (!cardName.trim()) errors.cardName = t('checkout.cardNameRequired', lang);
     setPaymentErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -220,16 +224,16 @@ export default function CheckoutPage() {
       });
       const data = await res.json();
       if (data.success) {
-        toast.success('Address saved');
+        toast.success(t('checkout.addressSaved', lang));
         await loadAddresses();
         if (data.data?.id) setSelectedAddressId(data.data.id);
         setShowNewAddressForm(false);
-        setNewAddress({ label: '', firstName: '', lastName: '', phone: '', street: '', city: '', state: '', zipCode: '', country: 'France', isDefault: false });
+        setNewAddress({ label: '', firstName: '', lastName: '', phone: '', street: '', city: '', state: '', zipCode: '', country: lang === 'fr' ? 'France' : 'United States', isDefault: false });
       } else {
-        toast.error(data.error || 'Failed to save address');
+        toast.error(data.error || t('checkout.failedSaveAddress', lang));
       }
     } catch {
-      toast.error('Failed to save address');
+      toast.error(t('checkout.failedSaveAddress', lang));
     } finally {
       setSavingAddress(false);
     }
@@ -237,11 +241,11 @@ export default function CheckoutPage() {
 
   const handleStep1Next = () => {
     if (!selectedAddressId) {
-      toast.error('Please select a shipping address');
+      toast.error(t('checkout.selectAddressError', lang));
       return;
     }
     if (!selectedShippingMethodId) {
-      toast.error('Please select a shipping method');
+      toast.error(t('checkout.selectShippingError', lang));
       return;
     }
     setCurrentStep(2);
@@ -272,15 +276,15 @@ export default function CheckoutPage() {
         setOrderNumber(data.data.orderNumber);
         const method = shippingMethods.find((m) => m.id === selectedShippingMethodId);
         const days = method?.estimatedDays || '5-7';
-        setEstimatedDelivery(`${days} business days`);
+        setEstimatedDelivery(`${days} ${t('checkout.businessDays', lang)}`);
         clearCart();
         setCurrentStep(4);
-        toast.success('Order placed successfully!');
+        toast.success(t('checkout.orderSuccess', lang));
       } else {
-        toast.error(data.error || 'Failed to place order');
+        toast.error(data.error || t('common.error', lang));
       }
     } catch {
-      toast.error('Failed to place order');
+      toast.error(t('common.error', lang));
     } finally {
       setPlacingOrder(false);
     }
@@ -348,18 +352,18 @@ export default function CheckoutPage() {
   const OrderSummarySidebar = () => (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Order Summary</CardTitle>
+        <CardTitle className="text-base">{t('checkout.orderSummary', lang)}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="max-h-48 overflow-y-auto space-y-3 pr-1">
           {cartItems.map((item) => {
-            const images = parseImages(item.product.images);
+            const itemImages = parseImages(item.product.images);
             const unitPrice = item.variant?.price || item.product.price;
             return (
               <div key={item.id} className="flex gap-3">
                 <div className="size-12 rounded-md overflow-hidden bg-muted flex-shrink-0 relative">
-                  {images[0] ? (
-                    <img src={images[0]} alt={item.product.name} className="size-full object-cover" />
+                  {itemImages[0] ? (
+                    <img src={itemImages[0]} alt={item.product.name} className="size-full object-cover" />
                   ) : (
                     <ShoppingBag className="size-6 text-muted-foreground/30 m-auto" />
                   )}
@@ -379,21 +383,21 @@ export default function CheckoutPage() {
         <Separator />
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Subtotal</span>
+            <span className="text-muted-foreground">{t('cart.subtotal', lang)}</span>
             <span>{formatPrice(cartTotal)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Shipping</span>
-            <span>{shippingCost === 0 ? <span className="text-emerald-600">Free</span> : formatPrice(shippingCost)}</span>
+            <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
+            <span>{shippingCost === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-muted-foreground">Tax (20%)</span>
+            <span className="text-muted-foreground">{t('cart.tax', lang)}</span>
             <span>{formatPrice(taxAmount)}</span>
           </div>
         </div>
         <Separator />
         <div className="flex justify-between font-bold text-lg">
-          <span>Total</span>
+          <span>{t('cart.total', lang)}</span>
           <span>{formatPrice(totalAmount)}</span>
         </div>
       </CardContent>
@@ -405,7 +409,7 @@ export default function CheckoutPage() {
     <div className="space-y-6">
       {/* Saved Addresses */}
       <div>
-        <h3 className="text-lg font-semibold mb-4">Shipping Address</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingAddress', lang)}</h3>
         {isLoadingAddresses ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="size-6 animate-spin text-emerald-600" />
@@ -427,7 +431,7 @@ export default function CheckoutPage() {
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{addr.firstName} {addr.lastName}</span>
                     {addr.isDefault && (
-                      <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">Default</Badge>
+                      <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">{t('checkout.default', lang)}</Badge>
                     )}
                     {addr.label && (
                       <Badge variant="outline" className="text-xs">{addr.label}</Badge>
@@ -443,7 +447,7 @@ export default function CheckoutPage() {
             ))}
           </RadioGroup>
         ) : (
-          <p className="text-sm text-muted-foreground py-4">No saved addresses. Add one below.</p>
+          <p className="text-sm text-muted-foreground py-4">{t('checkout.noSavedAddresses', lang)}</p>
         )}
       </div>
 
@@ -452,7 +456,7 @@ export default function CheckoutPage() {
         <CollapsibleTrigger asChild>
           <Button variant="outline" className="w-full border-dashed border-emerald-300 text-emerald-600 hover:bg-emerald-50">
             <Plus className="size-4 mr-2" />
-            Add New Address
+            {t('checkout.addAddress', lang)}
             {!showNewAddressForm && <ChevronDown className="size-4 ml-2" />}
           </Button>
         </CollapsibleTrigger>
@@ -461,33 +465,33 @@ export default function CheckoutPage() {
             <CardContent className="p-4 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Label (e.g. Home, Office)</Label>
+                  <Label>{t('client.labelField', lang)}</Label>
                   <Input
-                    placeholder="Home"
+                    placeholder={lang === 'fr' ? 'Maison' : 'Home'}
                     value={newAddress.label}
                     onChange={(e) => setNewAddress((p) => ({ ...p, label: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>First Name *</Label>
+                  <Label>{t('client.firstNameField', lang)} *</Label>
                   <Input
-                    placeholder="John"
+                    placeholder={lang === 'fr' ? 'Jean' : 'John'}
                     value={newAddress.firstName}
                     onChange={(e) => { setNewAddress((p) => ({ ...p, firstName: e.target.value })); setAddressErrors((p) => ({ ...p, firstName: '' })); }}
                   />
                   {addressErrors.firstName && <p className="text-xs text-red-500">{addressErrors.firstName}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Last Name *</Label>
+                  <Label>{t('client.lastNameField', lang)} *</Label>
                   <Input
-                    placeholder="Doe"
+                    placeholder={lang === 'fr' ? 'Dupont' : 'Doe'}
                     value={newAddress.lastName}
                     onChange={(e) => { setNewAddress((p) => ({ ...p, lastName: e.target.value })); setAddressErrors((p) => ({ ...p, lastName: '' })); }}
                   />
                   {addressErrors.lastName && <p className="text-xs text-red-500">{addressErrors.lastName}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Phone</Label>
+                  <Label>{t('client.phoneField', lang)}</Label>
                   <Input
                     placeholder="+33 6 12 34 56 78"
                     value={newAddress.phone}
@@ -495,42 +499,42 @@ export default function CheckoutPage() {
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <Label>Street Address *</Label>
+                  <Label>{t('client.streetField', lang)} *</Label>
                   <Input
-                    placeholder="123 Rue de la Paix"
+                    placeholder={lang === 'fr' ? '123 Rue de la Paix' : '123 Main Street'}
                     value={newAddress.street}
                     onChange={(e) => { setNewAddress((p) => ({ ...p, street: e.target.value })); setAddressErrors((p) => ({ ...p, street: '' })); }}
                   />
                   {addressErrors.street && <p className="text-xs text-red-500">{addressErrors.street}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>City *</Label>
+                  <Label>{t('client.cityField', lang)} *</Label>
                   <Input
-                    placeholder="Paris"
+                    placeholder={lang === 'fr' ? 'Paris' : 'New York'}
                     value={newAddress.city}
                     onChange={(e) => { setNewAddress((p) => ({ ...p, city: e.target.value })); setAddressErrors((p) => ({ ...p, city: '' })); }}
                   />
                   {addressErrors.city && <p className="text-xs text-red-500">{addressErrors.city}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>State / Region</Label>
+                  <Label>{t('client.stateField', lang)}</Label>
                   <Input
-                    placeholder="Île-de-France"
+                    placeholder={lang === 'fr' ? 'Île-de-France' : 'NY'}
                     value={newAddress.state}
                     onChange={(e) => setNewAddress((p) => ({ ...p, state: e.target.value }))}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>Zip Code *</Label>
+                  <Label>{t('client.zipCodeField', lang)} *</Label>
                   <Input
-                    placeholder="75001"
+                    placeholder={lang === 'fr' ? '75001' : '10001'}
                     value={newAddress.zipCode}
                     onChange={(e) => { setNewAddress((p) => ({ ...p, zipCode: e.target.value })); setAddressErrors((p) => ({ ...p, zipCode: '' })); }}
                   />
                   {addressErrors.zipCode && <p className="text-xs text-red-500">{addressErrors.zipCode}</p>}
                 </div>
                 <div className="space-y-2">
-                  <Label>Country</Label>
+                  <Label>{t('client.countryField', lang)}</Label>
                   <Input
                     value={newAddress.country}
                     onChange={(e) => setNewAddress((p) => ({ ...p, country: e.target.value }))}
@@ -544,7 +548,7 @@ export default function CheckoutPage() {
                   onCheckedChange={(v) => setNewAddress((p) => ({ ...p, isDefault: v as boolean }))}
                 />
                 <Label htmlFor="default-addr" className="text-sm font-normal cursor-pointer">
-                  Save as default address
+                  {t('checkout.saveAsDefault', lang)}
                 </Label>
               </div>
               <Button
@@ -553,7 +557,7 @@ export default function CheckoutPage() {
                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
               >
                 {savingAddress ? <Loader2 className="size-4 animate-spin mr-2" /> : <Plus className="size-4 mr-2" />}
-                Save Address
+                {t('checkout.saveAddress', lang)}
               </Button>
             </CardContent>
           </Card>
@@ -562,7 +566,7 @@ export default function CheckoutPage() {
 
       {/* Shipping Method */}
       <div>
-        <h3 className="text-lg font-semibold mb-4">Shipping Method</h3>
+        <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingMethod', lang)}</h3>
         {isLoadingShipping ? (
           <div className="flex items-center justify-center py-8">
             <Loader2 className="size-6 animate-spin text-emerald-600" />
@@ -585,23 +589,23 @@ export default function CheckoutPage() {
                   <p className="font-medium">{method.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {method.description && `${method.description} · `}
-                    {method.estimatedDays} business days
+                    {method.estimatedDays} {t('checkout.businessDays', lang)}
                   </p>
                 </div>
                 <span className="font-semibold">
-                  {method.price === 0 ? <span className="text-emerald-600">Free</span> : formatPrice(method.price)}
+                  {method.price === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(method.price)}
                 </span>
               </label>
             ))}
           </RadioGroup>
         ) : (
-          <p className="text-sm text-muted-foreground py-4">No shipping methods available.</p>
+          <p className="text-sm text-muted-foreground py-4">{t('checkout.noShippingMethods', lang)}</p>
         )}
       </div>
 
       <div className="flex justify-end">
         <Button onClick={handleStep1Next} className="bg-emerald-600 hover:bg-emerald-700 text-white">
-          Continue to Payment
+          {t('checkout.continueToPayment', lang)}
           <ArrowRight className="size-4 ml-2" />
         </Button>
       </div>
@@ -611,11 +615,11 @@ export default function CheckoutPage() {
   // ====== STEP 2: PAYMENT ======
   const StepPayment = () => (
     <div className="space-y-6">
-      <h3 className="text-lg font-semibold">Payment Information</h3>
+      <h3 className="text-lg font-semibold">{t('checkout.paymentInfo', lang)}</h3>
       <Card>
         <CardContent className="p-6 space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="card-number">Card Number</Label>
+            <Label htmlFor="card-number">{t('checkout.cardNumber', lang)}</Label>
             <div className="relative">
               <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
               <Input
@@ -631,7 +635,7 @@ export default function CheckoutPage() {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label htmlFor="card-expiry">Expiry Date</Label>
+              <Label htmlFor="card-expiry">{t('checkout.expiryDate', lang)}</Label>
               <Input
                 id="card-expiry"
                 placeholder="MM/YY"
@@ -642,7 +646,7 @@ export default function CheckoutPage() {
               {paymentErrors.cardExpiry && <p className="text-xs text-red-500">{paymentErrors.cardExpiry}</p>}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="card-cvv">CVV</Label>
+              <Label htmlFor="card-cvv">{t('checkout.cvv', lang)}</Label>
               <Input
                 id="card-cvv"
                 placeholder="123"
@@ -655,10 +659,10 @@ export default function CheckoutPage() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="card-name">Cardholder Name</Label>
+            <Label htmlFor="card-name">{t('checkout.cardholderName', lang)}</Label>
             <Input
               id="card-name"
-              placeholder="John Doe"
+              placeholder={lang === 'fr' ? 'Jean Dupont' : 'John Doe'}
               value={cardName}
               onChange={(e) => { setCardName(e.target.value); setPaymentErrors((p) => ({ ...p, cardName: '' })); }}
             />
@@ -666,7 +670,7 @@ export default function CheckoutPage() {
           </div>
           <div className="flex items-center gap-2 pt-2">
             <Lock className="size-4 text-emerald-600" />
-            <span className="text-xs text-muted-foreground">Your payment information is encrypted and secure</span>
+            <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
           </div>
         </CardContent>
       </Card>
@@ -674,10 +678,10 @@ export default function CheckoutPage() {
       <div className="flex justify-between">
         <Button variant="outline" onClick={() => setCurrentStep(1)}>
           <ArrowLeft className="size-4 mr-2" />
-          Back to Shipping
+          {t('checkout.backToShipping', lang)}
         </Button>
         <Button onClick={handleStep2Next} className="bg-emerald-600 hover:bg-emerald-700 text-white">
-          Review Order
+          {t('checkout.reviewOrder', lang)}
           <ArrowRight className="size-4 ml-2" />
         </Button>
       </div>
@@ -687,7 +691,7 @@ export default function CheckoutPage() {
   // ====== STEP 3: REVIEW ======
   const StepReview = () => (
     <div className="space-y-6">
-      <h3 className="text-lg font-semibold">Review Your Order</h3>
+      <h3 className="text-lg font-semibold">{t('checkout.reviewYourOrder', lang)}</h3>
 
       {/* Shipping Address */}
       {selectedAddress && (
@@ -695,7 +699,7 @@ export default function CheckoutPage() {
           <CardContent className="p-4">
             <div className="flex items-start justify-between">
               <div>
-                <p className="font-medium text-sm text-muted-foreground mb-1">Shipping Address</p>
+                <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.shippingAddress', lang)}</p>
                 <p className="font-medium">{selectedAddress.firstName} {selectedAddress.lastName}</p>
                 <p className="text-sm text-muted-foreground">
                   {selectedAddress.street}, {selectedAddress.city}{selectedAddress.state ? `, ${selectedAddress.state}` : ''} {selectedAddress.zipCode}
@@ -703,7 +707,7 @@ export default function CheckoutPage() {
                 <p className="text-sm text-muted-foreground">{selectedAddress.country}</p>
               </div>
               <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(1)}>
-                Edit
+                {t('common.edit', lang)}
               </Button>
             </div>
           </CardContent>
@@ -716,14 +720,14 @@ export default function CheckoutPage() {
           <CardContent className="p-4">
             <div className="flex items-start justify-between">
               <div>
-                <p className="font-medium text-sm text-muted-foreground mb-1">Shipping Method</p>
+                <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.shippingMethod', lang)}</p>
                 <p className="font-medium">{selectedShippingMethod.name}</p>
                 <p className="text-sm text-muted-foreground">
-                  {selectedShippingMethod.estimatedDays} business days · {selectedShippingMethod.price === 0 ? 'Free' : formatPrice(selectedShippingMethod.price)}
+                  {selectedShippingMethod.estimatedDays} {t('checkout.businessDays', lang)} · {selectedShippingMethod.price === 0 ? t('cart.free', lang) : formatPrice(selectedShippingMethod.price)}
                 </p>
               </div>
               <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(1)}>
-                Edit
+                {t('common.edit', lang)}
               </Button>
             </div>
           </CardContent>
@@ -735,14 +739,14 @@ export default function CheckoutPage() {
         <CardContent className="p-4">
           <div className="flex items-start justify-between">
             <div>
-              <p className="font-medium text-sm text-muted-foreground mb-1">Payment Method</p>
-              <p className="font-medium">Credit Card</p>
+              <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.payment', lang)}</p>
+              <p className="font-medium">{t('checkout.creditCard', lang)}</p>
               <p className="text-sm text-muted-foreground">
                 •••• •••• •••• {cardNumber.replace(/\s/g, '').slice(-4)}
               </p>
             </div>
             <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(2)}>
-              Edit
+              {t('common.edit', lang)}
             </Button>
           </div>
         </CardContent>
@@ -751,17 +755,17 @@ export default function CheckoutPage() {
       {/* Order Items */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Order Items ({cartItems.length})</CardTitle>
+          <CardTitle className="text-base">{t('checkout.orderItemsCount', lang).replace('{n}', String(cartItems.length))}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           {cartItems.map((item) => {
-            const images = parseImages(item.product.images);
+            const itemImages = parseImages(item.product.images);
             const unitPrice = item.variant?.price || item.product.price;
             return (
               <div key={item.id} className="flex gap-3">
                 <div className="size-14 rounded-md overflow-hidden bg-muted flex-shrink-0">
-                  {images[0] ? (
-                    <img src={images[0]} alt={item.product.name} className="size-full object-cover" />
+                  {itemImages[0] ? (
+                    <img src={itemImages[0]} alt={item.product.name} className="size-full object-cover" />
                   ) : (
                     <ShoppingBag className="size-6 text-muted-foreground/30 m-auto" />
                   )}
@@ -769,7 +773,7 @@ export default function CheckoutPage() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{item.product.name}</p>
                   {item.variant && <p className="text-xs text-muted-foreground">{item.variant.name}</p>}
-                  <p className="text-xs text-muted-foreground">Qty: {item.quantity} × {formatPrice(unitPrice)}</p>
+                  <p className="text-xs text-muted-foreground">{t('checkout.qty', lang)}: {item.quantity} × {formatPrice(unitPrice)}</p>
                 </div>
                 <p className="text-sm font-medium flex-shrink-0">{formatPrice(unitPrice * item.quantity)}</p>
               </div>
@@ -778,20 +782,20 @@ export default function CheckoutPage() {
           <Separator />
           <div className="space-y-1 text-sm">
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
+              <span className="text-muted-foreground">{t('cart.subtotal', lang)}</span>
               <span>{formatPrice(cartTotal)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Shipping</span>
-              <span>{shippingCost === 0 ? <span className="text-emerald-600">Free</span> : formatPrice(shippingCost)}</span>
+              <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
+              <span>{shippingCost === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Tax (20%)</span>
+              <span className="text-muted-foreground">{t('cart.tax', lang)}</span>
               <span>{formatPrice(taxAmount)}</span>
             </div>
             <Separator />
             <div className="flex justify-between font-bold text-lg pt-1">
-              <span>Total</span>
+              <span>{t('cart.total', lang)}</span>
               <span>{formatPrice(totalAmount)}</span>
             </div>
           </div>
@@ -801,7 +805,7 @@ export default function CheckoutPage() {
       <div className="flex justify-between">
         <Button variant="outline" onClick={() => setCurrentStep(2)}>
           <ArrowLeft className="size-4 mr-2" />
-          Back to Payment
+          {t('checkout.backToPayment', lang)}
         </Button>
         <Button
           onClick={handlePlaceOrder}
@@ -813,7 +817,7 @@ export default function CheckoutPage() {
           ) : (
             <Lock className="size-4 mr-2" />
           )}
-          Place Order — {formatPrice(totalAmount)}
+          {t('checkout.placeOrder', lang)} — {formatPrice(totalAmount)}
         </Button>
       </div>
     </div>
@@ -825,38 +829,38 @@ export default function CheckoutPage() {
       <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 mb-6 animate-bounce">
         <CheckCircle2 className="size-10 text-emerald-600" />
       </div>
-      <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">Order Placed Successfully!</h2>
-      <p className="text-muted-foreground mb-8">Thank you for your purchase. We&apos;ll send you a confirmation email shortly.</p>
+      <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">{t('checkout.orderPlacedSuccess', lang)}</h2>
+      <p className="text-muted-foreground mb-8">{t('checkout.thankYouPurchase', lang)}</p>
 
       <Card className="text-left mb-8">
         <CardContent className="p-6 space-y-3">
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Order Number</span>
+            <span className="text-muted-foreground">{t('checkout.orderNumberLabel', lang)}</span>
             <span className="font-mono font-semibold text-emerald-600">{orderNumber}</span>
           </div>
           <Separator />
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Estimated Delivery</span>
-            <span className="font-medium">{estimatedDelivery || '5-7 business days'}</span>
+            <span className="text-muted-foreground">{t('checkout.estimatedDeliveryLabel', lang)}</span>
+            <span className="font-medium">{estimatedDelivery || `5-7 ${t('checkout.businessDays', lang)}`}</span>
           </div>
           <Separator />
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Payment Status</span>
-            <Badge className="bg-emerald-100 text-emerald-700">Processing</Badge>
+            <span className="text-muted-foreground">{t('checkout.paymentStatusLabel', lang)}</span>
+            <Badge className="bg-emerald-100 text-emerald-700">{t('checkout.processing', lang)}</Badge>
           </div>
         </CardContent>
       </Card>
 
       <div className="flex flex-col sm:flex-row gap-3 justify-center">
         <Button
-          onClick={() => navigate('orders')}
+          onClick={() => navigate('client-dashboard')}
           className="bg-emerald-600 hover:bg-emerald-700 text-white"
         >
           <Package className="size-4 mr-2" />
-          View Orders
+          {t('checkout.viewOrders', lang)}
         </Button>
         <Button variant="outline" onClick={() => navigate('home')}>
-          Continue Shopping
+          {t('cart.continueShopping', lang)}
         </Button>
       </div>
     </div>
@@ -868,10 +872,10 @@ export default function CheckoutPage() {
       {/* Breadcrumb-like header */}
       <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
         <button onClick={() => navigate('cart')} className="hover:text-emerald-600 transition-colors">
-          Cart
+          {t('nav.cart', lang)}
         </button>
         <ChevronRight className="size-3" />
-        <span className="text-foreground font-medium">Checkout</span>
+        <span className="text-foreground font-medium">{t('checkout.title', lang)}</span>
       </div>
 
       <StepIndicator />
@@ -890,7 +894,7 @@ export default function CheckoutPage() {
               <OrderSummarySidebar />
               <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground justify-center">
                 <ShieldCheck className="size-3 text-emerald-600" />
-                <span>Secure 256-bit SSL encryption</span>
+                <span>{t('checkout.secureEncryption', lang)}</span>
               </div>
             </div>
           </div>

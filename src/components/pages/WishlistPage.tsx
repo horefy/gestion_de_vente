@@ -2,11 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import ProductCard from '@/components/shared/ProductCard';
 import EmptyState from '@/components/shared/EmptyState';
 import { ProductGridSkeleton } from '@/components/shared/LoadingSkeleton';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ShoppingCart } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface WishlistItem {
   id: string;
@@ -26,7 +29,8 @@ interface WishlistItem {
 }
 
 export function WishlistPage() {
-  const { user, navigate } = useStore();
+  const { user, navigate, addToCart, language } = useStore();
+  const lang = language;
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -71,10 +75,17 @@ export function WishlistPage() {
     }
   };
 
+  const handleAddToCart = async (productId: string) => {
+    const success = await addToCart(productId);
+    if (success) {
+      toast.success(t('product.addedToCart', lang));
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="container mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold mb-6">My Wishlist</h1>
+        <h1 className="text-2xl font-bold mb-6">{t('wishlist.title', lang)}</h1>
         <ProductGridSkeleton count={4} />
       </div>
     );
@@ -85,9 +96,9 @@ export function WishlistPage() {
       <div className="container mx-auto px-4 py-16">
         <EmptyState
           icon={<Heart className="h-16 w-16 text-muted-foreground" />}
-          title="Please log in to view your wishlist"
-          description="Sign in to save your favorite products"
-          actionLabel="Sign In"
+          title={t('wishlist.loginRequired', lang)}
+          description={t('wishlist.loginRequiredDesc', lang)}
+          actionLabel={t('wishlist.signIn', lang)}
           onAction={() => navigate('auth', { mode: 'login' })}
         />
       </div>
@@ -99,9 +110,9 @@ export function WishlistPage() {
       <div className="container mx-auto px-4 py-16">
         <EmptyState
           icon={<Heart className="h-16 w-16 text-muted-foreground" />}
-          title="Your wishlist is empty"
-          description="Start adding products you love to your wishlist"
-          actionLabel="Explore Products"
+          title={t('wishlist.empty', lang)}
+          description={t('wishlist.emptyDesc', lang)}
+          actionLabel={t('wishlist.explore', lang)}
           onAction={() => navigate('home')}
         />
       </div>
@@ -111,8 +122,8 @@ export function WishlistPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">My Wishlist</h1>
-        <span className="text-muted-foreground">{items.length} items</span>
+        <h1 className="text-2xl font-bold">{t('wishlist.title', lang)}</h1>
+        <span className="text-muted-foreground">{items.length} {t('wishlist.itemsCount', lang)}</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {items.map((item) => (
@@ -120,6 +131,7 @@ export function WishlistPage() {
             <ProductCard
               product={item.product}
               onAddToWishlist={() => handleRemoveFromWishlist(item.productId)}
+              onAddToCart={() => handleAddToCart(item.productId)}
             />
           </div>
         ))}

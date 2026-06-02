@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import { Heart, ShoppingCart, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -30,7 +31,7 @@ export default function ProductCard({
   onAddToCart,
   onAddToWishlist,
 }: ProductCardProps) {
-  const { navigate } = useStore();
+  const { navigate, language, addToCart, user } = useStore();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);
 
@@ -46,17 +47,26 @@ export default function ProductCard({
     : 0;
 
   const handleCardClick = () => {
-    navigate('product', { id: product.id });
+    navigate('product', { id: product.id, slug: product.slug });
   };
 
   const handleWishlist = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!user) {
+      navigate('auth');
+      return;
+    }
     setIsWishlisted(!isWishlisted);
     onAddToWishlist?.();
   };
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (!user) {
+      navigate('auth');
+      return;
+    }
+    addToCart(product.id);
     onAddToCart?.();
   };
 
@@ -71,6 +81,9 @@ export default function ProductCard({
           src={img}
           alt={product.name}
           onLoad={() => setIsImageLoaded(true)}
+          onError={(e) => {
+            (e.target as HTMLImageElement).src = '/placeholder.png';
+          }}
           className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
             isImageLoaded ? 'opacity-100' : 'opacity-0'
           }`}
@@ -82,7 +95,7 @@ export default function ProductCard({
         {/* Discount Badge */}
         {hasDiscount && (
           <Badge className="absolute top-2 left-2 bg-emerald-600 text-white border-0 text-xs font-semibold shadow-sm">
-            {discountPercent}% OFF
+            -{discountPercent}%
           </Badge>
         )}
 
@@ -116,7 +129,7 @@ export default function ProductCard({
         {!product.isActive && (
           <div className="absolute inset-0 bg-background/60 flex items-center justify-center">
             <Badge variant="secondary" className="text-xs">
-              Out of Stock
+              {t('product.outOfStock', language)}
             </Badge>
           </div>
         )}
@@ -156,7 +169,7 @@ export default function ProductCard({
           className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-9 text-sm gap-2 mt-1"
         >
           <ShoppingCart className="size-4" />
-          Add to Cart
+          {t('product.addToCart', language)}
         </Button>
       </div>
     </div>

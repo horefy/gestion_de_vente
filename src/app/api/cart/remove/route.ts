@@ -12,8 +12,19 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const { searchParams } = new URL(request.url);
-    const cartItemId = searchParams.get('cartItemId');
+    // Try to get cartItemId from body first, then from query params
+    let cartItemId: string | null = null;
+    try {
+      const body = await request.json();
+      cartItemId = body.cartItemId;
+    } catch {
+      // Body parsing failed, try query params
+    }
+
+    if (!cartItemId) {
+      const { searchParams } = new URL(request.url);
+      cartItemId = searchParams.get('cartItemId');
+    }
 
     if (!cartItemId) {
       return NextResponse.json(
@@ -37,21 +48,9 @@ export async function DELETE(request: Request) {
 
     await db.cartItem.delete({ where: { id: cartItemId } });
 
-    const updatedCart = await db.cart.findUnique({
-      where: { id: cartItem.cartId },
-      include: {
-        items: {
-          include: {
-            product: { select: { id: true, name: true, slug: true, price: true, images: true } },
-            variant: { select: { id: true, name: true, price: true, images: true, attributes: true } },
-          },
-        },
-      },
-    });
-
     return NextResponse.json({
       success: true,
-      data: updatedCart,
+      data: { message: 'Item removed from cart' },
     });
   } catch (error) {
     console.error('Cart remove error:', error);

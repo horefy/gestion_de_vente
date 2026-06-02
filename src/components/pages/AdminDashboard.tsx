@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
 import {
   LayoutDashboard,
@@ -15,20 +16,15 @@ import {
   DollarSign,
   TrendingUp,
   Shield,
-  Clock,
   CheckCircle,
   XCircle,
-  Eye,
   Loader2,
-  UserCheck,
-  UserX,
   BarChart3,
   Activity,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
 import {
   Table,
   TableBody,
@@ -130,12 +126,16 @@ interface AdminProduct {
 // ============================================
 // HELPERS
 // ============================================
-function formatCurrency(amount: number) {
+function formatCurrency(amount: number, lang: 'fr' | 'en') {
+  if (lang === 'fr') {
+    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(amount);
+  }
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
 }
 
-function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleDateString('en-US', {
+function formatDate(dateStr: string, lang: 'fr' | 'en') {
+  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+  return new Date(dateStr).toLocaleDateString(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -145,9 +145,9 @@ function formatDate(dateStr: string) {
 function getStatusColor(status: string) {
   switch (status) {
     case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-    case 'CONFIRMED': return 'bg-blue-100 text-blue-800 border-blue-200';
+    case 'CONFIRMED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     case 'PROCESSING': return 'bg-purple-100 text-purple-800 border-purple-200';
-    case 'SHIPPED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    case 'SHIPPED': return 'bg-teal-100 text-teal-800 border-teal-200';
     case 'DELIVERED': return 'bg-green-100 text-green-800 border-green-200';
     case 'CANCELLED': return 'bg-red-100 text-red-800 border-red-200';
     case 'REFUNDED': return 'bg-orange-100 text-orange-800 border-orange-200';
@@ -158,7 +158,7 @@ function getStatusColor(status: string) {
 function getRoleColor(role: string) {
   switch (role) {
     case 'ADMIN': return 'bg-red-100 text-red-800 border-red-200';
-    case 'SELLER': return 'bg-blue-100 text-blue-800 border-blue-200';
+    case 'SELLER': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
     case 'CLIENT': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
     default: return 'bg-gray-100 text-gray-800 border-gray-200';
   }
@@ -173,7 +173,7 @@ function parseImages(images: string): string[] {
   }
 }
 
-const PIE_COLORS = ['#059669', '#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444', '#6b7280', '#f97316'];
+const PIE_COLORS = ['#059669', '#0d9488', '#8b5cf6', '#f59e0b', '#ef4444', '#6b7280', '#f97316'];
 
 // ============================================
 // NAV ITEM
@@ -228,7 +228,7 @@ function StatCard({
 }) {
   const colorMap: Record<string, string> = {
     emerald: 'bg-emerald-50 text-emerald-600',
-    blue: 'bg-blue-50 text-blue-600',
+    teal: 'bg-teal-50 text-teal-600',
     purple: 'bg-purple-50 text-purple-600',
     orange: 'bg-orange-50 text-orange-600',
     green: 'bg-green-50 text-green-600',
@@ -257,7 +257,7 @@ function StatCard({
 // MAIN COMPONENT
 // ============================================
 export default function AdminDashboard() {
-  const { navigate } = useStore();
+  const { navigate, language } = useStore();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -270,59 +270,64 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
+  // Helper to get auth headers
+  const getAuthHeaders = useCallback((contentType = false) => {
+    const token = localStorage.getItem('marketzone_auth_token');
+    const headers: Record<string, string> = {};
+    if (token) headers['x-auth-token'] = token;
+    if (contentType) headers['Content-Type'] = 'application/json';
+    return headers;
+  }, []);
+
   // Fetch stats
   const fetchStats = useCallback(async () => {
     try {
-      const token = localStorage.getItem('marketzone_auth_token');
       const res = await fetch('/api/admin/stats', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers: getAuthHeaders(),
       });
       const data = await res.json();
       if (data.success) setStats(data.data);
     } catch { /* silent */ }
-  }, []);
+  }, [getAuthHeaders]);
 
   // Fetch users
   const fetchUsers = useCallback(async () => {
     try {
-      const token = localStorage.getItem('marketzone_auth_token');
       const res = await fetch('/api/admin/users', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers: getAuthHeaders(),
       });
       const data = await res.json();
       if (data.success) setUsers(data.data?.users || []);
     } catch { /* silent */ }
-  }, []);
+  }, [getAuthHeaders]);
 
   // Fetch sellers
   const fetchSellers = useCallback(async () => {
     try {
-      const token = localStorage.getItem('marketzone_auth_token');
       const res = await fetch('/api/admin/sellers', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers: getAuthHeaders(),
       });
       const data = await res.json();
       if (data.success) setSellers(data.data || []);
     } catch { /* silent */ }
-  }, []);
+  }, [getAuthHeaders]);
 
   // Fetch orders
   const fetchOrders = useCallback(async () => {
     try {
-      const token = localStorage.getItem('marketzone_auth_token');
       const res = await fetch('/api/admin/orders', {
         credentials: 'include',
-        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        headers: getAuthHeaders(),
       });
       const data = await res.json();
       if (data.success) setOrders(data.data?.orders || []);
     } catch { /* silent */ }
-  }, []);
+  }, [getAuthHeaders]);
 
-  // Fetch all products (reuse the public product API)
+  // Fetch all products
   const fetchProducts = useCallback(async () => {
     try {
       const res = await fetch('/api/products?limit=50', { credentials: 'include' });
@@ -334,8 +339,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     let cancelled = false;
     async function loadAll() {
-      const token = localStorage.getItem('marketzone_auth_token');
-      const authHeaders = (token ? { 'x-auth-token': token } : {}) as Record<string, string>;
+      const authHeaders = getAuthHeaders();
       const [statsRes, usersRes, sellersRes, ordersRes, productsRes] = await Promise.all([
         fetch('/api/admin/stats', { credentials: 'include', headers: authHeaders }),
         fetch('/api/admin/users', { credentials: 'include', headers: authHeaders }),
@@ -368,18 +372,15 @@ export default function AdminDashboard() {
     }
     loadAll();
     return () => { cancelled = true; };
-  }, []);
+  }, [getAuthHeaders]);
 
   // Seller approval
   const approveSeller = async (sellerId: string, approved: boolean) => {
     setActionLoading(sellerId);
     try {
-      const token = localStorage.getItem('marketzone_auth_token');
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['x-auth-token'] = token;
       const res = await fetch(`/api/admin/sellers/${sellerId}/approve`, {
         method: 'PUT',
-        headers,
+        headers: getAuthHeaders(true),
         credentials: 'include',
         body: JSON.stringify({ approved }),
       });
@@ -395,12 +396,9 @@ export default function AdminDashboard() {
   const updateOrderStatus = async (orderId: string, status: string) => {
     setActionLoading(orderId);
     try {
-      const token = localStorage.getItem('marketzone_auth_token');
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) headers['x-auth-token'] = token;
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
-        headers,
+        headers: getAuthHeaders(true),
         credentials: 'include',
         body: JSON.stringify({ status }),
       });
@@ -412,10 +410,10 @@ export default function AdminDashboard() {
     setActionLoading(null);
   };
 
-  // Chart data for orders by status
+  // Chart data for orders by status — translate status names
   const ordersByStatusData = stats?.ordersByStatus
     ? Object.entries(stats.ordersByStatus).map(([status, count]) => ({
-        name: status,
+        name: t(`status.${status}`, language),
         value: count as number,
       }))
     : [];
@@ -425,7 +423,7 @@ export default function AdminDashboard() {
     if (!orders.length) return [];
     const grouped: Record<string, number> = {};
     orders.forEach((order) => {
-      const date = formatDate(order.createdAt);
+      const date = formatDate(order.createdAt, language);
       grouped[date] = (grouped[date] || 0) + order.totalAmount;
     });
     return Object.entries(grouped)
@@ -433,13 +431,18 @@ export default function AdminDashboard() {
       .slice(-10);
   })();
 
+  // Currency formatter bound to current language
+  const fc = (amount: number) => formatCurrency(amount, language);
+  // Date formatter bound to current language
+  const fd = (dateStr: string) => formatDate(dateStr, language);
+
   // Nav items
   const navItems: { key: AdminTab; icon: React.ReactNode; label: string; badge?: number }[] = [
-    { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: 'Overview' },
-    { key: 'users', icon: <Users className="size-4" />, label: 'Users', badge: stats?.totalUsers },
-    { key: 'sellers', icon: <Store className="size-4" />, label: 'Sellers', badge: stats?.pendingSellers },
-    { key: 'orders', icon: <ShoppingBag className="size-4" />, label: 'Orders', badge: stats?.totalOrders },
-    { key: 'products', icon: <Package className="size-4" />, label: 'Products', badge: stats?.totalProducts },
+    { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: t('admin.overview', language) },
+    { key: 'users', icon: <Users className="size-4" />, label: t('admin.users', language), badge: stats?.totalUsers },
+    { key: 'sellers', icon: <Store className="size-4" />, label: t('admin.sellers', language), badge: stats?.pendingSellers },
+    { key: 'orders', icon: <ShoppingBag className="size-4" />, label: t('admin.orders', language), badge: stats?.totalOrders },
+    { key: 'products', icon: <Package className="size-4" />, label: t('admin.products', language), badge: stats?.totalProducts },
   ];
 
   // ============================================
@@ -477,19 +480,19 @@ export default function AdminDashboard() {
       <div>
         <h2 className="text-2xl font-bold">
           <Shield className="size-7 inline-block text-emerald-600 mr-2 -mt-1" />
-          Admin Dashboard
+          {t('admin.dashboard', language)}
         </h2>
-        <p className="text-muted-foreground mt-1">Platform overview and management.</p>
+        <p className="text-muted-foreground mt-1">{t('admin.platformOverview', language)}</p>
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard icon={<Users className="size-5" />} label="Total Users" value={stats?.totalUsers || 0} color="emerald" />
-        <StatCard icon={<Store className="size-5" />} label="Total Sellers" value={stats?.totalSellers || 0} subtitle={`${stats?.pendingSellers || 0} pending`} color="blue" />
-        <StatCard icon={<Package className="size-5" />} label="Total Products" value={stats?.totalProducts || 0} color="purple" />
-        <StatCard icon={<ShoppingBag className="size-5" />} label="Total Orders" value={stats?.totalOrders || 0} color="orange" />
-        <StatCard icon={<DollarSign className="size-5" />} label="Total Revenue" value={formatCurrency(stats?.totalRevenue || 0)} color="green" />
-        <StatCard icon={<TrendingUp className="size-5" />} label="Commission Earned" value={formatCurrency((stats?.totalRevenue || 0) * 0.1)} subtitle="~10% average" color="yellow" />
+        <StatCard icon={<Users className="size-5" />} label={t('admin.totalUsers', language)} value={stats?.totalUsers || 0} color="emerald" />
+        <StatCard icon={<Store className="size-5" />} label={t('admin.totalSellers', language)} value={stats?.totalSellers || 0} subtitle={`${stats?.pendingSellers || 0} ${t('admin.pendingCount', language)}`} color="teal" />
+        <StatCard icon={<Package className="size-5" />} label={t('admin.totalProducts', language)} value={stats?.totalProducts || 0} color="purple" />
+        <StatCard icon={<ShoppingBag className="size-5" />} label={t('admin.totalOrders', language)} value={stats?.totalOrders || 0} color="orange" />
+        <StatCard icon={<DollarSign className="size-5" />} label={t('admin.totalRevenue', language)} value={fc(stats?.totalRevenue || 0)} color="green" />
+        <StatCard icon={<TrendingUp className="size-5" />} label={t('admin.commissionEarned', language)} value={fc((stats?.totalRevenue || 0) * 0.1)} subtitle={t('admin.averageCommission', language)} color="yellow" />
       </div>
 
       {/* Charts */}
@@ -498,20 +501,20 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="size-5 text-emerald-600" /> Revenue (Recent Orders)
+              <BarChart3 className="size-5 text-emerald-600" /> {t('admin.revenueRecent', language)}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {revenueByDateData.length === 0 ? (
-              <div className="h-64 flex items-center justify-center text-muted-foreground">No data available</div>
+              <div className="h-64 flex items-center justify-center text-muted-foreground">{t('admin.noDataAvailable', language)}</div>
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={revenueByDateData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `$${v}`} />
-                    <Tooltip formatter={(value: number) => formatCurrency(value)} />
+                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v}€` : `$${v}`} />
+                    <Tooltip formatter={(value: number) => fc(value)} />
                     <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -524,12 +527,12 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <Activity className="size-5 text-emerald-600" /> Orders by Status
+              <Activity className="size-5 text-emerald-600" /> {t('admin.ordersByStatus', language)}
             </CardTitle>
           </CardHeader>
           <CardContent>
             {ordersByStatusData.length === 0 ? (
-              <div className="h-64 flex items-center justify-center text-muted-foreground">No data available</div>
+              <div className="h-64 flex items-center justify-center text-muted-foreground">{t('admin.noDataAvailable', language)}</div>
             ) : (
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -563,29 +566,29 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-lg">Recent Orders</CardTitle>
+              <CardTitle className="text-lg">{t('admin.recentOrders', language)}</CardTitle>
               <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('orders')}>
-                View All <ChevronRight className="size-4 ml-1" />
+                {t('home.viewAll', language)} <ChevronRight className="size-4 ml-1" />
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            {stats?.recentOrders?.length === 0 ? (
-              <p className="text-muted-foreground text-sm text-center py-8">No orders yet</p>
+            {!stats?.recentOrders?.length ? (
+              <p className="text-muted-foreground text-sm text-center py-8">{t('admin.noOrdersYet', language)}</p>
             ) : (
               <div className="space-y-3 max-h-80 overflow-y-auto">
-                {stats?.recentOrders?.slice(0, 5).map((order) => (
+                {stats.recentOrders.slice(0, 5).map((order) => (
                   <div key={order.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
                     <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
                       <ShoppingBag className="size-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm">{order.orderNumber}</p>
-                      <p className="text-xs text-muted-foreground">{order.user?.name || 'Unknown'}</p>
+                      <p className="text-xs text-muted-foreground">{order.user?.name || t('admin.unknown', language)}</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-semibold text-sm">{formatCurrency(order.totalAmount)}</p>
-                      <Badge className={`${getStatusColor(order.status)} border text-xs`}>{order.status}</Badge>
+                      <p className="font-semibold text-sm">{fc(order.totalAmount)}</p>
+                      <Badge className={`${getStatusColor(order.status)} border text-xs`}>{t(`status.${order.status}`, language)}</Badge>
                     </div>
                   </div>
                 ))}
@@ -598,18 +601,18 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-lg">Recent Users</CardTitle>
+              <CardTitle className="text-lg">{t('admin.recentUsers', language)}</CardTitle>
               <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('users')}>
-                View All <ChevronRight className="size-4 ml-1" />
+                {t('home.viewAll', language)} <ChevronRight className="size-4 ml-1" />
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            {stats?.recentUsers?.length === 0 ? (
-              <p className="text-muted-foreground text-sm text-center py-8">No users yet</p>
+            {!stats?.recentUsers?.length ? (
+              <p className="text-muted-foreground text-sm text-center py-8">{t('admin.noUsersYet', language)}</p>
             ) : (
               <div className="space-y-3 max-h-80 overflow-y-auto">
-                {stats?.recentUsers?.map((u) => (
+                {stats.recentUsers.map((u) => (
                   <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
                     <div className="size-9 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700 font-semibold text-sm">
                       {u.name?.charAt(0)?.toUpperCase() || 'U'}
@@ -620,7 +623,7 @@ export default function AdminDashboard() {
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <Badge className={`${getRoleColor(u.role)} border text-xs`}>{u.role}</Badge>
-                      <span className="text-xs text-muted-foreground">{formatDate(u.createdAt)}</span>
+                      <span className="text-xs text-muted-foreground">{fd(u.createdAt)}</span>
                     </div>
                   </div>
                 ))}
@@ -638,12 +641,12 @@ export default function AdminDashboard() {
   const renderUsers = () => (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">Users</h2>
-        <p className="text-muted-foreground">{users.length} registered users</p>
+        <h2 className="text-2xl font-bold">{t('admin.users', language)}</h2>
+        <p className="text-muted-foreground">{users.length} {t('admin.registeredUsers', language)}</p>
       </div>
 
       {users.length === 0 ? (
-        <EmptyState icon={<Users className="size-16" strokeWidth={1} />} title="No users found" description="Users will appear here when they register." />
+        <EmptyState icon={<Users className="size-16" strokeWidth={1} />} title={t('admin.noUsersFound', language)} description={t('admin.usersAppearHere', language)} />
       ) : (
         <Card>
           <CardContent className="p-0">
@@ -651,12 +654,12 @@ export default function AdminDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>User</TableHead>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Joined</TableHead>
-                    <TableHead>Orders</TableHead>
+                    <TableHead>{t('admin.name', language)}</TableHead>
+                    <TableHead>{t('admin.email', language)}</TableHead>
+                    <TableHead>{t('admin.role', language)}</TableHead>
+                    <TableHead>{t('admin.status', language)}</TableHead>
+                    <TableHead>{t('admin.joined', language)}</TableHead>
+                    <TableHead>{t('admin.orders', language)}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -676,10 +679,10 @@ export default function AdminDashboard() {
                       </TableCell>
                       <TableCell>
                         <Badge className={`${u.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-red-100 text-red-700 border-red-200'} border text-xs`}>
-                          {u.isActive ? 'Active' : 'Inactive'}
+                          {u.isActive ? t('common.active', language) : t('common.inactive', language)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{formatDate(u.createdAt)}</TableCell>
+                      <TableCell className="text-muted-foreground text-sm">{fd(u.createdAt)}</TableCell>
                       <TableCell className="text-sm">{u._count?.orders || 0}</TableCell>
                     </TableRow>
                   ))}
@@ -698,12 +701,12 @@ export default function AdminDashboard() {
   const renderSellers = () => (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">Sellers</h2>
-        <p className="text-muted-foreground">{sellers.length} registered sellers</p>
+        <h2 className="text-2xl font-bold">{t('admin.sellers', language)}</h2>
+        <p className="text-muted-foreground">{sellers.length} {t('admin.registeredSellers', language)}</p>
       </div>
 
       {sellers.length === 0 ? (
-        <EmptyState icon={<Store className="size-16" strokeWidth={1} />} title="No sellers found" description="Sellers will appear here when they register." />
+        <EmptyState icon={<Store className="size-16" strokeWidth={1} />} title={t('admin.noSellersFound', language)} description={t('admin.sellersAppearHere', language)} />
       ) : (
         <div className="space-y-4">
           {sellers.map((seller) => (
@@ -723,25 +726,25 @@ export default function AdminDashboard() {
                       <div className="flex items-center gap-2">
                         <p className="font-semibold truncate">{seller.shopName}</p>
                         {seller.isFeatured && (
-                          <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 text-xs">Featured</Badge>
+                          <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 text-xs">{t('admin.featured', language)}</Badge>
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        Owner: {seller.user?.name || 'Unknown'} ({seller.user?.email || '—'})
+                        {t('admin.owner', language)}: {seller.user?.name || t('admin.unknown', language)} ({seller.user?.email || '—'})
                       </p>
-                      <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                        <span>Products: {seller._count?.products || 0}</span>
-                        <span>Rating: ★ {seller.rating?.toFixed(1)}</span>
-                        <span>Sales: {seller.totalSales}</span>
-                        <span>Commission: {seller.commission}%</span>
+                      <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
+                        <span>{t('admin.products', language)}: {seller._count?.products || 0}</span>
+                        <span>{t('admin.rating', language)}: ★ {seller.rating?.toFixed(1)}</span>
+                        <span>{t('seller.sales', language)}: {seller.totalSales}</span>
+                        <span>{t('admin.commissionEarned', language).split(' ')[0]}: {seller.commission}%</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Status & Actions */}
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-3 shrink-0 flex-wrap">
                     <Badge className={`${seller.isApproved ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border text-xs`}>
-                      {seller.isApproved ? 'Approved' : 'Pending'}
+                      {seller.isApproved ? t('common.approved', language) : t('common.pending', language)}
                     </Badge>
 
                     {!seller.isApproved && (
@@ -753,7 +756,7 @@ export default function AdminDashboard() {
                           onClick={() => approveSeller(seller.id, true)}
                         >
                           {actionLoading === seller.id ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle className="size-4 mr-1" />}
-                          Approve
+                          {t('admin.approve', language)}
                         </Button>
                         <Button
                           size="sm"
@@ -763,13 +766,13 @@ export default function AdminDashboard() {
                           onClick={() => approveSeller(seller.id, false)}
                         >
                           <XCircle className="size-4 mr-1" />
-                          Reject
+                          {t('admin.reject', language)}
                         </Button>
                       </div>
                     )}
 
                     {seller.isApproved && seller.user && !seller.user.isActive && (
-                      <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">User Inactive</Badge>
+                      <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">{t('admin.userInactive', language)}</Badge>
                     )}
                   </div>
                 </div>
@@ -784,15 +787,17 @@ export default function AdminDashboard() {
   // ============================================
   // ORDERS
   // ============================================
+  const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+
   const renderOrders = () => (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">All Orders</h2>
-        <p className="text-muted-foreground">{orders.length} orders total</p>
+        <h2 className="text-2xl font-bold">{t('admin.allOrders', language)}</h2>
+        <p className="text-muted-foreground">{orders.length} {t('admin.ordersTotal', language)}</p>
       </div>
 
       {orders.length === 0 ? (
-        <EmptyState icon={<ShoppingBag className="size-16" strokeWidth={1} />} title="No orders found" description="Orders will appear here when customers place them." />
+        <EmptyState icon={<ShoppingBag className="size-16" strokeWidth={1} />} title={t('admin.noOrdersFound', language)} description={t('admin.ordersAppearHere', language)} />
       ) : (
         <Card>
           <CardContent className="p-0">
@@ -800,13 +805,13 @@ export default function AdminDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Order</TableHead>
-                    <TableHead>Customer</TableHead>
-                    <TableHead>Items</TableHead>
-                    <TableHead>Total</TableHead>
-                    <TableHead>Payment</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Update</TableHead>
+                    <TableHead>{t('admin.order', language)}</TableHead>
+                    <TableHead>{t('admin.customer', language)}</TableHead>
+                    <TableHead>{t('admin.items', language)}</TableHead>
+                    <TableHead>{t('admin.total', language)}</TableHead>
+                    <TableHead>{t('admin.payment', language)}</TableHead>
+                    <TableHead>{t('admin.status', language)}</TableHead>
+                    <TableHead>{t('admin.update', language)}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -815,23 +820,23 @@ export default function AdminDashboard() {
                       <TableCell>
                         <div>
                           <p className="font-medium text-sm text-emerald-700">{order.orderNumber}</p>
-                          <p className="text-xs text-muted-foreground">{formatDate(order.createdAt)}</p>
+                          <p className="text-xs text-muted-foreground">{fd(order.createdAt)}</p>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <p className="text-sm">{order.user?.name || 'Unknown'}</p>
+                        <p className="text-sm">{order.user?.name || t('admin.unknown', language)}</p>
                         <p className="text-xs text-muted-foreground">{order.user?.email || '—'}</p>
                       </TableCell>
                       <TableCell className="text-sm">{order.items?.length || 0}</TableCell>
-                      <TableCell className="font-medium text-sm">{formatCurrency(order.totalAmount)}</TableCell>
+                      <TableCell className="font-medium text-sm">{fc(order.totalAmount)}</TableCell>
                       <TableCell>
                         <Badge className={`${getStatusColor(order.payment?.status || 'PENDING')} border text-xs`}>
-                          {order.payment?.status || 'PENDING'}
+                          {t(`status.${order.payment?.status || 'PENDING'}`, language)}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         <Badge className={`${getStatusColor(order.status)} border text-xs`}>
-                          {order.status}
+                          {t(`status.${order.status}`, language)}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -840,17 +845,13 @@ export default function AdminDashboard() {
                           onValueChange={(value) => updateOrderStatus(order.id, value)}
                           disabled={actionLoading === order.id}
                         >
-                          <SelectTrigger className="w-32 h-8 text-xs">
+                          <SelectTrigger className="w-36 h-8 text-xs">
                             {actionLoading === order.id ? <Loader2 className="size-4 animate-spin" /> : <SelectValue />}
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="PENDING">Pending</SelectItem>
-                            <SelectItem value="CONFIRMED">Confirmed</SelectItem>
-                            <SelectItem value="PROCESSING">Processing</SelectItem>
-                            <SelectItem value="SHIPPED">Shipped</SelectItem>
-                            <SelectItem value="DELIVERED">Delivered</SelectItem>
-                            <SelectItem value="CANCELLED">Cancelled</SelectItem>
-                            <SelectItem value="REFUNDED">Refunded</SelectItem>
+                            {ORDER_STATUSES.map((s) => (
+                              <SelectItem key={s} value={s}>{t(`status.${s}`, language)}</SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                       </TableCell>
@@ -871,12 +872,12 @@ export default function AdminDashboard() {
   const renderProducts = () => (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold">All Products</h2>
-        <p className="text-muted-foreground">{products.length} products listed</p>
+        <h2 className="text-2xl font-bold">{t('admin.allProducts', language)}</h2>
+        <p className="text-muted-foreground">{products.length} {t('admin.productsListed', language)}</p>
       </div>
 
       {products.length === 0 ? (
-        <EmptyState icon={<Package className="size-16" strokeWidth={1} />} title="No products found" description="Products will appear here when sellers add them." />
+        <EmptyState icon={<Package className="size-16" strokeWidth={1} />} title={t('admin.noProductsFound', language)} description={t('admin.productsAppearHere', language)} />
       ) : (
         <Card>
           <CardContent className="p-0">
@@ -884,12 +885,12 @@ export default function AdminDashboard() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Seller</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Price</TableHead>
-                    <TableHead>Rating</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t('admin.product', language)}</TableHead>
+                    <TableHead>{t('admin.seller', language)}</TableHead>
+                    <TableHead>{t('admin.category', language)}</TableHead>
+                    <TableHead>{t('admin.price', language)}</TableHead>
+                    <TableHead>{t('admin.rating', language)}</TableHead>
+                    <TableHead>{t('admin.status', language)}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -910,9 +911,9 @@ export default function AdminDashboard() {
                         <TableCell className="text-muted-foreground text-sm">{product.seller?.shopName || '—'}</TableCell>
                         <TableCell className="text-muted-foreground text-sm">{product.category?.name || '—'}</TableCell>
                         <TableCell>
-                          <span className="font-medium text-sm">{formatCurrency(product.price)}</span>
+                          <span className="font-medium text-sm">{fc(product.price)}</span>
                           {product.comparePrice && product.comparePrice > product.price && (
-                            <span className="text-xs text-muted-foreground line-through ml-1">{formatCurrency(product.comparePrice)}</span>
+                            <span className="text-xs text-muted-foreground line-through ml-1">{fc(product.comparePrice)}</span>
                           )}
                         </TableCell>
                         <TableCell className="text-sm">
@@ -921,7 +922,7 @@ export default function AdminDashboard() {
                         </TableCell>
                         <TableCell>
                           <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
-                            {product.isActive ? 'Active' : 'Inactive'}
+                            {product.isActive ? t('common.active', language) : t('common.inactive', language)}
                           </Badge>
                         </TableCell>
                       </TableRow>
@@ -961,7 +962,7 @@ export default function AdminDashboard() {
                   <Shield className="size-6 text-emerald-600" />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-semibold">Admin Panel</p>
+                  <p className="font-semibold">{t('admin.panel', language)}</p>
                   <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs">ADMIN</Badge>
                 </div>
               </div>
@@ -988,7 +989,7 @@ export default function AdminDashboard() {
           {/* Sidebar Footer */}
           <div className="p-4 border-t">
             <Button variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50" onClick={() => navigate('home')}>
-              ← Back to Store
+              {t('admin.backToStore', language)}
             </Button>
           </div>
         </div>
@@ -1001,7 +1002,7 @@ export default function AdminDashboard() {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
             <Menu className="size-5" />
           </Button>
-          <h1 className="font-semibold">Admin Dashboard</h1>
+          <h1 className="font-semibold">{t('admin.dashboard', language)}</h1>
         </div>
 
         {/* Content */}

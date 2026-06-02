@@ -74,9 +74,16 @@ export interface NotificationType {
 }
 
 // ============================================
+// LANGUAGE TYPE
+// ============================================
+export type Language = 'fr' | 'en';
+
+// ============================================
 // AUTH TOKEN HELPERS
 // ============================================
 const AUTH_TOKEN_KEY = 'marketzone_auth_token';
+const USER_KEY = 'marketzone_user';
+const LANG_KEY = 'marketzone_lang';
 
 function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
@@ -90,6 +97,35 @@ function setStoredToken(token: string | null) {
   } else {
     localStorage.removeItem(AUTH_TOKEN_KEY);
   }
+}
+
+function getStoredUser(): User | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const stored = localStorage.getItem(USER_KEY);
+    return stored ? JSON.parse(stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+function setStoredUser(user: User | null) {
+  if (typeof window === 'undefined') return;
+  if (user) {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  } else {
+    localStorage.removeItem(USER_KEY);
+  }
+}
+
+export function getStoredLang(): Language {
+  if (typeof window === 'undefined') return 'fr';
+  return (localStorage.getItem(LANG_KEY) as Language) || 'fr';
+}
+
+function setStoredLang(lang: Language) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(LANG_KEY, lang);
 }
 
 // Helper to get auth headers for fetch calls
@@ -127,7 +163,7 @@ interface AppStore {
   cartTotal: number;
   isLoadingCart: boolean;
   loadCart: () => Promise<void>;
-  addToCart: (productId: string, variantId?: string, quantity?: number) => Promise<void>;
+  addToCart: (productId: string, variantId?: string, quantity?: number) => Promise<boolean>;
   updateCartItem: (cartItemId: string, quantity: number) => Promise<void>;
   removeCartItem: (cartItemId: string) => Promise<void>;
   clearCart: () => void;
@@ -140,6 +176,10 @@ interface AppStore {
   // Search
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+
+  // Language
+  language: Language;
+  setLanguage: (lang: Language) => void;
 
   // UI
   isMobileMenuOpen: boolean;
@@ -178,15 +218,22 @@ export const useStore = create<AppStore>((set, get) => ({
   user: null,
   authToken: null,
   isLoadingAuth: true,
-  setUser: (user) => set({ user }),
+  setUser: (user) => {
+    setStoredUser(user);
+    set({ user });
+  },
   setAuth: (user, token) => {
     if (token) {
       setStoredToken(token);
+      setStoredUser(user);
       set({ user, authToken: token, isLoadingAuth: false });
     } else if (token === null) {
       setStoredToken(null);
+      setStoredUser(null);
       set({ user: null, authToken: null, isLoadingAuth: false });
     } else {
+      // token is undefined - just update user
+      setStoredUser(user);
       set({ user, isLoadingAuth: false });
     }
   },
@@ -205,13 +252,29 @@ export const useStore = create<AppStore>((set, get) => ({
       });
       const data = await res.json();
       if (data.success && data.data) {
+        setStoredToken(token);
+        setStoredUser(data.data);
         set({ user: data.data, authToken: token, isLoadingAuth: false });
       } else {
-        setStoredToken(null);
-        set({ user: null, authToken: null, isLoadingAuth: false });
+        // Try using stored user as fallback if we have a token
+        const storedUser = getStoredUser();
+        if (storedUser && token) {
+          set({ user: storedUser, authToken: token, isLoadingAuth: false });
+        } else {
+          setStoredToken(null);
+          setStoredUser(null);
+          set({ user: null, authToken: null, isLoadingAuth: false });
+        }
       }
     } catch {
-      set({ user: null, authToken: null, isLoadingAuth: false });
+      // On network error, use cached user if available
+      const storedUser = getStoredUser();
+      const token = getStoredToken();
+      if (storedUser && token) {
+        set({ user: storedUser, authToken: token, isLoadingAuth: false });
+      } else {
+        set({ user: null, authToken: null, isLoadingAuth: false });
+      }
     }
   },
   logout: async () => {
@@ -220,13 +283,18 @@ export const useStore = create<AppStore>((set, get) => ({
     if (token) {
       headers['x-auth-token'] = token;
     }
-    await fetch('/api/auth/logout', {
-      method: 'POST',
-      credentials: 'include',
-      headers,
-    });
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+      });
+    } catch {
+      // silent
+    }
     setStoredToken(null);
-    set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0 });
+    setStoredUser(null);
+    set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0, notifications: [], unreadCount: 0 });
     get().navigate('home');
   },
 
@@ -266,6 +334,12 @@ export const useStore = create<AppStore>((set, get) => ({
     }
   },
   addToCart: async (productId, variantId, quantity = 1) => {
+    const state = get();
+    if (!state.user) {
+      // Redirect to auth if not logged in
+      state.navigate('auth');
+      return false;
+    }
     try {
       const token = getStoredToken();
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -282,9 +356,12 @@ export const useStore = create<AppStore>((set, get) => ({
       const data = await res.json();
       if (data.success) {
         await get().loadCart();
+        return true;
       }
+      return false;
     } catch (error) {
       console.error('Add to cart error:', error);
+      return false;
     }
   },
   updateCartItem: async (cartItemId, quantity) => {
@@ -317,11 +394,10 @@ export const useStore = create<AppStore>((set, get) => ({
         headers['x-auth-token'] = token;
       }
 
-      const res = await fetch('/api/cart/remove', {
+      const res = await fetch(`/api/cart/remove?cartItemId=${cartItemId}`, {
         method: 'DELETE',
         headers,
         credentials: 'include',
-        body: JSON.stringify({ cartItemId }),
       });
       const data = await res.json();
       if (data.success) {
@@ -363,6 +439,13 @@ export const useStore = create<AppStore>((set, get) => ({
   // Search
   searchQuery: '',
   setSearchQuery: (q) => set({ searchQuery: q }),
+
+  // Language
+  language: 'fr',
+  setLanguage: (lang) => {
+    setStoredLang(lang);
+    set({ language: lang });
+  },
 
   // UI
   isMobileMenuOpen: false,

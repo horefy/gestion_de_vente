@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +18,6 @@ import {
   DialogTitle,
   DialogDescription,
   DialogFooter,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Breadcrumb,
@@ -28,13 +28,6 @@ import {
   BreadcrumbPage,
 } from '@/components/ui/breadcrumb';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
   Heart,
   ShoppingCart,
   Zap,
@@ -43,7 +36,6 @@ import {
   RotateCcw,
   Minus,
   Plus,
-  Star,
   ThumbsUp,
   ThumbsDown,
   Store,
@@ -52,6 +44,7 @@ import {
   ZoomIn,
   PackageCheck,
   X,
+  Loader2,
 } from 'lucide-react';
 import StarRating from '@/components/shared/StarRating';
 import PriceDisplay from '@/components/shared/PriceDisplay';
@@ -142,8 +135,14 @@ interface ReviewStats {
 // COMPONENT
 // ============================================
 export default function ProductDetailPage() {
-  const { pageParams, navigate, addToCart, user, searchQuery } = useStore();
-  const productId = pageParams?.id;
+  const { pageParams, navigate, addToCart, user, language } = useStore();
+  const lang = language;
+  const productId = pageParams?.id || pageParams?.slug;
+  const currency = lang === 'fr' ? 'EUR' : 'USD';
+  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+
+  const formatPrice = (price: number) =>
+    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(price);
 
   // State
   const [product, setProduct] = useState<Product | null>(null);
@@ -214,10 +213,10 @@ export default function ProductDetailPage() {
             }
           }
         } else {
-          setError(data.error || 'Product not found');
+          setError(data.error || t('product.productNotFound', lang));
         }
       } catch {
-        if (!cancelled) setError('Failed to load product');
+        if (!cancelled) setError(t('product.productNotFound', lang));
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -225,7 +224,7 @@ export default function ProductDetailPage() {
 
     loadProduct();
     return () => { cancelled = true; };
-  }, [productId]);
+  }, [productId, lang]);
 
   // ============================================
   // FETCH REVIEWS
@@ -288,7 +287,6 @@ export default function ProductDetailPage() {
   // COMPUTED VALUES
   // ============================================
   const images = product ? JSON.parse(product.images || '[]') : [];
-  const mainImage = images[selectedImageIndex] || '/placeholder.png';
 
   const currentPrice = selectedVariant ? selectedVariant.price : product?.price ?? 0;
   const currentComparePrice = selectedVariant
@@ -340,7 +338,6 @@ export default function ProductDetailPage() {
     const newAttrs = { ...selectedAttributes, [attrName]: value };
     setSelectedAttributes(newAttrs);
 
-    // Find matching variant
     const matchingVariant = product?.variants?.find((v) => {
       try {
         const vAttrs = JSON.parse(v.attributes || '{}');
@@ -354,7 +351,6 @@ export default function ProductDetailPage() {
 
     if (matchingVariant) {
       setSelectedVariant(matchingVariant);
-      // Update images if variant has images
       const variantImages = JSON.parse(matchingVariant.images || '[]');
       if (variantImages.length > 0) {
         setSelectedImageIndex(0);
@@ -434,9 +430,7 @@ export default function ProductDetailPage() {
         setReviewTitle('');
         setReviewComment('');
         setReviewRating(5);
-        // Refresh reviews
         setActiveTab('reviews');
-        // Also update product rating
         if (product) {
           setProduct({ ...product, reviewCount: product.reviewCount + 1 });
         }
@@ -461,10 +455,8 @@ export default function ProductDetailPage() {
   if (isLoading) {
     return (
       <div className="max-w-7xl mx-auto px-4 py-6">
-        {/* Breadcrumb skeleton */}
         <div className="h-5 w-64 bg-muted animate-pulse rounded mb-6" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Image skeleton */}
           <div className="space-y-4">
             <div className="aspect-square bg-muted animate-pulse rounded-xl" />
             <div className="flex gap-3">
@@ -473,7 +465,6 @@ export default function ProductDetailPage() {
               ))}
             </div>
           </div>
-          {/* Info skeleton */}
           <div className="space-y-4">
             <div className="h-8 w-3/4 bg-muted animate-pulse rounded" />
             <div className="h-5 w-1/3 bg-muted animate-pulse rounded" />
@@ -495,9 +486,9 @@ export default function ProductDetailPage() {
       <div className="max-w-7xl mx-auto px-4 py-16">
         <EmptyState
           icon={<PackageCheck className="size-16" strokeWidth={1} />}
-          title={error || 'Product not found'}
-          description="The product you're looking for doesn't exist or has been removed."
-          actionLabel="Browse Products"
+          title={error || t('product.productNotFound', lang)}
+          description={t('product.productNotFoundDesc', lang)}
+          actionLabel={t('product.browseProducts', lang)}
           onAction={() => navigate('home')}
         />
       </div>
@@ -505,7 +496,7 @@ export default function ProductDetailPage() {
   }
 
   // ============================================
-  // VARIANT IMAGES (when selected variant has images)
+  // VARIANT IMAGES
   // ============================================
   const displayImages = (() => {
     if (selectedVariant) {
@@ -517,19 +508,18 @@ export default function ProductDetailPage() {
 
   // Specifications from product attributes
   const specifications: [string, string][] = [];
-  if (product.weight) specifications.push(['Weight', `${product.weight} kg`]);
+  if (product.weight) specifications.push([t('product.weight', lang), `${product.weight} kg`]);
   if (product.dimensions) {
     try {
       const dims = JSON.parse(product.dimensions);
-      specifications.push(['Dimensions', `${dims.length} × ${dims.width} × ${dims.height} cm`]);
+      specifications.push([t('product.dimensions', lang), `${dims.length} × ${dims.width} × ${dims.height} cm`]);
     } catch {
       // ignore
     }
   }
-  if (product.brand) specifications.push(['Brand', product.brand.name]);
+  if (product.brand) specifications.push([t('product.brand', lang), product.brand.name]);
   if (product.sku) specifications.push(['SKU', product.sku]);
   const tags = JSON.parse(product.tags || '[]');
-  if (tags.length) specifications.push(['Tags', tags.join(', ')]);
   // Add variant attributes as specs
   if (selectedVariant) {
     try {
@@ -555,7 +545,7 @@ export default function ProductDetailPage() {
               className="cursor-pointer text-emerald-600 hover:text-emerald-700"
               onClick={() => navigate('home')}
             >
-              Home
+              {t('nav.home', lang)}
             </BreadcrumbLink>
           </BreadcrumbItem>
           <BreadcrumbSeparator />
@@ -586,7 +576,6 @@ export default function ProductDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
         {/* ---------- LEFT: IMAGES ---------- */}
         <div className="space-y-4">
-          {/* Main image with zoom */}
           <div
             className="relative aspect-square rounded-xl overflow-hidden bg-muted border group cursor-zoom-in"
             onMouseEnter={() => setIsZoomed(true)}
@@ -609,26 +598,21 @@ export default function ProductDetailPage() {
                 (e.target as HTMLImageElement).src = '/placeholder.png';
               }}
             />
-            {/* Zoom indicator */}
             <div className="absolute top-3 right-3 bg-background/80 backdrop-blur-sm rounded-full p-2 opacity-0 group-hover:opacity-100 transition-opacity">
               <ZoomIn className="size-4 text-muted-foreground" />
             </div>
-            {/* Discount badge on image */}
             {product.comparePrice && product.comparePrice > product.price && (
               <Badge className="absolute top-3 left-3 bg-emerald-600 text-white border-0 text-sm font-bold shadow-md">
-                {Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100)}%
-                OFF
+                {Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100)}% {t('product.off', lang)}
               </Badge>
             )}
-            {/* Featured badge */}
             {product.isFeatured && (
               <Badge className="absolute bottom-3 left-3 bg-amber-500 text-white border-0 text-xs font-semibold">
-                ⭐ Featured
+                ⭐ {t('product.featuredBadge', lang)}
               </Badge>
             )}
           </div>
 
-          {/* Thumbnail gallery */}
           {displayImages.length > 1 && (
             <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
               {displayImages.map((img: string, idx: number) => (
@@ -657,7 +641,6 @@ export default function ProductDetailPage() {
 
         {/* ---------- RIGHT: PRODUCT INFO ---------- */}
         <div className="space-y-5">
-          {/* Product name */}
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground leading-tight">
             {product.name}
           </h1>
@@ -670,11 +653,11 @@ export default function ProductDetailPage() {
               onClick={() => setActiveTab('reviews')}
               className="text-sm text-emerald-600 hover:text-emerald-700 hover:underline font-medium"
             >
-              {product.reviewCount} review{product.reviewCount !== 1 ? 's' : ''}
+              {product.reviewCount} {t('product.reviews', lang).toLowerCase()}
             </button>
             <Separator orientation="vertical" className="h-5" />
             <span className="text-sm text-muted-foreground">
-              {product.salesCount} sold
+              {product.salesCount} {t('product.sold', lang)}
             </span>
             <Separator orientation="vertical" className="h-5" />
             <button
@@ -688,7 +671,7 @@ export default function ProductDetailPage() {
 
           {/* Price */}
           <div className="flex items-center gap-3">
-            <PriceDisplay price={currentPrice} comparePrice={currentComparePrice} size="lg" />
+            <PriceDisplay price={currentPrice} comparePrice={currentComparePrice} size="lg" currency={currency} />
           </div>
 
           {/* Short description */}
@@ -703,46 +686,27 @@ export default function ProductDetailPage() {
           {/* Variant Selector */}
           {product.variants?.length > 0 && (
             <div className="space-y-4">
-              <h3 className="font-semibold text-sm text-foreground">Options</h3>
+              <h3 className="font-semibold text-sm text-foreground">{t('product.options', lang)}</h3>
               {Object.entries(attrOptions).map(([attrName, values]) => (
                 <div key={attrName} className="space-y-2">
                   <label className="text-sm font-medium text-foreground">
                     {attrName.charAt(0).toUpperCase() + attrName.slice(1)}:{' '}
                     <span className="text-emerald-600 font-semibold">
-                      {selectedAttributes[attrName] || 'Select'}
+                      {selectedAttributes[attrName] || t('product.select', lang)}
                     </span>
                   </label>
                   <div className="flex flex-wrap gap-2">
                     {values.map((val) => {
                       const isSelected = selectedAttributes[attrName] === val;
-                      // Check if this attribute value is a color
                       const isColor =
-                        val.toLowerCase() === 'red' ||
-                        val.toLowerCase() === 'blue' ||
-                        val.toLowerCase() === 'green' ||
-                        val.toLowerCase() === 'black' ||
-                        val.toLowerCase() === 'white' ||
-                        val.toLowerCase() === 'yellow' ||
-                        val.toLowerCase() === 'pink' ||
-                        val.toLowerCase() === 'purple' ||
-                        val.toLowerCase() === 'orange' ||
-                        val.toLowerCase() === 'brown' ||
-                        val.toLowerCase() === 'gray' ||
-                        val.toLowerCase() === 'navy';
+                        ['red', 'blue', 'green', 'black', 'white', 'yellow', 'pink', 'purple', 'orange', 'brown', 'gray', 'navy'].includes(val.toLowerCase());
 
                       const colorMap: Record<string, string> = {
-                        red: 'bg-red-500',
-                        blue: 'bg-blue-500',
-                        green: 'bg-green-500',
-                        black: 'bg-black',
-                        white: 'bg-white border-2 border-gray-300',
-                        yellow: 'bg-yellow-400',
-                        pink: 'bg-pink-400',
-                        purple: 'bg-purple-500',
-                        orange: 'bg-orange-500',
-                        brown: 'bg-amber-800',
-                        gray: 'bg-gray-400',
-                        navy: 'bg-indigo-900',
+                        red: 'bg-red-500', green: 'bg-green-500', black: 'bg-black',
+                        white: 'bg-white border-2 border-gray-300', yellow: 'bg-yellow-400',
+                        pink: 'bg-pink-400', purple: 'bg-purple-500', orange: 'bg-orange-500',
+                        brown: 'bg-amber-800', gray: 'bg-gray-400', navy: 'bg-slate-800',
+                        blue: 'bg-sky-500',
                       };
 
                       if (isColor) {
@@ -766,16 +730,9 @@ export default function ProductDetailPage() {
                                     ? 'text-gray-700'
                                     : 'text-white'
                                 }`}
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                                strokeWidth={3}
+                                fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}
                               >
-                                <path
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                  d="M5 13l4 4L19 7"
-                                />
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                               </svg>
                             )}
                           </button>
@@ -804,7 +761,7 @@ export default function ProductDetailPage() {
 
           {/* Quantity Selector */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Quantity</label>
+            <label className="text-sm font-medium text-foreground">{t('product.quantity', lang)}</label>
             <div className="flex items-center gap-3">
               <div className="flex items-center border rounded-lg overflow-hidden">
                 <Button
@@ -847,19 +804,19 @@ export default function ProductDetailPage() {
             {stockStatus === 'in_stock' && (
               <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 font-medium">
                 <ShieldCheck className="size-3.5 mr-1" />
-                In Stock
+                {t('product.inStock', lang)}
               </Badge>
             )}
             {stockStatus === 'low_stock' && (
               <Badge className="bg-amber-100 text-amber-700 border-amber-200 hover:bg-amber-100 font-medium">
                 <PackageCheck className="size-3.5 mr-1" />
-                Low Stock — Only {stockQuantity} left
+                {t('product.lowStock', lang)} — {t('product.onlyLeft', lang).replace('{n}', String(stockQuantity))}
               </Badge>
             )}
             {stockStatus === 'out_of_stock' && (
               <Badge className="bg-red-100 text-red-700 border-red-200 hover:bg-red-100 font-medium">
                 <X className="size-3.5 mr-1" />
-                Out of Stock
+                {t('product.outOfStock', lang)}
               </Badge>
             )}
           </div>
@@ -873,7 +830,7 @@ export default function ProductDetailPage() {
               disabled={stockStatus === 'out_of_stock' || isAddingToCart}
             >
               <ShoppingCart className="size-5" />
-              {isAddingToCart ? 'Adding...' : 'Add to Cart'}
+              {isAddingToCart ? t('product.adding', lang) : t('product.addToCart', lang)}
             </Button>
             <Button
               size="lg"
@@ -883,7 +840,7 @@ export default function ProductDetailPage() {
               disabled={stockStatus === 'out_of_stock'}
             >
               <Zap className="size-5" />
-              Buy Now
+              {t('product.buyNow', lang)}
             </Button>
           </div>
 
@@ -900,11 +857,11 @@ export default function ProductDetailPage() {
               onClick={handleAddToWishlist}
             >
               <Heart className={`size-4 ${isWishlisted ? 'fill-red-500' : ''}`} />
-              {isWishlisted ? 'Wishlisted' : 'Add to Wishlist'}
+              {isWishlisted ? t('product.wishlisted', lang) : t('product.addToList', lang)}
             </Button>
             <Button variant="outline" size="sm" className="gap-2">
               <Share2 className="size-4" />
-              Share
+              {t('product.share', lang)}
             </Button>
           </div>
 
@@ -918,23 +875,23 @@ export default function ProductDetailPage() {
               </div>
               <div>
                 <p className="font-medium text-foreground">
-                  {currentPrice >= 50 ? 'Free Shipping' : 'Standard Shipping'}
+                  {currentPrice >= 50 ? t('cart.freeShipping', lang) : t('checkout.standardShipping', lang)}
                 </p>
                 <p className="text-muted-foreground text-xs">
                   {currentPrice >= 50
-                    ? 'Free shipping on orders over $50'
-                    : 'Shipping calculated at checkout'}
+                    ? t('product.freeShippingOver', lang).replace('{amount}', formatPrice(50))
+                    : t('product.shippingAtCheckout', lang)}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-3 text-sm">
-              <div className="flex items-center justify-center size-10 rounded-full bg-blue-100">
-                <RotateCcw className="size-5 text-blue-600" />
+              <div className="flex items-center justify-center size-10 rounded-full bg-teal-100">
+                <RotateCcw className="size-5 text-teal-600" />
               </div>
               <div>
-                <p className="font-medium text-foreground">Easy Returns</p>
+                <p className="font-medium text-foreground">{t('product.easyReturns', lang)}</p>
                 <p className="text-muted-foreground text-xs">
-                  30-day return policy. Free returns.
+                  {t('product.easyReturnsDesc', lang)}
                 </p>
               </div>
             </div>
@@ -943,9 +900,9 @@ export default function ProductDetailPage() {
                 <ShieldCheck className="size-5 text-amber-600" />
               </div>
               <div>
-                <p className="font-medium text-foreground">Secure Checkout</p>
+                <p className="font-medium text-foreground">{t('product.secureCheckout', lang)}</p>
                 <p className="text-muted-foreground text-xs">
-                  SSL encrypted payment processing.
+                  {t('product.secureCheckoutDesc', lang)}
                 </p>
               </div>
             </div>
@@ -970,7 +927,7 @@ export default function ProductDetailPage() {
                   <div className="flex items-center gap-2 mt-1">
                     <StarRating rating={product.seller.rating} size="sm" />
                     <span className="text-xs text-muted-foreground">
-                      {product.seller.totalSales} sales
+                      {product.seller.totalSales} {t('product.sales', lang)}
                     </span>
                   </div>
                 </div>
@@ -980,7 +937,7 @@ export default function ProductDetailPage() {
                   className="border-emerald-600 text-emerald-600 hover:bg-emerald-50 shrink-0"
                   onClick={() => navigate('home')}
                 >
-                  Visit Shop
+                  {t('product.visitShop', lang)}
                   <ChevronRight className="size-4 ml-1" />
                 </Button>
               </div>
@@ -993,13 +950,13 @@ export default function ProductDetailPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-12">
         <TabsList className="w-full sm:w-auto justify-start overflow-x-auto">
           <TabsTrigger value="description" className="px-6">
-            Description
+            {t('product.description', lang)}
           </TabsTrigger>
           <TabsTrigger value="specifications" className="px-6">
-            Specifications
+            {t('product.specifications', lang)}
           </TabsTrigger>
           <TabsTrigger value="reviews" className="px-6">
-            Reviews ({product.reviewCount})
+            {t('product.reviews', lang)} ({product.reviewCount})
           </TabsTrigger>
         </TabsList>
 
@@ -1008,7 +965,7 @@ export default function ProductDetailPage() {
           <Card>
             <CardContent className="p-6">
               <div className="prose prose-sm max-w-none text-muted-foreground leading-relaxed whitespace-pre-wrap">
-                {product.description || 'No description available for this product.'}
+                {product.description || t('product.noDescription', lang)}
               </div>
               {tags.length > 0 && (
                 <div className="mt-6 flex flex-wrap gap-2">
@@ -1017,9 +974,7 @@ export default function ProductDetailPage() {
                       key={tag}
                       variant="secondary"
                       className="cursor-pointer hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
-                      onClick={() => {
-                        navigate('search', { q: tag });
-                      }}
+                      onClick={() => navigate('search', { q: tag })}
                     >
                       {tag}
                     </Badge>
@@ -1048,7 +1003,7 @@ export default function ProductDetailPage() {
                 </div>
               ) : (
                 <p className="text-muted-foreground text-center py-8">
-                  No specifications available.
+                  {t('product.noSpecs', lang)}
                 </p>
               )}
             </CardContent>
@@ -1057,26 +1012,33 @@ export default function ProductDetailPage() {
 
         {/* Reviews Tab */}
         <TabsContent value="reviews" className="mt-6 space-y-6">
+          {/* Write Review Button */}
+          <div className="flex justify-end">
+            <Button
+              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+              onClick={() => {
+                if (!user) { navigate('auth'); return; }
+                setReviewDialogOpen(true);
+              }}
+            >
+              {t('product.writeReview', lang)}
+            </Button>
+          </div>
+
           {/* Rating Summary */}
           <Card>
             <CardContent className="p-6">
               <div className="flex flex-col md:flex-row gap-8">
-                {/* Average Rating */}
                 <div className="flex flex-col items-center justify-center md:min-w-[180px]">
                   <span className="text-5xl font-bold text-foreground">
                     {reviewStats?.averageRating?.toFixed(1) || product.rating.toFixed(1)}
                   </span>
-                  <StarRating
-                    rating={reviewStats?.averageRating || product.rating}
-                    size="lg"
-                  />
+                  <StarRating rating={reviewStats?.averageRating || product.rating} size="lg" />
                   <span className="text-sm text-muted-foreground mt-1">
-                    {reviewStats?.total || product.reviewCount} review
-                    {(reviewStats?.total || product.reviewCount) !== 1 ? 's' : ''}
+                    {reviewStats?.total || product.reviewCount} {t('product.reviews', lang).toLowerCase()}
                   </span>
                 </div>
 
-                {/* Rating Breakdown */}
                 <div className="flex-1 space-y-2">
                   {[5, 4, 3, 2, 1].map((star) => {
                     const count = reviewStats?.distribution?.[star] || 0;
@@ -1084,102 +1046,19 @@ export default function ProductDetailPage() {
                     const percentage = (count / total) * 100;
                     return (
                       <div key={star} className="flex items-center gap-3">
-                        <span className="text-sm font-medium w-12 text-right">
-                          {star} star
+                        <span className="text-sm font-medium w-16 text-right">
+                          {star} {t('product.star', lang)}
                         </span>
                         <div className="flex-1 h-2.5 bg-muted rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                            className="h-full bg-emerald-500 rounded-full transition-all duration-300"
                             style={{ width: `${percentage}%` }}
                           />
                         </div>
-                        <span className="text-sm text-muted-foreground w-10">{count}</span>
+                        <span className="text-sm text-muted-foreground w-8">{count}</span>
                       </div>
                     );
                   })}
-                </div>
-
-                {/* Write Review Button */}
-                <div className="flex items-start">
-                  <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
-                    <DialogTrigger asChild>
-                      <Button className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2">
-                        <Star className="size-4" />
-                        Write a Review
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-md">
-                      <DialogHeader>
-                        <DialogTitle>Write a Review</DialogTitle>
-                        <DialogDescription>
-                          Share your experience with this product
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="space-y-4">
-                        {/* Star Rating Selector */}
-                        <div>
-                          <label className="text-sm font-medium text-foreground mb-2 block">
-                            Rating
-                          </label>
-                          <div className="flex gap-1">
-                            {[1, 2, 3, 4, 5].map((star) => (
-                              <button
-                                key={star}
-                                onClick={() => setReviewRating(star)}
-                                className="p-1 hover:scale-110 transition-transform"
-                              >
-                                <Star
-                                  className={`size-7 ${
-                                    star <= reviewRating
-                                      ? 'fill-emerald-500 text-emerald-500'
-                                      : 'text-muted-foreground/30'
-                                  }`}
-                                />
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {/* Title */}
-                        <div>
-                          <label className="text-sm font-medium text-foreground mb-2 block">
-                            Title
-                          </label>
-                          <Input
-                            placeholder="Summarize your experience"
-                            value={reviewTitle}
-                            onChange={(e) => setReviewTitle(e.target.value)}
-                          />
-                        </div>
-                        {/* Comment */}
-                        <div>
-                          <label className="text-sm font-medium text-foreground mb-2 block">
-                            Review
-                          </label>
-                          <Textarea
-                            placeholder="What did you like or dislike?"
-                            rows={4}
-                            value={reviewComment}
-                            onChange={(e) => setReviewComment(e.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <Button
-                          variant="outline"
-                          onClick={() => setReviewDialogOpen(false)}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                          onClick={handleSubmitReview}
-                          disabled={isSubmittingReview || !reviewComment.trim()}
-                        >
-                          {isSubmittingReview ? 'Submitting...' : 'Submit Review'}
-                        </Button>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
                 </div>
               </div>
             </CardContent>
@@ -1187,117 +1066,73 @@ export default function ProductDetailPage() {
 
           {/* Reviews List */}
           {isLoadingReviews ? (
-            <div className="space-y-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i}>
-                  <CardContent className="p-6">
-                    <div className="flex gap-4">
-                      <div className="size-10 bg-muted animate-pulse rounded-full" />
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 w-1/4 bg-muted animate-pulse rounded" />
-                        <div className="h-3 w-full bg-muted animate-pulse rounded" />
-                        <div className="h-3 w-3/4 bg-muted animate-pulse rounded" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="size-6 animate-spin text-emerald-600" />
             </div>
           ) : allReviews.length > 0 ? (
             <div className="space-y-4">
-              {allReviews.map((review) => (
-                <Card key={review.id}>
-                  <CardContent className="p-6">
-                    <div className="flex gap-4">
-                      <Avatar className="size-10">
-                        <AvatarImage src={review.user.image || undefined} />
-                        <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-semibold">
-                          {review.user.name?.charAt(0).toUpperCase() || 'U'}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-foreground">
-                            {review.user.name}
-                          </span>
-                          {review.isVerified && (
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] bg-emerald-100 text-emerald-700 border-0"
-                            >
-                              Verified Purchase
-                            </Badge>
-                          )}
-                          <span className="text-xs text-muted-foreground">
-                            {new Date(review.createdAt).toLocaleDateString('en-US', {
-                              year: 'numeric',
-                              month: 'short',
-                              day: 'numeric',
-                            })}
-                          </span>
-                        </div>
-                        <div className="mt-1">
+              {allReviews.map((review) => {
+                const reviewImages = JSON.parse(review.images || '[]');
+                return (
+                  <Card key={review.id}>
+                    <CardContent className="p-6">
+                      <div className="flex items-start gap-4">
+                        <Avatar className="size-10">
+                          <AvatarImage src={review.user.image || undefined} />
+                          <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-semibold">
+                            {review.user.name.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-semibold text-sm">{review.user.name}</span>
+                            {review.isVerified && (
+                              <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">
+                                {t('product.verifiedPurchase', lang)}
+                              </Badge>
+                            )}
+                          </div>
                           <StarRating rating={review.rating} size="sm" />
-                        </div>
-                        {review.title && (
-                          <h4 className="font-semibold text-sm text-foreground mt-2">
-                            {review.title}
-                          </h4>
-                        )}
-                        {review.comment && (
-                          <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-                            {review.comment}
+                          {review.title && (
+                            <p className="font-medium text-sm mt-2">{review.title}</p>
+                          )}
+                          {review.comment && (
+                            <p className="text-sm text-muted-foreground mt-1">{review.comment}</p>
+                          )}
+                          {reviewImages.length > 0 && (
+                            <div className="flex gap-2 mt-3">
+                              {reviewImages.map((img: string, idx: number) => (
+                                <img key={idx} src={img} alt="" className="size-16 rounded-md object-cover" />
+                              ))}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-4 mt-3">
+                            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-emerald-600 transition-colors">
+                              <ThumbsUp className="size-3" />
+                              {review.helpfulYes} {t('product.helpful', lang)}
+                            </button>
+                            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-red-500 transition-colors">
+                              <ThumbsDown className="size-3" />
+                              {review.helpfulNo} {t('product.notHelpful', lang)}
+                            </button>
+                            <button className="text-xs text-muted-foreground hover:text-foreground transition-colors">
+                              {t('product.report', lang)}
+                            </button>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-2">
+                            {new Date(review.createdAt).toLocaleDateString(locale)}
                           </p>
-                        )}
-                        {/* Review Images */}
-                        {(() => {
-                          try {
-                            const reviewImages = JSON.parse(review.images || '[]');
-                            return reviewImages.length > 0 ? (
-                              <div className="flex gap-2 mt-3">
-                                {reviewImages.map((img: string, i: number) => (
-                                  <img
-                                    key={i}
-                                    src={img}
-                                    alt={`Review image ${i + 1}`}
-                                    className="size-16 rounded-lg object-cover border"
-                                    onError={(e) => {
-                                      (e.target as HTMLImageElement).style.display = 'none';
-                                    }}
-                                  />
-                                ))}
-                              </div>
-                            ) : null;
-                          } catch {
-                            return null;
-                          }
-                        })()}
-                        {/* Helpful buttons */}
-                        <div className="flex items-center gap-4 mt-3">
-                          <span className="text-xs text-muted-foreground">Helpful?</span>
-                          <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-emerald-600 transition-colors">
-                            <ThumbsUp className="size-3.5" />
-                            {review.helpfulYes}
-                          </button>
-                          <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-red-500 transition-colors">
-                            <ThumbsDown className="size-3.5" />
-                            {review.helpfulNo}
-                          </button>
                         </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                    </CardContent>
+                  </Card>
+                );
+              })}
             </div>
           ) : (
             <Card>
-              <CardContent className="p-8">
-                <EmptyState
-                  icon={<Star className="size-12" strokeWidth={1} />}
-                  title="No reviews yet"
-                  description="Be the first to review this product!"
-                />
+              <CardContent className="py-12 text-center">
+                <p className="text-muted-foreground">{t('product.noReviews', lang)}</p>
               </CardContent>
             </Card>
           )}
@@ -1305,28 +1140,13 @@ export default function ProductDetailPage() {
       </Tabs>
 
       {/* ========== RELATED PRODUCTS ========== */}
-      {relatedProducts.length > 0 && (
+      {(relatedProducts.length > 0 || isLoadingRelated) && (
         <section className="mt-12">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-bold text-foreground">Related Products</h2>
-            <Button
-              variant="ghost"
-              className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-              onClick={() =>
-                navigate('category', {
-                  id: product.category.id,
-                  slug: product.category.slug,
-                })
-              }
-            >
-              View All
-              <ChevronRight className="size-4 ml-1" />
-            </Button>
-          </div>
+          <h2 className="text-xl font-bold text-foreground mb-6">{t('product.relatedProducts', lang)}</h2>
           {isLoadingRelated ? (
             <ProductGridSkeleton count={4} />
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {relatedProducts.map((p: any) => (
                 <ProductCard key={p.id} product={p} />
               ))}
@@ -1334,6 +1154,54 @@ export default function ProductDetailPage() {
           )}
         </section>
       )}
+
+      {/* ========== REVIEW DIALOG ========== */}
+      <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('product.writeReview', lang)}</DialogTitle>
+            <DialogDescription>{t('product.yourReview', lang)}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <button key={s} onClick={() => setReviewRating(s)} className="p-0.5">
+                  <svg
+                    className={`size-7 ${s <= reviewRating ? 'fill-emerald-500 text-emerald-500' : 'text-muted-foreground/30'}`}
+                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+                  </svg>
+                </button>
+              ))}
+            </div>
+            <Input
+              placeholder={t('product.reviewTitleField', lang)}
+              value={reviewTitle}
+              onChange={(e) => setReviewTitle(e.target.value)}
+            />
+            <Textarea
+              placeholder={t('product.yourReview', lang)}
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReviewDialogOpen(false)}>
+              {t('common.cancel', lang)}
+            </Button>
+            <Button
+              onClick={handleSubmitReview}
+              disabled={isSubmittingReview || !reviewComment.trim()}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              {isSubmittingReview ? <Loader2 className="size-4 animate-spin mr-2" /> : null}
+              {t('product.submitReview', lang)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

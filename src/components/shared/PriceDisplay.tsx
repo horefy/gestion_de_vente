@@ -1,12 +1,12 @@
 'use client';
 
+import { useStore } from '@/store/useStore';
 import { Badge } from '@/components/ui/badge';
 
 interface PriceDisplayProps {
   price: number;
   comparePrice?: number;
   size?: 'sm' | 'md' | 'lg';
-  currency?: string;
 }
 
 const sizeMap = {
@@ -15,10 +15,10 @@ const sizeMap = {
   lg: { price: 'text-2xl', compare: 'text-base', badge: 'text-xs px-2 py-0.5' },
 };
 
-function formatPrice(amount: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', {
+function formatPrice(amount: number, lang: 'fr' | 'en'): string {
+  return new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
     style: 'currency',
-    currency,
+    currency: lang === 'fr' ? 'EUR' : 'USD',
     minimumFractionDigits: 2,
   }).format(amount);
 }
@@ -27,8 +27,8 @@ export default function PriceDisplay({
   price,
   comparePrice,
   size = 'md',
-  currency = 'USD',
 }: PriceDisplayProps) {
+  const { language } = useStore();
   const s = sizeMap[size];
   const hasDiscount = comparePrice && comparePrice > price;
   const discountPercent = hasDiscount
@@ -38,19 +38,19 @@ export default function PriceDisplay({
   return (
     <div className="inline-flex items-center gap-2 flex-wrap">
       <span className={`${s.price} font-bold text-emerald-600`}>
-        {formatPrice(price, currency)}
+        {formatPrice(price, language)}
       </span>
       {hasDiscount && (
         <>
           <span
             className={`${s.compare} text-muted-foreground line-through`}
           >
-            {formatPrice(comparePrice, currency)}
+            {formatPrice(comparePrice, language)}
           </span>
           <Badge
             className={`${s.badge} bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 font-semibold`}
           >
-            {discountPercent}% OFF
+            -{discountPercent}%
           </Badge>
         </>
       )}
