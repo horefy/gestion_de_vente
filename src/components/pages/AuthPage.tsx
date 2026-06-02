@@ -104,26 +104,39 @@ export default function AuthPage() {
     if (!validateRegister()) return;
     setRegLoading(true);
     try {
-      // Step 1: Create user account
+      // Create user account (with role)
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ name: regName, email: regEmail, password: regPassword }),
+        body: JSON.stringify({
+          name: regName,
+          email: regEmail,
+          password: regPassword,
+          role: regRole,
+        }),
       });
       const data = await res.json();
       if (data.success) {
-        // Step 2: If seller, register shop
-        if (regRole === 'SELLER') {
+        // If seller, also register the shop
+        if (regRole === 'SELLER' && regShopName) {
           try {
-            await fetch('/api/seller/register', {
+            const sellerRes = await fetch('/api/seller/register', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'include',
               body: JSON.stringify({ shopName: regShopName, shopDescription: regShopDescription }),
             });
+            const sellerData = await sellerRes.json();
+            if (!sellerData.success) {
+              toast.warning('Shop registration pending', {
+                description: 'Your account was created but shop registration needs attention. You can complete it later from your dashboard.',
+              });
+            }
           } catch {
-            // Seller registration can be retried later
+            toast.warning('Shop registration pending', {
+              description: 'Your account was created. You can complete shop setup from your dashboard.',
+            });
           }
         }
         toast.success('Account created!', {
@@ -136,7 +149,8 @@ export default function AuthPage() {
       } else {
         toast.error('Registration failed', { description: data.error || 'Could not create account' });
       }
-    } catch {
+    } catch (error) {
+      console.error('Registration error:', error);
       toast.error('Registration failed', { description: 'Something went wrong. Please try again.' });
     } finally {
       setRegLoading(false);

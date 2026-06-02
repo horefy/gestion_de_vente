@@ -12,8 +12,9 @@ export async function POST(request: Request) {
       );
     }
 
-    // Check if already a seller
-    if (user.role === 'SELLER') {
+    // Check if already has a seller profile
+    const existingSeller = await db.seller.findUnique({ where: { userId: user.id } });
+    if (existingSeller) {
       return NextResponse.json(
         { success: false, error: 'Already registered as seller' },
         { status: 400 }

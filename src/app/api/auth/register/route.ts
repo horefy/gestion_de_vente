@@ -5,11 +5,18 @@ import bcrypt from 'bcryptjs';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { email, name, password } = body;
+    const { email, name, password, role } = body;
 
     if (!email || !name || !password) {
       return NextResponse.json(
         { success: false, error: 'Email, name, and password are required' },
+        { status: 400 }
+      );
+    }
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { success: false, error: 'Password must be at least 6 characters' },
         { status: 400 }
       );
     }
@@ -23,13 +30,14 @@ export async function POST(request: Request) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    const userRole = role === 'SELLER' ? 'SELLER' : 'CLIENT';
 
     const user = await db.user.create({
       data: {
         email,
         name,
         password: hashedPassword,
-        role: 'CLIENT',
+        role: userRole,
       },
     });
 
