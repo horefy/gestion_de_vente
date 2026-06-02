@@ -1,0 +1,79 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import bcrypt from 'bcryptjs';
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { email, name, password } = body;
+
+    if (!email || !name || !password) {
+      return NextResponse.json(
+        { success: false, error: 'Email, name, and password are required' },
+        { status: 400 }
+      );
+    }
+
+    const existingUser = await db.user.findUnique({ where: { email } });
+    if (existingUser) {
+      return NextResponse.json(
+        { success: false, error: 'Email already registered' },
+        { status: 400 }
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const user = await db.user.create({
+      data: {
+        email,
+        name,
+        password: hashedPassword,
+        role: 'CLIENT',
+      },
+    });
+
+    const sessionToken = crypto.randomUUID();
+    const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    await db.session.create({
+      data: {
+        sessionToken,
+        userId: user.id,
+        expires,
+      },
+    });
+
+    await db.wishlist.create({ data: { userId: user.id } });
+    await db.cart.create({ data: { userId: user.id } });
+
+    const response = NextResponse.json({
+      success: true,
+      data: {
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          role: user.role,
+          image: user.image,
+        },
+        token: sessionToken,
+      },
+    });
+
+    response.cookies.set('auth-token', sessionToken, {
+      httpOnly: true,
+      maxAge: 60 * 60 * 24 * 7,
+      path: '/',
+      sameSite: 'lax',
+    });
+
+    return response;
+  } catch (error) {
+    console.error('Register error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}

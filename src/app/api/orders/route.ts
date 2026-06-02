@@ -1,0 +1,250 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { getAuthUser } from '@/lib/auth';
+
+export async function GET() {
+  try {
+    const user = await getAuthUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const orders = await db.order.findMany({
+      where: { userId: user.id },
+      include: {
+        items: {
+          include: {
+            product: { select: { id: true, name: true, slug: true, images: true } },
+            variant: { select: { id: true, name: true, attributes: true } },
+            seller: { select: { id: true, shopName: true, shopLogo: true } },
+          },
+        },
+        payment: { select: { id: true, status: true, method: true } },
+        coupon: { select: { id: true, code: true, type: true, value: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: orders,
+    });
+  } catch (error) {
+    console.error('Orders list error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const user = await getAuthUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const body = await request.json();
+    const { shippingAddressId, shippingMethodId, couponCode } = body;
+
+    if (!shippingAddressId) {
+      return NextResponse.json(
+        { success: false, error: 'Shipping address is required' },
+        { status: 400 }
+      );
+    }
+
+    // Get cart
+    const cart = await db.cart.findUnique({
+      where: { userId: user.id },
+      include: {
+        items: {
+          include: {
+            product: { include: { seller: true } },
+            variant: true,
+          },
+        },
+      },
+    });
+
+    if (!cart || cart.items.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Cart is empty' },
+        { status: 400 }
+      );
+    }
+
+    // Get shipping address
+    const address = await db.address.findUnique({
+      where: { id: shippingAddressId },
+    });
+
+    if (!address || address.userId !== user.id) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid shipping address' },
+        { status: 400 }
+      );
+    }
+
+    // Get shipping method
+    let shippingCost = 0;
+    if (shippingMethodId) {
+      const shippingMethod = await db.shippingMethod.findUnique({
+        where: { id: shippingMethodId },
+      });
+      if (shippingMethod) {
+        shippingCost = shippingMethod.price;
+      }
+    }
+
+    // Calculate subtotal
+    let subtotal = 0;
+    const orderItemsData = [];
+
+    for (const item of cart.items) {
+      const price = item.variant ? item.variant.price : item.product.price;
+      const totalPrice = price * item.quantity;
+      subtotal += totalPrice;
+
+      orderItemsData.push({
+        productId: item.productId,
+        variantId: item.variantId || null,
+        sellerId: item.product.sellerId,
+        productName: item.product.name,
+        variantName: item.variant?.name || null,
+        sku: item.variant?.sku || item.product.sku,
+        quantity: item.quantity,
+        unitPrice: price,
+        totalPrice,
+        commission: totalPrice * (item.product.seller.commission / 100),
+        status: 'PENDING',
+      });
+    }
+
+    // Check coupon
+    let discountAmount = 0;
+    let couponId: string | null = null;
+
+    if (couponCode) {
+      const coupon = await db.coupon.findUnique({
+        where: { code: couponCode },
+      });
+
+      if (coupon && coupon.isActive && coupon.startDate <= new Date() && coupon.endDate >= new Date()) {
+        if (!coupon.maxUses || coupon.usedCount < coupon.maxUses) {
+          if (subtotal >= coupon.minPurchase) {
+            couponId = coupon.id;
+
+            if (coupon.type === 'PERCENTAGE') {
+              discountAmount = subtotal * (coupon.value / 100);
+              if (coupon.maxDiscount) {
+                discountAmount = Math.min(discountAmount, coupon.maxDiscount);
+              }
+            } else if (coupon.type === 'FIXED_AMOUNT') {
+              discountAmount = coupon.value;
+            }
+
+            // Update coupon usage
+            await db.coupon.update({
+              where: { id: coupon.id },
+              data: { usedCount: { increment: 1 } },
+            });
+          }
+        }
+      }
+    }
+
+    const taxRate = 0.2; // 20% tax
+    const taxAmount = (subtotal - discountAmount) * taxRate;
+    const totalAmount = subtotal - discountAmount + shippingCost + taxAmount;
+    const commissionTotal = orderItemsData.reduce((sum, item) => sum + item.commission, 0);
+
+    // Generate order number
+    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+
+    // Create order
+    const shippingAddress = JSON.stringify({
+      firstName: address.firstName,
+      lastName: address.lastName,
+      phone: address.phone,
+      street: address.street,
+      city: address.city,
+      state: address.state,
+      zipCode: address.zipCode,
+      country: address.country,
+    });
+
+    const order = await db.order.create({
+      data: {
+        orderNumber,
+        userId: user.id,
+        status: 'PENDING',
+        subtotal,
+        shippingCost,
+        taxAmount: Math.round(taxAmount * 100) / 100,
+        discountAmount: Math.round(discountAmount * 100) / 100,
+        totalAmount: Math.round(totalAmount * 100) / 100,
+        commissionTotal: Math.round(commissionTotal * 100) / 100,
+        shippingAddress,
+        couponId,
+        items: {
+          create: orderItemsData,
+        },
+      },
+      include: {
+        items: true,
+      },
+    });
+
+    // Create payment record
+    await db.payment.create({
+      data: {
+        orderId: order.id,
+        amount: order.totalAmount,
+        status: 'PENDING',
+        method: 'STRIPE',
+      },
+    });
+
+    // Clear cart
+    await db.cartItem.deleteMany({ where: { cartId: cart.id } });
+
+    // Create notification
+    await db.notification.create({
+      data: {
+        userId: user.id,
+        title: 'Order Placed',
+        message: `Your order ${orderNumber} has been placed successfully.`,
+        type: 'ORDER',
+        link: `/orders/${order.id}`,
+      },
+    });
+
+    // Update seller total sales
+    const sellerIds = [...new Set(orderItemsData.map(item => item.sellerId))];
+    for (const sellerId of sellerIds) {
+      await db.seller.update({
+        where: { id: sellerId },
+        data: { totalSales: { increment: 1 } },
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: order,
+    }, { status: 201 });
+  } catch (error) {
+    console.error('Order create error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}

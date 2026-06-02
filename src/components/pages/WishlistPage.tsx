@@ -1,0 +1,122 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useStore } from '@/store/useStore';
+import ProductCard from '@/components/shared/ProductCard';
+import EmptyState from '@/components/shared/EmptyState';
+import { ProductGridSkeleton } from '@/components/shared/LoadingSkeleton';
+import { Heart } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+
+interface WishlistItem {
+  id: string;
+  productId: string;
+  product: {
+    id: string;
+    name: string;
+    slug: string;
+    price: number;
+    comparePrice?: number;
+    images: string;
+    rating: number;
+    reviewCount: number;
+    seller: { shopName: string };
+    isActive: boolean;
+  };
+}
+
+export function WishlistPage() {
+  const { user, navigate } = useStore();
+  const [items, setItems] = useState<WishlistItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadWishlist() {
+      try {
+        const res = await fetch('/api/wishlist', { credentials: 'include' });
+        const data = await res.json();
+        if (data.success && data.data) {
+          setItems(data.data.items || data.data);
+        }
+      } catch (error) {
+        console.error('Failed to load wishlist:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    loadWishlist();
+  }, []);
+
+  const handleRemoveFromWishlist = async (productId: string) => {
+    try {
+      const res = await fetch('/api/wishlist/remove', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ productId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setItems(items.filter((item) => item.productId !== productId));
+      }
+    } catch (error) {
+      console.error('Failed to remove from wishlist:', error);
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="text-2xl font-bold mb-6">My Wishlist</h1>
+        <ProductGridSkeleton count={4} />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="container mx-auto px-4 py-16">
+        <EmptyState
+          icon={<Heart className="h-16 w-16 text-muted-foreground" />}
+          title="Please log in to view your wishlist"
+          description="Sign in to save your favorite products"
+          actionLabel="Sign In"
+          onAction={() => navigate('auth', { mode: 'login' })}
+        />
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="container mx-auto px-4 py-16">
+        <EmptyState
+          icon={<Heart className="h-16 w-16 text-muted-foreground" />}
+          title="Your wishlist is empty"
+          description="Start adding products you love to your wishlist"
+          actionLabel="Explore Products"
+          onAction={() => navigate('home')}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold">My Wishlist</h1>
+        <span className="text-muted-foreground">{items.length} items</span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {items.map((item) => (
+          <div key={item.id} className="relative">
+            <ProductCard
+              product={item.product}
+              onAddToWishlist={() => handleRemoveFromWishlist(item.productId)}
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

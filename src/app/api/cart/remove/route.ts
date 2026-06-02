@@ -1,0 +1,63 @@
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+import { getAuthUser } from '@/lib/auth';
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await getAuthUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    const { searchParams } = new URL(request.url);
+    const cartItemId = searchParams.get('cartItemId');
+
+    if (!cartItemId) {
+      return NextResponse.json(
+        { success: false, error: 'Cart item ID is required' },
+        { status: 400 }
+      );
+    }
+
+    // Verify cart item belongs to user
+    const cartItem = await db.cartItem.findUnique({
+      where: { id: cartItemId },
+      include: { cart: true },
+    });
+
+    if (!cartItem || cartItem.cart.userId !== user.id) {
+      return NextResponse.json(
+        { success: false, error: 'Cart item not found' },
+        { status: 404 }
+      );
+    }
+
+    await db.cartItem.delete({ where: { id: cartItemId } });
+
+    const updatedCart = await db.cart.findUnique({
+      where: { id: cartItem.cartId },
+      include: {
+        items: {
+          include: {
+            product: { select: { id: true, name: true, slug: true, price: true, images: true } },
+            variant: { select: { id: true, name: true, price: true, images: true, attributes: true } },
+          },
+        },
+      },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: updatedCart,
+    });
+  } catch (error) {
+    console.error('Cart remove error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}
