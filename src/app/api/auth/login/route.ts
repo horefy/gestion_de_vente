@@ -37,6 +37,7 @@ export async function POST(request: Request) {
       );
     }
 
+    // Clean up old sessions
     await db.session.deleteMany({ where: { userId: user.id } });
 
     const sessionToken = crypto.randomUUID();
@@ -55,11 +56,13 @@ export async function POST(request: Request) {
           name: user.name,
           role: user.role,
           image: user.image,
+          isActive: user.isActive,
         },
         token: sessionToken,
       },
     });
 
+    // Set cookie as well for fallback
     response.cookies.set('auth-token', sessionToken, {
       httpOnly: true,
       maxAge: 60 * 60 * 24 * 7,

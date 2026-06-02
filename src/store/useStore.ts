@@ -74,6 +74,34 @@ export interface NotificationType {
 }
 
 // ============================================
+// AUTH TOKEN HELPERS
+// ============================================
+const AUTH_TOKEN_KEY = 'marketzone_auth_token';
+
+function getStoredToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+function setStoredToken(token: string | null) {
+  if (typeof window === 'undefined') return;
+  if (token) {
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
+  } else {
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+}
+
+// Helper to get auth headers for fetch calls
+export function getAuthHeaders(): Record<string, string> {
+  const token = getStoredToken();
+  if (token) {
+    return { 'x-auth-token': token };
+  }
+  return {};
+}
+
+// ============================================
 // STORE
 // ============================================
 interface AppStore {
@@ -86,8 +114,10 @@ interface AppStore {
 
   // Auth
   user: User | null;
+  authToken: string | null;
   isLoadingAuth: boolean;
   setUser: (user: User | null) => void;
+  setAuth: (user: User | null, token?: string | null) => void;
   checkAuth: () => Promise<void>;
   logout: () => Promise<void>;
 
@@ -146,25 +176,57 @@ export const useStore = create<AppStore>((set, get) => ({
 
   // Auth
   user: null,
+  authToken: null,
   isLoadingAuth: true,
   setUser: (user) => set({ user }),
+  setAuth: (user, token) => {
+    if (token) {
+      setStoredToken(token);
+      set({ user, authToken: token, isLoadingAuth: false });
+    } else if (token === null) {
+      setStoredToken(null);
+      set({ user: null, authToken: null, isLoadingAuth: false });
+    } else {
+      set({ user, isLoadingAuth: false });
+    }
+  },
   checkAuth: async () => {
     set({ isLoadingAuth: true });
     try {
-      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      const token = getStoredToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['x-auth-token'] = token;
+      }
+
+      const res = await fetch('/api/auth/me', {
+        credentials: 'include',
+        headers,
+      });
       const data = await res.json();
       if (data.success && data.data) {
-        set({ user: data.data, isLoadingAuth: false });
+        set({ user: data.data, authToken: token, isLoadingAuth: false });
       } else {
-        set({ user: null, isLoadingAuth: false });
+        setStoredToken(null);
+        set({ user: null, authToken: null, isLoadingAuth: false });
       }
     } catch {
-      set({ user: null, isLoadingAuth: false });
+      set({ user: null, authToken: null, isLoadingAuth: false });
     }
   },
   logout: async () => {
-    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-    set({ user: null, cartItems: [], cartCount: 0, cartTotal: 0 });
+    const token = getStoredToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['x-auth-token'] = token;
+    }
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+    });
+    setStoredToken(null);
+    set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0 });
     get().navigate('home');
   },
 
@@ -176,7 +238,16 @@ export const useStore = create<AppStore>((set, get) => ({
   loadCart: async () => {
     set({ isLoadingCart: true });
     try {
-      const res = await fetch('/api/cart', { credentials: 'include' });
+      const token = getStoredToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['x-auth-token'] = token;
+      }
+
+      const res = await fetch('/api/cart', {
+        credentials: 'include',
+        headers,
+      });
       const data = await res.json();
       if (data.success && data.data) {
         const items = data.data.items || [];
@@ -196,9 +267,15 @@ export const useStore = create<AppStore>((set, get) => ({
   },
   addToCart: async (productId, variantId, quantity = 1) => {
     try {
+      const token = getStoredToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['x-auth-token'] = token;
+      }
+
       const res = await fetch('/api/cart/add', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ productId, variantId, quantity }),
       });
@@ -212,9 +289,15 @@ export const useStore = create<AppStore>((set, get) => ({
   },
   updateCartItem: async (cartItemId, quantity) => {
     try {
+      const token = getStoredToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['x-auth-token'] = token;
+      }
+
       const res = await fetch('/api/cart/update', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ cartItemId, quantity }),
       });
@@ -228,9 +311,15 @@ export const useStore = create<AppStore>((set, get) => ({
   },
   removeCartItem: async (cartItemId) => {
     try {
+      const token = getStoredToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['x-auth-token'] = token;
+      }
+
       const res = await fetch('/api/cart/remove', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ cartItemId }),
       });
@@ -249,7 +338,16 @@ export const useStore = create<AppStore>((set, get) => ({
   unreadCount: 0,
   loadNotifications: async () => {
     try {
-      const res = await fetch('/api/notifications', { credentials: 'include' });
+      const token = getStoredToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['x-auth-token'] = token;
+      }
+
+      const res = await fetch('/api/notifications', {
+        credentials: 'include',
+        headers,
+      });
       const data = await res.json();
       if (data.success && data.data) {
         set({

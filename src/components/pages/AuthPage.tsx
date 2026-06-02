@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 
 export default function AuthPage() {
-  const { pageParams, navigate, checkAuth } = useStore();
+  const { pageParams, navigate, setAuth } = useStore();
   const initialTab = pageParams?.mode === 'register' ? 'register' : 'login';
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(initialTab);
 
@@ -86,10 +86,19 @@ export default function AuthPage() {
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.data) {
+        // Set user directly from login response + store token
+        setAuth(data.data.user, data.data.token);
         toast.success('Welcome back!', { description: 'You have been logged in successfully.' });
-        await checkAuth();
-        navigate('home');
+        // Navigate based on role
+        const role = data.data.user.role;
+        if (role === 'ADMIN') {
+          navigate('admin-dashboard');
+        } else if (role === 'SELLER') {
+          navigate('seller-dashboard');
+        } else {
+          navigate('home');
+        }
       } else {
         toast.error('Login failed', { description: data.error || 'Invalid credentials' });
       }
@@ -117,13 +126,19 @@ export default function AuthPage() {
         }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (data.success && data.data) {
+        // Set user directly from register response + store token
+        setAuth(data.data.user, data.data.token);
+
         // If seller, also register the shop
         if (regRole === 'SELLER' && regShopName) {
           try {
             const sellerRes = await fetch('/api/seller/register', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'x-auth-token': data.data.token,
+              },
               credentials: 'include',
               body: JSON.stringify({ shopName: regShopName, shopDescription: regShopDescription }),
             });
@@ -140,12 +155,15 @@ export default function AuthPage() {
           }
         }
         toast.success('Account created!', {
-          description: regRole === 'SELLER'
-            ? 'Your seller account is pending approval. You can log in now.'
-            : 'You can now log in with your credentials.',
+          description: 'Welcome to MarketZone!',
         });
-        setActiveTab('login');
-        setLoginEmail(regEmail);
+        // Navigate based on role
+        const role = data.data.user.role;
+        if (role === 'SELLER') {
+          navigate('seller-dashboard');
+        } else {
+          navigate('home');
+        }
       } else {
         toast.error('Registration failed', { description: data.error || 'Could not create account' });
       }

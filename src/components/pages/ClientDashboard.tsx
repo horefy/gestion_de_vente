@@ -265,7 +265,11 @@ export default function ClientDashboard() {
   // Fetch data
   const fetchOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/orders', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/orders', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success) setOrders(data.data || []);
     } catch { /* silent */ }
@@ -273,7 +277,11 @@ export default function ClientDashboard() {
 
   const fetchWishlist = useCallback(async () => {
     try {
-      const res = await fetch('/api/wishlist', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/wishlist', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success && data.data?.items) {
         setWishlist(data.data.items);
@@ -283,7 +291,11 @@ export default function ClientDashboard() {
 
   const fetchAddresses = useCallback(async () => {
     try {
-      const res = await fetch('/api/addresses', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/addresses', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success) setAddresses(data.data || []);
     } catch { /* silent */ }
@@ -292,10 +304,12 @@ export default function ClientDashboard() {
   useEffect(() => {
     let cancelled = false;
     async function loadAll() {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const authHeaders = (token ? { 'x-auth-token': token } : {}) as Record<string, string>;
       const [ordersRes, wishlistRes, addressesRes] = await Promise.all([
-        fetch('/api/orders', { credentials: 'include' }),
-        fetch('/api/wishlist', { credentials: 'include' }),
-        fetch('/api/addresses', { credentials: 'include' }),
+        fetch('/api/orders', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/wishlist', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/addresses', { credentials: 'include', headers: authHeaders }),
       ]);
       if (cancelled) return;
       try {
@@ -345,9 +359,12 @@ export default function ClientDashboard() {
     try {
       const url = editingAddress ? `/api/addresses/${editingAddress.id}` : '/api/addresses';
       const method = editingAddress ? 'PUT' : 'POST';
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify(addressForm),
       });
@@ -362,9 +379,11 @@ export default function ClientDashboard() {
 
   const deleteAddress = async (id: string) => {
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
       const res = await fetch(`/api/addresses/${id}`, {
         method: 'DELETE',
         credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
       });
       if (res.ok) fetchAddresses();
     } catch { /* silent */ }
@@ -372,9 +391,12 @@ export default function ClientDashboard() {
 
   const removeWishlistItem = async (productId: string) => {
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/wishlist/remove', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ productId }),
       });

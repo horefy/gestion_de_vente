@@ -386,17 +386,20 @@ export default function ProductDetailPage() {
       return;
     }
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       if (isWishlisted) {
         await fetch('/api/wishlist/remove', {
           method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           credentials: 'include',
           body: JSON.stringify({ productId: product.id }),
         });
       } else {
         await fetch('/api/wishlist/add', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           credentials: 'include',
           body: JSON.stringify({ productId: product.id }),
         });
@@ -411,9 +414,12 @@ export default function ProductDetailPage() {
     if (!product || !user) return;
     setIsSubmittingReview(true);
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/reviews', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({
           productId: product.id,

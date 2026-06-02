@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthUserFromRequest } from '@/lib/auth';
 
 export async function DELETE(request: Request) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUserFromRequest(request);
     if (!user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },

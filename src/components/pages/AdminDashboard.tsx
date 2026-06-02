@@ -273,7 +273,11 @@ export default function AdminDashboard() {
   // Fetch stats
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/stats', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/admin/stats', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success) setStats(data.data);
     } catch { /* silent */ }
@@ -282,7 +286,11 @@ export default function AdminDashboard() {
   // Fetch users
   const fetchUsers = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/users', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/admin/users', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success) setUsers(data.data?.users || []);
     } catch { /* silent */ }
@@ -291,7 +299,11 @@ export default function AdminDashboard() {
   // Fetch sellers
   const fetchSellers = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/sellers', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/admin/sellers', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success) setSellers(data.data || []);
     } catch { /* silent */ }
@@ -300,7 +312,11 @@ export default function AdminDashboard() {
   // Fetch orders
   const fetchOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/orders', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/admin/orders', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success) setOrders(data.data?.orders || []);
     } catch { /* silent */ }
@@ -318,11 +334,13 @@ export default function AdminDashboard() {
   useEffect(() => {
     let cancelled = false;
     async function loadAll() {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const authHeaders = (token ? { 'x-auth-token': token } : {}) as Record<string, string>;
       const [statsRes, usersRes, sellersRes, ordersRes, productsRes] = await Promise.all([
-        fetch('/api/admin/stats', { credentials: 'include' }),
-        fetch('/api/admin/users', { credentials: 'include' }),
-        fetch('/api/admin/sellers', { credentials: 'include' }),
-        fetch('/api/admin/orders', { credentials: 'include' }),
+        fetch('/api/admin/stats', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/admin/users', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/admin/sellers', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/admin/orders', { credentials: 'include', headers: authHeaders }),
         fetch('/api/products?limit=50', { credentials: 'include' }),
       ]);
       if (cancelled) return;
@@ -356,9 +374,12 @@ export default function AdminDashboard() {
   const approveSeller = async (sellerId: string, approved: boolean) => {
     setActionLoading(sellerId);
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch(`/api/admin/sellers/${sellerId}/approve`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ approved }),
       });
@@ -374,9 +395,12 @@ export default function AdminDashboard() {
   const updateOrderStatus = async (orderId: string, status: string) => {
     setActionLoading(orderId);
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ status }),
       });

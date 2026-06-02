@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { getAuthUser } from '@/lib/auth';
+import { getAuthUserFromRequest } from '@/lib/auth';
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
-    const user = await getAuthUser();
+    const user = await getAuthUserFromRequest(request);
 
     if (user) {
       await db.session.deleteMany({ where: { userId: user.id } });

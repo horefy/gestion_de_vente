@@ -123,7 +123,11 @@ export default function CheckoutPage() {
   const loadAddresses = useCallback(async () => {
     setIsLoadingAddresses(true);
     try {
-      const res = await fetch('/api/addresses', { credentials: 'include' });
+      const token = localStorage.getItem('marketzone_auth_token');
+      const res = await fetch('/api/addresses', {
+        credentials: 'include',
+        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+      });
       const data = await res.json();
       if (data.success && data.data) {
         setAddresses(data.data);
@@ -205,9 +209,12 @@ export default function CheckoutPage() {
     if (!validateAddress()) return;
     setSavingAddress(true);
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/addresses', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify(newAddress),
       });
@@ -248,9 +255,12 @@ export default function CheckoutPage() {
   const handlePlaceOrder = async () => {
     setPlacingOrder(true);
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({
           shippingAddressId: selectedAddressId,

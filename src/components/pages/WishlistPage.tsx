@@ -33,7 +33,11 @@ export function WishlistPage() {
   useEffect(() => {
     async function loadWishlist() {
       try {
-        const res = await fetch('/api/wishlist', { credentials: 'include' });
+        const token = localStorage.getItem('marketzone_auth_token');
+        const res = await fetch('/api/wishlist', {
+          credentials: 'include',
+          headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+        });
         const data = await res.json();
         if (data.success && data.data) {
           setItems(data.data.items || data.data);
@@ -49,9 +53,12 @@ export function WishlistPage() {
 
   const handleRemoveFromWishlist = async (productId: string) => {
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/wishlist/remove', {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         credentials: 'include',
         body: JSON.stringify({ productId }),
       });

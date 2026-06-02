@@ -52,8 +52,9 @@ export async function POST(request: Request) {
       },
     });
 
-    await db.wishlist.create({ data: { userId: user.id } });
-    await db.cart.create({ data: { userId: user.id } });
+    // Create wishlist and cart for new user
+    try { await db.wishlist.create({ data: { userId: user.id } }); } catch { /* may already exist */ }
+    try { await db.cart.create({ data: { userId: user.id } }); } catch { /* may already exist */ }
 
     const response = NextResponse.json({
       success: true,
@@ -64,11 +65,13 @@ export async function POST(request: Request) {
           name: user.name,
           role: user.role,
           image: user.image,
+          isActive: user.isActive,
         },
         token: sessionToken,
       },
     });
 
+    // Set cookie as well for fallback
     response.cookies.set('auth-token', sessionToken, {
       httpOnly: true,
       maxAge: 60 * 60 * 24 * 7,

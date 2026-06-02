@@ -82,9 +82,13 @@ export default function CartPage() {
     if (!couponCode.trim()) return;
     setCouponLoading(true);
     try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
       const res = await fetch('/api/coupons/validate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
+        credentials: 'include',
         body: JSON.stringify({ code: couponCode, cartTotal }),
       });
       const data = await res.json();
