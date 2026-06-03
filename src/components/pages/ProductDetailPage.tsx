@@ -139,11 +139,14 @@ export default function ProductDetailPage() {
   const { pageParams, navigate, addToCart, user, language } = useStore();
   const lang = language;
   const productId = pageParams?.id || pageParams?.slug;
-  const currency = lang === 'fr' ? 'EUR' : 'USD';
-  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
 
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(price);
+  const formatPrice = (price: number) => {
+    const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(price);
+    return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+  };
 
   // State
   const [product, setProduct] = useState<Product | null>(null);
@@ -683,7 +686,7 @@ export default function ProductDetailPage() {
 
           {/* Price */}
           <div className="flex items-center gap-3">
-            <PriceDisplay price={currentPrice} comparePrice={currentComparePrice} size="lg" currency={currency} />
+            <PriceDisplay price={currentPrice} comparePrice={currentComparePrice} size="lg" />
           </div>
 
           {/* Short description */}
@@ -887,11 +890,11 @@ export default function ProductDetailPage() {
               </div>
               <div>
                 <p className="font-medium text-foreground">
-                  {currentPrice >= 50 ? t('cart.freeShipping', lang) : t('checkout.standardShipping', lang)}
+                  {currentPrice >= 250000 ? t('cart.freeShipping', lang) : t('checkout.standardShipping', lang)}
                 </p>
                 <p className="text-muted-foreground text-xs">
-                  {currentPrice >= 50
-                    ? t('product.freeShippingOver', lang).replace('{amount}', formatPrice(50))
+                  {currentPrice >= 250000
+                    ? t('product.freeShippingOver', lang).replace('{amount}', formatPrice(250000))
                     : t('product.shippingAtCheckout', lang)}
                 </p>
               </div>

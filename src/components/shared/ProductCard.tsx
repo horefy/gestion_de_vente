@@ -33,7 +33,7 @@ export default function ProductCard({
   onAddToCart,
   onAddToWishlist,
 }: ProductCardProps) {
-  const { navigate, language, addToCart, user } = useStore();
+  const { navigate, language, addToCart } = useStore();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
@@ -66,10 +66,7 @@ export default function ProductCard({
 
   const handleAddToCart = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!user) {
-      navigate('auth');
-      return;
-    }
+    // Let addToCart handle auth check (uses localStorage token, works after page refresh)
     if (isAddingToCart) return;
 
     setIsAddingToCart(true);

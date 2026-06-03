@@ -138,10 +138,11 @@ interface AdminProduct {
 // HELPERS
 // ============================================
 function formatCurrency(amount: number, lang: 'fr' | 'en') {
-  if (lang === 'fr') {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(amount);
-  }
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
 }
 
 function formatDate(dateStr: string, lang: 'fr' | 'en') {

@@ -37,11 +37,13 @@ function parseImages(imagesJson: string): string[] {
 export default function CartPage() {
   const { cartItems, cartTotal, updateCartItem, removeCartItem, navigate, user, language } = useStore();
   const lang = language;
-  const currency = lang === 'fr' ? 'EUR' : 'USD';
-  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
-
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(price);
+  const formatPrice = (price: number) => {
+    const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(price);
+    return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+  };
 
   const [couponCode, setCouponCode] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
@@ -56,10 +58,10 @@ export default function CartPage() {
 
   const shippingCost = appliedCoupon?.freeShipping
     ? 0
-    : cartTotal >= 50
+    : cartTotal >= 250000
       ? 0
       : cartTotal > 0
-        ? 5.99
+        ? 25000
         : 0;
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const taxableAmount = cartTotal - discountAmount;
@@ -282,7 +284,7 @@ export default function CartPage() {
                 {shippingCost > 0 && (
                   <p className="text-xs text-emerald-600">
                     <Truck className="size-3 inline mr-1" />
-                    {t('product.freeShippingOver', lang).replace('{amount}', formatPrice(50))}
+                    {t('product.freeShippingOver', lang).replace('{amount}', formatPrice(250000))}
                   </p>
                 )}
                 <div className="flex justify-between text-sm">

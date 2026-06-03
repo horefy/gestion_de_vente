@@ -189,10 +189,11 @@ interface SellerPromotion {
 // HELPERS
 // ============================================
 function formatCurrency(amount: number, lang: 'fr' | 'en') {
-  if (lang === 'fr') {
-    return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(amount);
-  }
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount);
+  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
 }
 
 function formatDate(dateStr: string, lang: 'fr' | 'en') {
@@ -372,6 +373,7 @@ export default function SellerDashboard() {
     endDate: '',
     scope: 'GLOBAL',
     categoryId: '',
+    productIds: [] as string[],
     isActive: true,
   });
 
@@ -1358,7 +1360,7 @@ export default function SellerDashboard() {
       setPromotionForm({
         name: '', description: '', type: 'PERCENTAGE', value: '',
         minPurchase: '', maxDiscount: '', startDate: '', endDate: '',
-        scope: 'GLOBAL', categoryId: '', isActive: true,
+        scope: 'GLOBAL', categoryId: '', productIds: [], isActive: true,
       });
       setPromotionDialogOpen(true);
     };
@@ -1376,6 +1378,7 @@ export default function SellerDashboard() {
         endDate: promo.endDate ? promo.endDate.substring(0, 10) : '',
         scope: promo.scope,
         categoryId: promo.categoryId || '',
+        productIds: promo.products?.map((p) => p.id) || [],
         isActive: promo.isActive,
       });
       setPromotionDialogOpen(true);
@@ -1388,13 +1391,14 @@ export default function SellerDashboard() {
           name: promotionForm.name,
           description: promotionForm.description || undefined,
           type: promotionForm.type,
-          value: promotionForm.value,
+          value: promotionForm.type === 'FREE_SHIPPING' ? 0 : promotionForm.value,
           minPurchase: promotionForm.minPurchase || 0,
           maxDiscount: promotionForm.maxDiscount || undefined,
           startDate: promotionForm.startDate,
           endDate: promotionForm.endDate,
           scope: promotionForm.scope,
           categoryId: promotionForm.scope === 'CATEGORY' ? promotionForm.categoryId || undefined : undefined,
+          productIds: promotionForm.scope === 'PRODUCT' ? promotionForm.productIds : undefined,
           isActive: promotionForm.isActive,
         };
 
@@ -1520,6 +1524,11 @@ export default function SellerDashboard() {
                               {promo.scope === 'CATEGORY' && promo.category && (
                                 <p className="text-xs text-muted-foreground mt-0.5">{promo.category.name}</p>
                               )}
+                              {promo.scope === 'PRODUCT' && promo.products && promo.products.length > 0 && (
+                                <p className="text-xs text-muted-foreground mt-0.5">
+                                  {promo.products.length} {language === 'fr' ? 'produit(s)' : 'product(s)'}
+                                </p>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1602,7 +1611,13 @@ export default function SellerDashboard() {
                 </div>
                 <div>
                   <Label>{tr('seller.promotionType')} *</Label>
-                  <Select value={promotionForm.type} onValueChange={(v) => setPromotionForm(f => ({ ...f, type: v }))}>
+                  <Select value={promotionForm.type} onValueChange={(v) => {
+                    if (v === 'FREE_SHIPPING') {
+                      setPromotionForm(f => ({ ...f, type: v, value: '0' }));
+                    } else {
+                      setPromotionForm(f => ({ ...f, type: v }));
+                    }
+                  }}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="PERCENTAGE">{tr('promo.type.PERCENTAGE')}</SelectItem>
@@ -1612,22 +1627,32 @@ export default function SellerDashboard() {
                   </Select>
                 </div>
                 <div>
-                  <Label>{tr('seller.promotionValue')} *</Label>
-                  <Input
-                    type="number" step="0.01" min="0"
-                    value={promotionForm.value}
-                    onChange={(e) => setPromotionForm(f => ({ ...f, value: e.target.value }))}
-                    placeholder={promotionForm.type === 'PERCENTAGE' ? '0-100' : '0.00'}
-                  />
+                  <Label>{tr('seller.promotionValue')} {promotionForm.type !== 'FREE_SHIPPING' ? '*' : ''}</Label>
+                  {promotionForm.type === 'FREE_SHIPPING' ? (
+                    <Input
+                      type="text"
+                      value={language === 'fr' ? 'Livraison gratuite' : 'Free shipping'}
+                      disabled
+                      className="bg-muted"
+                    />
+                  ) : (
+                    <Input
+                      type="number" step="0.01" min="0"
+                      value={promotionForm.value}
+                      onChange={(e) => setPromotionForm(f => ({ ...f, value: e.target.value }))}
+                      placeholder={promotionForm.type === 'PERCENTAGE' ? '0-100' : '0.00'}
+                    />
+                  )}
                 </div>
                 <div>
                   <Label>{tr('seller.promotionScope')} *</Label>
-                  <Select value={promotionForm.scope} onValueChange={(v) => setPromotionForm(f => ({ ...f, scope: v, categoryId: v !== 'CATEGORY' ? '' : f.categoryId }))}>
+                  <Select value={promotionForm.scope} onValueChange={(v) => setPromotionForm(f => ({ ...f, scope: v, categoryId: v !== 'CATEGORY' ? '' : f.categoryId, productIds: v !== 'PRODUCT' ? [] : f.productIds }))}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="GLOBAL">{tr('promo.scope.GLOBAL')}</SelectItem>
                       <SelectItem value="SELLER">{tr('promo.scope.SELLER')}</SelectItem>
                       <SelectItem value="CATEGORY">{tr('promo.scope.CATEGORY')}</SelectItem>
+                      <SelectItem value="PRODUCT">{tr('promo.scope.PRODUCT')}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -1642,6 +1667,40 @@ export default function SellerDashboard() {
                         ))}
                       </SelectContent>
                     </Select>
+                  </div>
+                )}
+                {promotionForm.scope === 'PRODUCT' && (
+                  <div className="sm:col-span-2">
+                    <Label>{language === 'fr' ? 'Produits associés' : 'Linked Products'} *</Label>
+                    <div className="border rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 bg-muted/30">
+                      {products.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Aucun produit disponible' : 'No products available'}</p>
+                      ) : (
+                        products.map((product) => (
+                          <label key={product.id} className="flex items-center gap-2 cursor-pointer py-1 px-2 rounded hover:bg-muted/60">
+                            <input
+                              type="checkbox"
+                              checked={promotionForm.productIds.includes(product.id)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setPromotionForm(f => ({ ...f, productIds: [...f.productIds, product.id] }));
+                                } else {
+                                  setPromotionForm(f => ({ ...f, productIds: f.productIds.filter(id => id !== product.id) }));
+                                }
+                              }}
+                              className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                            />
+                            <span className="text-sm truncate">{product.name}</span>
+                            <span className="text-xs text-muted-foreground ml-auto">{fmt(product.price)}</span>
+                          </label>
+                        ))
+                      )}
+                    </div>
+                    {promotionForm.productIds.length > 0 && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {promotionForm.productIds.length} {language === 'fr' ? 'produit(s) sélectionné(s)' : 'product(s) selected'}
+                      </p>
+                    )}
                   </div>
                 )}
                 <div>

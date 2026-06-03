@@ -180,6 +180,7 @@ interface AppStore {
   // Language
   language: Language;
   setLanguage: (lang: Language) => void;
+  _hydrateLanguage: () => void;
 
   // UI
   isMobileMenuOpen: boolean;
@@ -344,18 +345,14 @@ export const useStore = create<AppStore>((set, get) => ({
     }
   },
   addToCart: async (productId, variantId, quantity = 1) => {
-    const state = get();
-    if (!state.user || !state.authToken) {
-      // Redirect to auth if not logged in
-      state.navigate('auth');
+    // Check token from localStorage (works even before checkAuth completes on page refresh)
+    const token = getStoredToken();
+    if (!token) {
+      get().navigate('auth');
       return false;
     }
     try {
-      const token = getStoredToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['x-auth-token'] = token;
-      }
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-auth-token': token };
 
       const res = await fetch('/api/cart/add', {
         method: 'POST',
@@ -369,7 +366,7 @@ export const useStore = create<AppStore>((set, get) => ({
         setStoredToken(null);
         setStoredUser(null);
         set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0 });
-        state.navigate('auth');
+        get().navigate('auth');
         return false;
       }
 
@@ -387,10 +384,8 @@ export const useStore = create<AppStore>((set, get) => ({
   updateCartItem: async (cartItemId, quantity) => {
     try {
       const token = getStoredToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['x-auth-token'] = token;
-      }
+      if (!token) return;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-auth-token': token };
 
       const res = await fetch('/api/cart/update', {
         method: 'PUT',
@@ -418,10 +413,8 @@ export const useStore = create<AppStore>((set, get) => ({
   removeCartItem: async (cartItemId) => {
     try {
       const token = getStoredToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (token) {
-        headers['x-auth-token'] = token;
-      }
+      if (!token) return;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-auth-token': token };
 
       const res = await fetch(`/api/cart/remove?cartItemId=${cartItemId}`, {
         method: 'DELETE',
@@ -478,11 +471,18 @@ export const useStore = create<AppStore>((set, get) => ({
   searchQuery: '',
   setSearchQuery: (q) => set({ searchQuery: q }),
 
-  // Language - initialize from localStorage if available
-  language: typeof window !== 'undefined' ? ((localStorage.getItem(LANG_KEY) as Language) || 'fr') : 'fr',
+  // Language - always start with 'fr' to avoid hydration mismatch,
+  // then sync from localStorage in useEffect after mount
+  language: 'fr' as Language,
   setLanguage: (lang) => {
     setStoredLang(lang);
     set({ language: lang });
+  },
+  _hydrateLanguage: () => {
+    const stored = getStoredLang();
+    if (stored && stored !== 'fr') {
+      set({ language: stored });
+    }
   },
 
   // UI

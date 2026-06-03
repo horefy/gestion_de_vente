@@ -65,11 +65,13 @@ interface ShippingMethod {
 export default function CheckoutPage() {
   const { cartItems, cartTotal, navigate, user, clearCart, language } = useStore();
   const lang = language;
-  const currency = 'MGA'; // Ariary - Madagascar
-  const locale = lang === 'fr' ? 'fr-MG' : 'en-US';
-
-  const formatPrice = (price: number) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(price);
+  const formatPrice = (price: number) => {
+    const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(price);
+    return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+  };
 
   function parseImages(imagesJson: string): string[] {
     try {

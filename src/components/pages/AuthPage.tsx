@@ -96,11 +96,9 @@ export default function AuthPage() {
         // Load cart for the newly logged-in user
         const role = data.data.user.role;
         if (role !== 'SELLER' && role !== 'ADMIN') {
-          // Load cart after short delay to ensure store is updated
-          setTimeout(async () => {
-            const { loadCart } = useStore.getState();
-            await loadCart();
-          }, 100);
+          // Load cart immediately - token is already in localStorage from setAuth
+          const { loadCart } = useStore.getState();
+          await loadCart();
         }
         // Navigate based on role
         if (role === 'ADMIN') {
@@ -154,7 +152,21 @@ export default function AuthPage() {
               body: JSON.stringify({ shopName: regShopName, shopDescription: regShopDescription }),
             });
             const sellerData = await sellerRes.json();
-            if (!sellerData.success) {
+            if (sellerData.success) {
+              // Seller profile created - refresh user state to ensure it's up to date
+              try {
+                const meRes = await fetch('/api/auth/me', {
+                  headers: { 'x-auth-token': data.data.token },
+                  credentials: 'include',
+                });
+                const meData = await meRes.json();
+                if (meData.success && meData.data) {
+                  setAuth(meData.data, data.data.token);
+                }
+              } catch {
+                // Non-critical - user is already registered
+              }
+            } else {
               toast.warning(t('auth.shopRegPending', lang));
             }
           } catch {
@@ -164,12 +176,10 @@ export default function AuthPage() {
         toast.success(t('auth.accountCreated', lang), {
           description: t('auth.welcomeMarket', lang),
         });
-        // Load cart for client users after registration
+        // Load cart for client users after registration (token is already in localStorage)
         if (data.data.user.role === 'CLIENT') {
-          setTimeout(async () => {
-            const { loadCart } = useStore.getState();
-            await loadCart();
-          }, 100);
+          const { loadCart } = useStore.getState();
+          await loadCart();
         }
         // Navigate based on role
         const role = data.data.user.role;

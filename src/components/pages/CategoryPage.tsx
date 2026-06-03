@@ -139,9 +139,10 @@ export default function CategoryPage() {
   // Load category info
   useEffect(() => {
     async function loadCategory() {
-      if (!pageParams.id) return;
+      const categoryId = pageParams.id || pageParams.slug;
+      if (!categoryId) return;
       try {
-        const res = await fetch(`/api/categories/${pageParams.id}`).then((r) => r.json());
+        const res = await fetch(`/api/categories/${categoryId}`).then((r) => r.json());
         if (res.success && res.data) {
           setCategory(res.data);
         }
@@ -150,7 +151,7 @@ export default function CategoryPage() {
       }
     }
     loadCategory();
-  }, [pageParams.id]);
+  }, [pageParams.id, pageParams.slug]);
 
   // Load products
   const loadProducts = useCallback(async () => {

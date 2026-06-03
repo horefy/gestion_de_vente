@@ -7,6 +7,7 @@ interface PriceDisplayProps {
   price: number;
   comparePrice?: number;
   size?: 'sm' | 'md' | 'lg';
+  currency?: string; // kept for compatibility but ignored
 }
 
 const sizeMap = {
@@ -15,12 +16,13 @@ const sizeMap = {
   lg: { price: 'text-2xl', compare: 'text-base', badge: 'text-xs px-2 py-0.5' },
 };
 
-function formatPrice(amount: number, lang: 'fr' | 'en'): string {
-  return new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
-    style: 'currency',
-    currency: lang === 'fr' ? 'EUR' : 'USD',
-    minimumFractionDigits: 2,
+export function formatPrice(amount: number, lang: 'fr' | 'en'): string {
+  // MGA (Malagasy Ariary) - no decimal places
+  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(amount);
+  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
 }
 
 export default function PriceDisplay({

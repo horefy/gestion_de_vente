@@ -53,8 +53,8 @@ const translations = {
     'cat.beauty': 'Beauté',
 
     // Top bar
-    'topbar.freeShipping': 'Livraison gratuite dès 50€',
-    'topbar.phone': '1-800-MARKET',
+    'topbar.freeShipping': 'Livraison gratuite dès 250 000 MGA',
+    'topbar.phone': '+261 38 75 164 80',
 
     // Auth
     'auth.welcome': 'Bienvenue sur MarketZone',
@@ -131,7 +131,7 @@ const translations = {
     'home.whyChooseUs': 'Pourquoi choisir MarketZone ?',
     'home.whyChooseUsDesc': 'Nous rendons vos achats faciles, sûrs et agréables',
     'home.freeShipping': 'Livraison gratuite',
-    'home.freeShippingDesc': 'Livraison gratuite dès 50€. Expédition rapide et fiable dans le monde entier.',
+    'home.freeShippingDesc': 'Livraison gratuite dès 250 000 MGA. Expédition rapide et fiable.',
     'home.securePayment': 'Paiement sécurisé',
     'home.securePaymentDesc': 'Vos informations de paiement sont protégées par un cryptage de niveau industrie.',
     'home.support247': 'Support 24/7',
@@ -750,8 +750,8 @@ const translations = {
     'cat.beauty': 'Beauty',
 
     // Top bar
-    'topbar.freeShipping': 'Free shipping on orders over $50',
-    'topbar.phone': '1-800-MARKET',
+    'topbar.freeShipping': 'Free shipping on orders over 250,000 MGA',
+    'topbar.phone': '+261 38 75 164 80',
 
     // Auth
     'auth.welcome': 'Welcome to MarketZone',
@@ -828,7 +828,7 @@ const translations = {
     'home.whyChooseUs': 'Why Choose MarketZone?',
     'home.whyChooseUsDesc': 'We make shopping easy, safe, and enjoyable',
     'home.freeShipping': 'Free Shipping',
-    'home.freeShippingDesc': 'Free delivery on orders over $50. Fast and reliable worldwide shipping.',
+    'home.freeShippingDesc': 'Free delivery on orders over 250,000 MGA. Fast and reliable shipping.',
     'home.securePayment': 'Secure Payment',
     'home.securePaymentDesc': 'Your payment info is safe with industry-standard encryption protection.',
     'home.support247': '24/7 Support',

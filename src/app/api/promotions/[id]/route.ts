@@ -291,6 +291,13 @@ export async function DELETE(
       }
     }
 
+    // Disconnect all products from the promotion before deleting
+    // (required for many-to-many relation cleanup)
+    await db.promotion.update({
+      where: { id },
+      data: { products: { set: [] } },
+    });
+
     await db.promotion.delete({ where: { id } });
 
     return NextResponse.json({

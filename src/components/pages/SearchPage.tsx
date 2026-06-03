@@ -731,7 +731,7 @@ export default function SearchPage() {
                 {query && (
                   <div className="flex flex-wrap gap-2 mb-4">
                     <span className="text-xs text-muted-foreground self-center">{lang === 'fr' ? 'Essayer :' : 'Try:'}</span>
-                    {[query + (lang === 'fr' ? ' offres' : ' deals'), (lang === 'fr' ? 'meilleur ' : 'best ') + query, query + (lang === 'fr' ? ' moins de 50' : ' under 50')].map(
+                    {[query + (lang === 'fr' ? ' offres' : ' deals'), (lang === 'fr' ? 'meilleur ' : 'best ') + query, query + (lang === 'fr' ? ' moins de 250 000 MGA' : ' under 250,000 MGA')].map(
                       (suggestion) => (
                         <button
                           key={suggestion}

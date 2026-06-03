@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "MarketZone - Your Premier Online Marketplace",
-  description: "Shop from thousands of sellers. Find the best deals on electronics, fashion, home & garden, and more. Free shipping on orders over $50.",
+  description: "Shop from thousands of sellers. Find the best deals on electronics, fashion, home & garden, and more. Free shipping on orders over 250,000 MGA.",
   keywords: ["marketplace", "online shopping", "electronics", "fashion", "home", "deals", "multi-vendor"],
   icons: {
     icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",

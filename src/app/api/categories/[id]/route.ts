@@ -8,7 +8,8 @@ export async function GET(
   try {
     const { id } = await params;
 
-    const category = await db.category.findUnique({
+    // Try to find by ID first, then by slug
+    let category = await db.category.findUnique({
       where: { id },
       include: {
         children: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
@@ -24,6 +25,26 @@ export async function GET(
         },
       },
     });
+
+    // If not found by ID, try by slug
+    if (!category) {
+      category = await db.category.findFirst({
+        where: { slug: id, isActive: true },
+        include: {
+          children: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
+          subCategories: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } },
+          products: {
+            where: { isActive: true },
+            include: {
+              seller: { select: { id: true, shopName: true, shopLogo: true } },
+              variants: { where: { isActive: true } },
+              reviews: { select: { rating: true } },
+            },
+            take: 20,
+          },
+        },
+      });
+    }
 
     if (!category) {
       return NextResponse.json(

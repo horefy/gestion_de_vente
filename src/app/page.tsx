@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/store/useStore';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
@@ -71,10 +71,11 @@ function PageRouter() {
 }
 
 export default function Home() {
-  const { checkAuth, loadCart, loadNotifications, user } = useStore();
+  const { checkAuth, loadCart, loadNotifications, user, isLoadingAuth, _hydrateLanguage } = useStore();
   const role = user?.role || 'CLIENT';
   const isSellerOrAdmin = role === 'SELLER' || role === 'ADMIN';
   const initialized = useRef(false);
+  const [authResolved, setAuthResolved] = useState(false);
 
   useEffect(() => {
     // Prevent double initialization in dev mode
@@ -82,22 +83,68 @@ export default function Home() {
     initialized.current = true;
 
     const init = async () => {
+      // Hydrate language from localStorage (after mount to avoid hydration mismatch)
+      _hydrateLanguage();
       await checkAuth();
-      // Load cart for all users (clients need it for shopping, 
-      // even sellers/admins might browse the store)
+      // Load cart for all users after auth is resolved
       await loadCart();
       loadNotifications();
+      setAuthResolved(true);
     };
     init();
   }, []);
 
   // Reload cart when user changes (login/logout)
   const userId = user?.id;
+  const prevUserId = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (userId) {
+    // Only reload cart when userId changes AFTER initial auth resolution
+    // (skip the first change which is from null -> actual id during checkAuth)
+    if (prevUserId.current !== undefined && userId !== prevUserId.current && userId) {
       loadCart();
     }
+    prevUserId.current = userId;
   }, [userId, loadCart]);
+
+  // Show loading skeleton while checking auth state to prevent flash of logged-out UI
+  if (isLoadingAuth && !authResolved) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <header className="sticky top-0 z-40 w-full bg-white shadow-sm">
+          <div className="border-b">
+            <div className="max-w-7xl mx-auto px-4 flex items-center justify-between h-16">
+              <div className="flex items-center gap-2">
+                <div className="size-8 bg-emerald-100 rounded animate-pulse" />
+                <div className="h-6 w-28 bg-muted animate-pulse rounded" />
+              </div>
+              <div className="flex items-center gap-4">
+                <div className="h-10 w-64 bg-muted animate-pulse rounded-lg hidden md:block" />
+                <div className="h-8 w-8 bg-muted animate-pulse rounded-full" />
+                <div className="h-8 w-8 bg-muted animate-pulse rounded-full" />
+                <div className="h-8 w-20 bg-muted animate-pulse rounded" />
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="flex-1">
+          <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
+            <div className="h-8 w-48 bg-muted animate-pulse rounded" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="aspect-square bg-muted animate-pulse rounded-xl" />
+              ))}
+            </div>
+            <div className="h-8 w-36 bg-muted animate-pulse rounded" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[1,2,3,4].map(i => (
+                <div key={i} className="aspect-square bg-muted animate-pulse rounded-xl" />
+              ))}
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">

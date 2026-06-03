@@ -71,13 +71,11 @@ interface ActivePromotion {
 // CURRENCY FORMATTING
 // ============================================
 function formatPrice(price: number, lang: string): string {
-  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
-  const currency = lang === 'fr' ? 'EUR' : 'USD';
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
+  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(price);
+  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
 }
 
 // ============================================

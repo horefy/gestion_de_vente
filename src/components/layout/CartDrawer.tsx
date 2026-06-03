@@ -2,6 +2,8 @@
 
 import React from 'react';
 import { useStore, CartItemType } from '@/store/useStore';
+import { t } from '@/lib/i18n';
+import { formatPrice } from '@/components/shared/PriceDisplay';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -22,7 +24,8 @@ import {
 } from 'lucide-react';
 
 function CartItemRow({ item }: { item: CartItemType }) {
-  const { updateCartItem, removeCartItem, navigate, setCartDrawerOpen } = useStore();
+  const { updateCartItem, removeCartItem, navigate, setCartDrawerOpen, language } = useStore();
+  const lang = language;
 
   const productImage = (() => {
     try {
@@ -100,7 +103,7 @@ function CartItemRow({ item }: { item: CartItemType }) {
 
           <div className="flex items-center gap-2">
             <span className="text-sm font-semibold text-gray-900">
-              ${lineTotal.toFixed(2)}
+              {formatPrice(lineTotal, lang)}
             </span>
             <button
               onClick={() => removeCartItem(item.id)}
@@ -123,7 +126,9 @@ export default function CartDrawer() {
     isCartDrawerOpen,
     setCartDrawerOpen,
     navigate,
+    language,
   } = useStore();
+  const lang = language;
 
   return (
     <Sheet open={isCartDrawerOpen} onOpenChange={setCartDrawerOpen}>
@@ -132,16 +137,16 @@ export default function CartDrawer() {
           <div className="flex items-center gap-2">
             <ShoppingCart className="size-5 text-emerald-600" />
             <SheetTitle className="text-lg">
-              Shopping Cart
+              {t('cart.title', lang)}
               {cartCount > 0 && (
                 <span className="ml-2 text-sm font-normal text-gray-500">
-                  ({cartCount} {cartCount === 1 ? 'item' : 'items'})
+                  ({cartCount} {cartCount === 1 ? t('home.product', lang) : t('home.products', lang)})
                 </span>
               )}
             </SheetTitle>
           </div>
           <SheetDescription className="sr-only">
-            Your shopping cart items
+            {t('cart.title', lang)}
           </SheetDescription>
         </SheetHeader>
 
@@ -152,10 +157,10 @@ export default function CartDrawer() {
               <ShoppingBag className="size-10 text-gray-300" />
             </div>
             <h3 className="text-lg font-semibold text-gray-900 mb-1">
-              Your cart is empty
+              {t('cart.empty', lang)}
             </h3>
             <p className="text-sm text-gray-500 mb-6 text-center">
-              Looks like you haven&apos;t added anything to your cart yet.
+              {t('cart.emptyDesc', lang)}
             </p>
             <Button
               onClick={() => {
@@ -164,7 +169,7 @@ export default function CartDrawer() {
               }}
               className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              Start Shopping
+              {t('cart.continueShopping', lang)}
               <ArrowRight className="size-4 ml-1" />
             </Button>
           </div>
@@ -185,13 +190,13 @@ export default function CartDrawer() {
               <div className="w-full space-y-3">
                 {/* Subtotal */}
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">Subtotal</span>
+                  <span className="text-sm text-gray-600">{t('cart.subtotal', lang)}</span>
                   <span className="text-lg font-bold text-gray-900">
-                    ${cartTotal.toFixed(2)}
+                    {formatPrice(cartTotal, lang)}
                   </span>
                 </div>
                 <p className="text-xs text-gray-500">
-                  Shipping and taxes calculated at checkout
+                  {t('cart.shipping', lang)} & {t('cart.tax', lang)} — {t('checkout.review', lang)}
                 </p>
 
                 {/* Action Buttons */}
@@ -202,7 +207,7 @@ export default function CartDrawer() {
                     navigate('checkout');
                   }}
                 >
-                  Checkout
+                  {t('cart.checkout', lang)}
                   <ArrowRight className="size-4 ml-1" />
                 </Button>
                 <Button
@@ -213,7 +218,7 @@ export default function CartDrawer() {
                     navigate('cart');
                   }}
                 >
-                  View Cart
+                  {t('cart.title', lang)}
                 </Button>
               </div>
             </SheetFooter>

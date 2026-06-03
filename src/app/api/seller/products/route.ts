@@ -28,6 +28,7 @@ export async function GET(request: Request) {
       include: {
         category: { select: { id: true, name: true, slug: true } },
         variants: { where: { isActive: true } },
+        inventory: { select: { id: true, quantity: true, reserved: true } },
         reviews: { select: { rating: true } },
         _count: { select: { orderItems: true } },
       },

@@ -176,11 +176,13 @@ export default function ClientDashboard() {
   // LOCALIZED HELPERS
   // ============================================
   const formatCurrency = useCallback(
-    (amount: number) =>
-      new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', {
-        style: 'currency',
-        currency: language === 'fr' ? 'EUR' : 'USD',
-      }).format(amount),
+    (amount: number) => {
+      const formatted = new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(amount);
+      return language === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+    },
     [language]
   );
 
