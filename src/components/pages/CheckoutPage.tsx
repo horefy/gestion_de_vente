@@ -29,6 +29,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Lock,
+  Phone,
 } from 'lucide-react';
 
 // Types
@@ -107,6 +108,9 @@ export default function CheckoutPage() {
   const [cardCvv, setCardCvv] = useState('');
   const [cardName, setCardName] = useState('');
   const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
+  const [paymentMethod, setPaymentMethod] = useState<'card' | 'mvola' | 'orange'>('card');
+  const [mobileNumber, setMobileNumber] = useState('');
+  const [mobileNumberError, setMobileNumberError] = useState('');
 
   // Step 3 - Review
   const [placingOrder, setPlacingOrder] = useState(false);
@@ -198,14 +202,29 @@ export default function CheckoutPage() {
   };
 
   const validatePayment = () => {
-    const errors: Record<string, string> = {};
-    const cleanCard = cardNumber.replace(/\s/g, '');
-    if (!cleanCard || cleanCard.length < 16) errors.cardNumber = t('checkout.validCardRequired', lang);
-    if (!cardExpiry || !/^\d{2}\/\d{2}$/.test(cardExpiry)) errors.cardExpiry = t('checkout.expiryFormat', lang);
-    if (!cardCvv || cardCvv.length < 3) errors.cardCvv = t('checkout.validCvvRequired', lang);
-    if (!cardName.trim()) errors.cardName = t('checkout.cardNameRequired', lang);
-    setPaymentErrors(errors);
-    return Object.keys(errors).length === 0;
+    if (paymentMethod === 'card') {
+      const errors: Record<string, string> = {};
+      const cleanCard = cardNumber.replace(/\s/g, '');
+      if (!cleanCard || cleanCard.length < 16) errors.cardNumber = t('checkout.validCardRequired', lang);
+      if (!cardExpiry || !/^\d{2}\/\d{2}$/.test(cardExpiry)) errors.cardExpiry = t('checkout.expiryFormat', lang);
+      if (!cardCvv || cardCvv.length < 3) errors.cardCvv = t('checkout.validCvvRequired', lang);
+      if (!cardName.trim()) errors.cardName = t('checkout.cardNameRequired', lang);
+      setPaymentErrors(errors);
+      return Object.keys(errors).length === 0;
+    } else {
+      // Mobile payment validation
+      const digits = mobileNumber.replace(/\D/g, '');
+      if (!mobileNumber.trim()) {
+        setMobileNumberError(t('checkout.mobileNumberRequired', lang));
+        return false;
+      }
+      if (digits.length < 10) {
+        setMobileNumberError(t('checkout.invalidMobileNumber', lang));
+        return false;
+      }
+      setMobileNumberError('');
+      return true;
+    }
   };
 
   // Handlers
@@ -269,6 +288,8 @@ export default function CheckoutPage() {
         body: JSON.stringify({
           shippingAddressId: selectedAddressId,
           shippingMethodId: selectedShippingMethodId,
+          paymentMethod: paymentMethod,
+          mobileNumber: paymentMethod !== 'card' ? mobileNumber : undefined,
         }),
       });
       const data = await res.json();
@@ -616,64 +637,211 @@ export default function CheckoutPage() {
   const StepPayment = () => (
     <div className="space-y-6">
       <h3 className="text-lg font-semibold">{t('checkout.paymentInfo', lang)}</h3>
-      <Card>
-        <CardContent className="p-6 space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="card-number">{t('checkout.cardNumber', lang)}</Label>
-            <div className="relative">
-              <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input
-                id="card-number"
-                placeholder="4242 4242 4242 4242"
-                value={cardNumber}
-                onChange={(e) => { setCardNumber(formatCardNumber(e.target.value)); setPaymentErrors((p) => ({ ...p, cardNumber: '' })); }}
-                className="pl-10"
-                maxLength={19}
-              />
+
+      {/* Payment Method Selector */}
+      <div>
+        <Label className="text-sm font-medium mb-3 block">{t('checkout.selectPaymentMethod', lang)}</Label>
+        <RadioGroup value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v as 'card' | 'mvola' | 'orange'); setMobileNumberError(''); setPaymentErrors({}); }} className="space-y-3">
+          {/* Credit Card Option */}
+          <label
+            htmlFor="pay-card"
+            className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+              paymentMethod === 'card'
+                ? 'border-emerald-600 bg-emerald-50/50'
+                : 'border-muted hover:border-emerald-200'
+            }`}
+          >
+            <RadioGroupItem value="card" id="pay-card" />
+            <div className="flex items-center justify-center size-10 rounded-full bg-slate-100">
+              <CreditCard className="size-5 text-slate-600" />
             </div>
-            {paymentErrors.cardNumber && <p className="text-xs text-red-500">{paymentErrors.cardNumber}</p>}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
+            <div className="flex-1">
+              <p className="font-medium">{t('checkout.creditCard', lang)}</p>
+              <p className="text-xs text-muted-foreground">{t('checkout.payWithCard', lang)}</p>
+            </div>
+          </label>
+
+          {/* MVola Option */}
+          <label
+            htmlFor="pay-mvola"
+            className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+              paymentMethod === 'mvola'
+                ? 'border-emerald-600 bg-emerald-50/50'
+                : 'border-muted hover:border-emerald-200'
+            }`}
+          >
+            <RadioGroupItem value="mvola" id="pay-mvola" />
+            <div className="flex items-center justify-center size-10 rounded-full bg-emerald-100">
+              <Phone className="size-5 text-emerald-600" />
+            </div>
+            <div className="flex-1">
+              <p className="font-medium text-emerald-700">{t('checkout.mvola', lang)}</p>
+              <p className="text-xs text-muted-foreground">{t('checkout.payWithMvola', lang)}</p>
+            </div>
+          </label>
+
+          {/* Orange Money Option */}
+          <label
+            htmlFor="pay-orange"
+            className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+              paymentMethod === 'orange'
+                ? 'border-orange-500 bg-orange-50/50'
+                : 'border-muted hover:border-orange-200'
+            }`}
+          >
+            <RadioGroupItem value="orange" id="pay-orange" />
+            <div className="flex items-center justify-center size-10 rounded-full bg-orange-100">
+              <Phone className="size-5 text-orange-500" />
+            </div>
+            <div className="flex-1">
+              <p className="font-medium text-orange-600">{t('checkout.orangeMoney', lang)}</p>
+              <p className="text-xs text-muted-foreground">{t('checkout.payWithOrange', lang)}</p>
+            </div>
+          </label>
+        </RadioGroup>
+      </div>
+
+      {/* Credit Card Form */}
+      {paymentMethod === 'card' && (
+        <Card>
+          <CardContent className="p-6 space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="card-expiry">{t('checkout.expiryDate', lang)}</Label>
-              <Input
-                id="card-expiry"
-                placeholder="MM/YY"
-                value={cardExpiry}
-                onChange={(e) => { setCardExpiry(formatExpiry(e.target.value)); setPaymentErrors((p) => ({ ...p, cardExpiry: '' })); }}
-                maxLength={5}
-              />
-              {paymentErrors.cardExpiry && <p className="text-xs text-red-500">{paymentErrors.cardExpiry}</p>}
+              <Label htmlFor="card-number">{t('checkout.cardNumber', lang)}</Label>
+              <div className="relative">
+                <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input
+                  id="card-number"
+                  placeholder="4242 4242 4242 4242"
+                  value={cardNumber}
+                  onChange={(e) => { setCardNumber(formatCardNumber(e.target.value)); setPaymentErrors((p) => ({ ...p, cardNumber: '' })); }}
+                  className="pl-10"
+                  maxLength={19}
+                />
+              </div>
+              {paymentErrors.cardNumber && <p className="text-xs text-red-500">{paymentErrors.cardNumber}</p>}
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="card-expiry">{t('checkout.expiryDate', lang)}</Label>
+                <Input
+                  id="card-expiry"
+                  placeholder="MM/YY"
+                  value={cardExpiry}
+                  onChange={(e) => { setCardExpiry(formatExpiry(e.target.value)); setPaymentErrors((p) => ({ ...p, cardExpiry: '' })); }}
+                  maxLength={5}
+                />
+                {paymentErrors.cardExpiry && <p className="text-xs text-red-500">{paymentErrors.cardExpiry}</p>}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="card-cvv">{t('checkout.cvv', lang)}</Label>
+                <Input
+                  id="card-cvv"
+                  placeholder="123"
+                  value={cardCvv}
+                  onChange={(e) => { setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4)); setPaymentErrors((p) => ({ ...p, cardCvv: '' })); }}
+                  maxLength={4}
+                  type="password"
+                />
+                {paymentErrors.cardCvv && <p className="text-xs text-red-500">{paymentErrors.cardCvv}</p>}
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="card-cvv">{t('checkout.cvv', lang)}</Label>
+              <Label htmlFor="card-name">{t('checkout.cardholderName', lang)}</Label>
               <Input
-                id="card-cvv"
-                placeholder="123"
-                value={cardCvv}
-                onChange={(e) => { setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4)); setPaymentErrors((p) => ({ ...p, cardCvv: '' })); }}
-                maxLength={4}
-                type="password"
+                id="card-name"
+                placeholder={lang === 'fr' ? 'Jean Dupont' : 'John Doe'}
+                value={cardName}
+                onChange={(e) => { setCardName(e.target.value); setPaymentErrors((p) => ({ ...p, cardName: '' })); }}
               />
-              {paymentErrors.cardCvv && <p className="text-xs text-red-500">{paymentErrors.cardCvv}</p>}
+              {paymentErrors.cardName && <p className="text-xs text-red-500">{paymentErrors.cardName}</p>}
             </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="card-name">{t('checkout.cardholderName', lang)}</Label>
-            <Input
-              id="card-name"
-              placeholder={lang === 'fr' ? 'Jean Dupont' : 'John Doe'}
-              value={cardName}
-              onChange={(e) => { setCardName(e.target.value); setPaymentErrors((p) => ({ ...p, cardName: '' })); }}
-            />
-            {paymentErrors.cardName && <p className="text-xs text-red-500">{paymentErrors.cardName}</p>}
-          </div>
-          <div className="flex items-center gap-2 pt-2">
-            <Lock className="size-4 text-emerald-600" />
-            <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
-          </div>
-        </CardContent>
-      </Card>
+            <div className="flex items-center gap-2 pt-2">
+              <Lock className="size-4 text-emerald-600" />
+              <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* MVola Form */}
+      {paymentMethod === 'mvola' && (
+        <Card className="border-emerald-200">
+          <CardContent className="p-6 space-y-4">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex items-center justify-center size-10 rounded-full bg-emerald-100">
+                <Phone className="size-5 text-emerald-600" />
+              </div>
+              <div>
+                <p className="font-semibold text-emerald-700">{t('checkout.mvola', lang)}</p>
+                <p className="text-xs text-muted-foreground">{t('checkout.payWithMvola', lang)}</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="mvola-number">{t('checkout.mobileNumber', lang)}</Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-emerald-500" />
+                <Input
+                  id="mvola-number"
+                  placeholder={paymentMethod === 'mvola' ? '034 XX XXX XX' : '032 XX XXX XX'}
+                  value={mobileNumber}
+                  onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
+                  className="pl-10 border-emerald-200 focus:border-emerald-500"
+                  maxLength={15}
+                />
+              </div>
+              {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
+            </div>
+            <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-3">
+              <Phone className="size-4 text-emerald-600 flex-shrink-0" />
+              <span className="text-xs text-emerald-700">{t('checkout.smsConfirmation', lang)}</span>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <Lock className="size-4 text-emerald-600" />
+              <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Orange Money Form */}
+      {paymentMethod === 'orange' && (
+        <Card className="border-orange-200">
+          <CardContent className="p-6 space-y-4">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="flex items-center justify-center size-10 rounded-full bg-orange-100">
+                <Phone className="size-5 text-orange-500" />
+              </div>
+              <div>
+                <p className="font-semibold text-orange-600">{t('checkout.orangeMoney', lang)}</p>
+                <p className="text-xs text-muted-foreground">{t('checkout.payWithOrange', lang)}</p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="orange-number">{t('checkout.mobileNumber', lang)}</Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-orange-400" />
+                <Input
+                  id="orange-number"
+                  placeholder="032 XX XXX XX"
+                  value={mobileNumber}
+                  onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
+                  className="pl-10 border-orange-200 focus:border-orange-500"
+                  maxLength={15}
+                />
+              </div>
+              {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
+            </div>
+            <div className="flex items-center gap-2 rounded-md bg-orange-50 p-3">
+              <Phone className="size-4 text-orange-500 flex-shrink-0" />
+              <span className="text-xs text-orange-700">{t('checkout.smsConfirmation', lang)}</span>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <Lock className="size-4 text-orange-500" />
+              <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="flex justify-between">
         <Button variant="outline" onClick={() => setCurrentStep(1)}>
@@ -740,9 +908,27 @@ export default function CheckoutPage() {
           <div className="flex items-start justify-between">
             <div>
               <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.payment', lang)}</p>
-              <p className="font-medium">{t('checkout.creditCard', lang)}</p>
+              <p className="font-medium">
+                {paymentMethod === 'card' && t('checkout.creditCard', lang)}
+                {paymentMethod === 'mvola' && t('checkout.mvola', lang)}
+                {paymentMethod === 'orange' && t('checkout.orangeMoney', lang)}
+              </p>
               <p className="text-sm text-muted-foreground">
-                •••• •••• •••• {cardNumber.replace(/\s/g, '').slice(-4)}
+                {paymentMethod === 'card' && (
+                  <>•••• •••• •••• {cardNumber.replace(/\s/g, '').slice(-4)}</>
+                )}
+                {paymentMethod === 'mvola' && (
+                  <span className="flex items-center gap-1">
+                    <Phone className="size-3 text-emerald-600" />
+                    {mobileNumber.slice(0, -3).replace(/\d/g, '•')}{mobileNumber.slice(-3)}
+                  </span>
+                )}
+                {paymentMethod === 'orange' && (
+                  <span className="flex items-center gap-1">
+                    <Phone className="size-3 text-orange-500" />
+                    {mobileNumber.slice(0, -3).replace(/\d/g, '•')}{mobileNumber.slice(-3)}
+                  </span>
+                )}
               </p>
             </div>
             <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(2)}>

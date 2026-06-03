@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { shippingAddressId, shippingMethodId, couponCode } = body;
+    const { shippingAddressId, shippingMethodId, couponCode, paymentMethod, mobileNumber } = body;
 
     if (!shippingAddressId) {
       return NextResponse.json(
@@ -204,12 +204,16 @@ export async function POST(request: Request) {
     });
 
     // Create payment record
+    const paymentMethodValue = paymentMethod === 'mvola' ? 'MVOLA' : paymentMethod === 'orange' ? 'ORANGE_MONEY' : 'STRIPE';
+    const paymentMetadata = mobileNumber ? JSON.stringify({ mobileNumber }) : null;
+    
     await db.payment.create({
       data: {
         orderId: order.id,
         amount: order.totalAmount,
-        status: 'PENDING',
-        method: 'STRIPE',
+        status: paymentMethod === 'card' ? 'PENDING' : 'PROCESSING',
+        method: paymentMethodValue,
+        metadata: paymentMetadata,
       },
     });
 

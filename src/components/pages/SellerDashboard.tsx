@@ -24,6 +24,9 @@ import {
   Store,
   Image as ImageIcon,
   Tag,
+  Star,
+  ChevronLeft,
+  Info,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -323,6 +326,11 @@ export default function SellerDashboard() {
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState<SellerProduct | null>(null);
+
+  // Product detail dialog
+  const [productDetailDialogOpen, setProductDetailDialogOpen] = useState(false);
+  const [viewingProduct, setViewingProduct] = useState<SellerProduct | null>(null);
+  const [detailImageIndex, setDetailImageIndex] = useState(0);
 
   // Shorthand
   const fmt = (amount: number) => formatCurrency(amount, language);
@@ -851,7 +859,7 @@ export default function SellerDashboard() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="size-8" onClick={() => navigate('product', { id: product.id, slug: product.slug })} title={tr('common.view')}>
+                            <Button variant="ghost" size="icon" className="size-8" onClick={() => { setViewingProduct(product); setDetailImageIndex(0); setProductDetailDialogOpen(true); }} title={tr('common.view')}>
                               <Eye className="size-4" />
                             </Button>
                             <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditProduct(product)} title={tr('common.edit')}>
@@ -959,6 +967,210 @@ export default function SellerDashboard() {
               {editingProduct ? tr('seller.saveChanges') : tr('seller.addProduct')}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Product Detail Dialog */}
+      <Dialog open={productDetailDialogOpen} onOpenChange={setProductDetailDialogOpen}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Eye className="size-5 text-emerald-600" />
+              {tr('common.view')} — {viewingProduct?.name}
+            </DialogTitle>
+          </DialogHeader>
+          {viewingProduct && (() => {
+            const imgs = parseImages(viewingProduct.images);
+            const tagsArr = parseTags(viewingProduct.tags);
+            const stock = viewingProduct.inventory?.[0]?.quantity ?? 0;
+            const salesCount = viewingProduct._count?.orderItems ?? 0;
+            return (
+              <div className="space-y-6 py-2">
+                {/* Image Gallery */}
+                {imgs.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-muted">
+                      <img src={imgs[detailImageIndex]} alt={viewingProduct.name} className="w-full h-full object-cover" />
+                      {imgs.length > 1 && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute left-2 top-1/2 -translate-y-1/2 size-8 rounded-full bg-black/40 text-white hover:bg-black/60"
+                            onClick={() => setDetailImageIndex(i => (i - 1 + imgs.length) % imgs.length)}
+                          >
+                            <ChevronLeft className="size-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 size-8 rounded-full bg-black/40 text-white hover:bg-black/60"
+                            onClick={() => setDetailImageIndex(i => (i + 1) % imgs.length)}
+                          >
+                            <ChevronRight className="size-4" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                    {imgs.length > 1 && (
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {imgs.map((img, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => setDetailImageIndex(idx)}
+                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-emerald-500' : 'border-transparent'}`}
+                          >
+                            <img src={img} alt={`${viewingProduct.name} ${idx + 1}`} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Product Info Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Name & Description */}
+                  <div className="sm:col-span-2">
+                    <h3 className="text-xl font-bold">{viewingProduct.name}</h3>
+                    {viewingProduct.shortDesc && (
+                      <p className="text-muted-foreground mt-1">{viewingProduct.shortDesc}</p>
+                    )}
+                  </div>
+
+                  {/* Price */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{tr('seller.price')}</p>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-bold text-emerald-700">{fmt(viewingProduct.price)}</span>
+                      {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
+                        <span className="text-sm text-muted-foreground line-through">{fmt(viewingProduct.comparePrice)}</span>
+                      )}
+                    </div>
+                    {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
+                      <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">
+                        -{Math.round((1 - viewingProduct.price / viewingProduct.comparePrice) * 100)}%
+                      </Badge>
+                    )}
+                  </div>
+
+                  {/* Category & SKU */}
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-sm text-muted-foreground">{tr('seller.category')}</p>
+                      <p className="font-medium">{viewingProduct.category?.name || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">SKU</p>
+                      <p className="font-medium font-mono text-sm">{viewingProduct.sku || '—'}</p>
+                    </div>
+                  </div>
+
+                  {/* Stock */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{tr('seller.stock')}</p>
+                    <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-sm px-3 py-1">
+                      {stock} {language === 'fr' ? 'en stock' : 'in stock'}
+                    </Badge>
+                  </div>
+
+                  {/* Rating */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{tr('admin.rating', language)}</p>
+                    <div className="flex items-center gap-1">
+                      <Star className="size-5 text-yellow-500 fill-yellow-500" />
+                      <span className="font-bold">{viewingProduct.rating?.toFixed(1) || '0.0'}</span>
+                      <span className="text-sm text-muted-foreground">({viewingProduct.reviewCount} {language === 'fr' ? 'avis' : 'reviews'})</span>
+                    </div>
+                  </div>
+
+                  {/* Sales count */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Ventes' : 'Sales'}</p>
+                    <p className="font-medium">{salesCount}</p>
+                  </div>
+
+                  {/* Status */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{tr('seller.status')}</p>
+                    <Badge className={`${viewingProduct.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border`}>
+                      {viewingProduct.isActive ? tr('common.active') : tr('common.inactive')}
+                    </Badge>
+                  </div>
+
+                  {/* Flags */}
+                  <div className="space-y-1">
+                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Options' : 'Options'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewingProduct.isFeatured && (
+                        <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 text-xs">{tr('seller.featured')}</Badge>
+                      )}
+                      {viewingProduct.isDigital && (
+                        <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-xs">{tr('seller.digitalProduct')}</Badge>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Tags */}
+                {tagsArr.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground flex items-center gap-1"><Tag className="size-3.5" /> {tr('seller.tagsLabel')}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {tagsArr.map((tag, idx) => (
+                        <Badge key={idx} variant="outline" className="text-xs">{tag}</Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Variants */}
+                {viewingProduct.variants && viewingProduct.variants.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Variantes' : 'Variants'}</p>
+                    <div className="flex flex-wrap gap-2">
+                      {viewingProduct.variants.map((variant) => (
+                        <Badge key={variant.id} className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+                          {variant.name} — {fmt(variant.price)}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Description */}
+                {viewingProduct.description && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">{tr('product.description')}</p>
+                    <div className="text-sm leading-relaxed bg-muted/50 rounded-lg p-4 whitespace-pre-wrap">{viewingProduct.description}</div>
+                  </div>
+                )}
+
+                {/* Action Buttons */}
+                <div className="flex gap-3 pt-2">
+                  <Button
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={() => {
+                      setProductDetailDialogOpen(false);
+                      openEditProduct(viewingProduct);
+                    }}
+                  >
+                    <Pencil className="size-4 mr-2" />
+                    {tr('common.edit')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      toggleProductStatus(viewingProduct);
+                      setProductDetailDialogOpen(false);
+                    }}
+                  >
+                    {viewingProduct.isActive ? tr('common.inactive') : tr('common.active')}
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
 

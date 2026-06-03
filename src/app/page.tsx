@@ -18,10 +18,30 @@ import AdminDashboard from '@/components/pages/AdminDashboard';
 import { WishlistPage } from '@/components/pages/WishlistPage';
 import { OrderDetailPage } from '@/components/pages/OrderDetailPage';
 
-function PageRouter() {
-  const { currentPage } = useStore();
+// Pages that are client-only (store browsing, cart, checkout, wishlist)
+const CLIENT_ONLY_PAGES = ['cart', 'checkout', 'wishlist', 'order-detail'];
+// Pages that sellers should not access (they have their own dashboard)
+const SELLER_RESTRICTED_PAGES = ['client-dashboard'];
+// Pages that admins should not access
+const ADMIN_RESTRICTED_PAGES = ['client-dashboard', 'seller-dashboard'];
 
-  switch (currentPage) {
+function PageRouter() {
+  const { currentPage, user, navigate } = useStore();
+  const role = user?.role || 'CLIENT';
+
+  // Role-based access control: redirect users who try to access restricted pages
+  // Note: We do this inside the render to avoid infinite loops with useEffect
+  let effectivePage = currentPage;
+
+  if (role === 'SELLER' && SELLER_RESTRICTED_PAGES.includes(currentPage)) {
+    // Sellers shouldn't access client dashboard
+    effectivePage = 'seller-dashboard';
+  } else if (role === 'ADMIN' && ADMIN_RESTRICTED_PAGES.includes(currentPage)) {
+    // Admins shouldn't access client or seller dashboards directly
+    effectivePage = 'admin-dashboard';
+  }
+
+  switch (effectivePage) {
     case 'home':
       return <HomePage />;
     case 'category':
@@ -45,7 +65,7 @@ function PageRouter() {
     case 'wishlist':
       return <WishlistPage />;
     case 'orders':
-      return <ClientDashboard />;
+      return role === 'SELLER' ? <SellerDashboard /> : <ClientDashboard />;
     case 'order-detail':
       return <OrderDetailPage />;
     case 'seller-register':
@@ -56,25 +76,39 @@ function PageRouter() {
 }
 
 export default function Home() {
-  const { checkAuth, loadCart, loadNotifications } = useStore();
+  const { checkAuth, loadCart, loadNotifications, user } = useStore();
+  const role = user?.role || 'CLIENT';
+  const isSellerOrAdmin = role === 'SELLER' || role === 'ADMIN';
 
   useEffect(() => {
     const init = async () => {
       await checkAuth();
-      await loadCart();
+      // Only load cart for clients
+      if (!isSellerOrAdmin) {
+        await loadCart();
+      }
       loadNotifications();
     };
     init();
-  }, [checkAuth, loadCart, loadNotifications]);
+  }, [checkAuth, loadCart, loadNotifications, isSellerOrAdmin]);
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <Header />
-      <CartDrawer />
+      {/* Cart drawer only for clients */}
+      {!isSellerOrAdmin && <CartDrawer />}
       <main className="flex-1">
         <PageRouter />
       </main>
-      <Footer />
+      {/* Full footer only for clients - simplified footer for seller/admin */}
+      {isSellerOrAdmin ? (
+        <footer className="border-t bg-gray-900 text-gray-400 py-4 px-6 text-center text-sm">
+          <span className="text-emerald-400 font-semibold">MarketZone</span>{' '}
+          {role === 'SELLER' ? 'Espace Vendeur' : 'Espace Admin'} • © {new Date().getFullYear()}
+        </footer>
+      ) : (
+        <Footer />
+      )}
     </div>
   );
 }
