@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,6 +46,10 @@ import {
   Star,
   LayoutGrid,
   List,
+  FolderOpen,
+  Tag,
+  Sparkles,
+  ChevronRight as ChevronRightIcon,
 } from 'lucide-react';
 
 interface Filters {
@@ -55,17 +60,51 @@ interface Filters {
   inStock: boolean;
 }
 
-const SORT_OPTIONS = [
-  { value: 'newest', label: 'Newest', sort: 'createdAt', order: 'desc' },
-  { value: 'price-low', label: 'Price: Low to High', sort: 'price', order: 'asc' },
-  { value: 'price-high', label: 'Price: High to Low', sort: 'price', order: 'desc' },
-  { value: 'rating', label: 'Top Rated', sort: 'rating', order: 'desc' },
-  { value: 'best-selling', label: 'Best Selling', sort: 'salesCount', order: 'desc' },
-  { value: 'name-asc', label: 'Name: A-Z', sort: 'name', order: 'asc' },
-];
+// Category icon mapping based on category name keywords
+const CATEGORY_ICONS: Record<string, string> = {
+  'electronique': '💻',
+  'electronics': '💻',
+  'mode': '👗',
+  'fashion': '👗',
+  'maison': '🏠',
+  'home': '🏠',
+  'jardin': '🌿',
+  'garden': '🌿',
+  'sport': '⚽',
+  'sports': '⚽',
+  'livre': '📚',
+  'book': '📚',
+  'beaute': '💄',
+  'beauty': '💄',
+  'auto': '🚗',
+  'automotive': '🚗',
+  'jouet': '🧸',
+  'toy': '🧸',
+  'toys': '🧸',
+  'jeux': '🎮',
+  'games': '🎮',
+  'alimentation': '🍎',
+  'food': '🍎',
+  'sante': '🏥',
+  'health': '🏥',
+  'informatique': '🖥️',
+  'computer': '🖥️',
+  'telephone': '📱',
+  'phone': '📱',
+  'mobile': '📱',
+};
+
+function getCategoryIcon(name: string): string {
+  const lower = name.toLowerCase();
+  for (const [keyword, icon] of Object.entries(CATEGORY_ICONS)) {
+    if (lower.includes(keyword)) return icon;
+  }
+  return '📦';
+}
 
 export default function CategoryPage() {
-  const { pageParams, navigate } = useStore();
+  const { pageParams, navigate, language } = useStore();
+  const lang = language;
 
   const [category, setCategory] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
@@ -87,6 +126,15 @@ export default function CategoryPage() {
   });
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
   const [availableBrands, setAvailableBrands] = useState<any[]>([]);
+
+  const SORT_OPTIONS = [
+    { value: 'newest', label: t('category.sortNewest', lang), sort: 'createdAt', order: 'desc' },
+    { value: 'price-low', label: t('category.sortPriceAsc', lang), sort: 'price', order: 'asc' },
+    { value: 'price-high', label: t('category.sortPriceDesc', lang), sort: 'price', order: 'desc' },
+    { value: 'rating', label: t('category.sortPopular', lang), sort: 'rating', order: 'desc' },
+    { value: 'best-selling', label: lang === 'fr' ? 'Meilleures ventes' : 'Best Selling', sort: 'salesCount', order: 'desc' },
+    { value: 'name-asc', label: lang === 'fr' ? 'Nom : A-Z' : 'Name: A-Z', sort: 'name', order: 'asc' },
+  ];
 
   // Load category info
   useEffect(() => {
@@ -219,19 +267,19 @@ export default function CategoryPage() {
     <div className="space-y-6">
       {/* Price Range */}
       <div>
-        <h4 className="font-semibold text-foreground mb-3 text-sm">Price Range</h4>
+        <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.priceRange', lang)}</h4>
         <div className="flex items-center gap-2">
           <Input
             type="number"
-            placeholder="Min"
+            placeholder={t('category.min', lang)}
             value={filters.minPrice}
             onChange={(e) => setFilters((prev) => ({ ...prev, minPrice: e.target.value }))}
             className="h-9 text-sm"
           />
-          <span className="text-muted-foreground text-xs">to</span>
+          <span className="text-muted-foreground text-xs">{t('category.to', lang)}</span>
           <Input
             type="number"
-            placeholder="Max"
+            placeholder={t('category.max', lang)}
             value={filters.maxPrice}
             onChange={(e) => setFilters((prev) => ({ ...prev, maxPrice: e.target.value }))}
             className="h-9 text-sm"
@@ -245,7 +293,7 @@ export default function CategoryPage() {
       {availableBrands.length > 0 && (
         <>
           <div>
-            <h4 className="font-semibold text-foreground mb-3 text-sm">Brand</h4>
+            <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.brand', lang)}</h4>
             <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
               {availableBrands.map((brand) => (
                 <label
@@ -270,7 +318,7 @@ export default function CategoryPage() {
 
       {/* Rating Filter */}
       <div>
-        <h4 className="font-semibold text-foreground mb-3 text-sm">Rating</h4>
+        <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.rating', lang)}</h4>
         <div className="space-y-2">
           {[4, 3, 2, 1].map((rating) => (
             <button
@@ -299,7 +347,7 @@ export default function CategoryPage() {
                   />
                 ))}
               </div>
-              <span>& Up</span>
+              <span>{t('category.upTo', lang)}</span>
             </button>
           ))}
         </div>
@@ -309,9 +357,9 @@ export default function CategoryPage() {
 
       {/* Availability Toggle */}
       <div>
-        <h4 className="font-semibold text-foreground mb-3 text-sm">Availability</h4>
+        <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.availability', lang)}</h4>
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">In Stock Only</span>
+          <span className="text-sm text-muted-foreground">{t('category.inStockOnly', lang)}</span>
           <Switch
             checked={filters.inStock}
             onCheckedChange={(checked) =>
@@ -332,7 +380,7 @@ export default function CategoryPage() {
           className="w-full text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
         >
           <X className="size-4 mr-1" />
-          Clear All Filters
+          {t('category.clearAllFilters', lang)}
         </Button>
       )}
     </div>
@@ -406,6 +454,22 @@ export default function CategoryPage() {
     );
   };
 
+  // Subcategory button renderer with icons
+  const renderSubcategoryButton = (sub: any) => {
+    const icon = sub.icon || getCategoryIcon(sub.name);
+    return (
+      <button
+        key={sub.id}
+        onClick={() => navigate('category', { id: sub.id, slug: sub.slug })}
+        className="group flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-emerald-200 bg-card text-sm font-medium text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 hover:shadow-sm transition-all duration-200"
+      >
+        <span className="text-lg">{icon}</span>
+        <span className="group-hover:text-emerald-800 transition-colors">{sub.name}</span>
+        <ChevronRightIcon className="size-3.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-emerald-500" />
+      </button>
+    );
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
       {/* Breadcrumb */}
@@ -425,7 +489,7 @@ export default function CategoryPage() {
               className="cursor-pointer text-muted-foreground hover:text-emerald-600"
               onClick={() => navigate('search', { q: '' })}
             >
-              All Products
+              {t('category.allProducts', lang)}
             </BreadcrumbLink>
           </BreadcrumbItem>
           {category && (
@@ -463,44 +527,24 @@ export default function CategoryPage() {
                   className="bg-emerald-50 text-emerald-700 border-emerald-200 gap-1"
                 >
                   <SlidersHorizontal className="size-3" />
-                  Filters Active
+                  {t('category.filtersActive', lang)}
                 </Badge>
               )}
               <Badge variant="outline" className="text-muted-foreground">
-                {pagination.total} {pagination.total === 1 ? 'product' : 'products'}
+                {pagination.total} {pagination.total === 1 ? t('category.product', lang) : t('category.products', lang)}
               </Badge>
             </div>
           </div>
 
-          {/* Subcategories */}
+          {/* Subcategories with icons */}
           {category.subCategories && category.subCategories.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-4">
-              {category.subCategories.map((sub: any) => (
-                <Button
-                  key={sub.id}
-                  variant="outline"
-                  size="sm"
-                  className="text-sm border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
-                  onClick={() => navigate('category', { id: sub.id, slug: sub.slug })}
-                >
-                  {sub.name}
-                </Button>
-              ))}
+              {category.subCategories.map((sub: any) => renderSubcategoryButton(sub))}
             </div>
           )}
           {category.children && category.children.length > 0 && (
             <div className="flex flex-wrap gap-2 mt-4">
-              {category.children.map((child: any) => (
-                <Button
-                  key={child.id}
-                  variant="outline"
-                  size="sm"
-                  className="text-sm border-emerald-200 text-emerald-700 hover:bg-emerald-50 hover:text-emerald-800"
-                  onClick={() => navigate('category', { id: child.id, slug: child.slug })}
-                >
-                  {child.name}
-                </Button>
-              ))}
+              {category.children.map((child: any) => renderSubcategoryButton(child))}
             </div>
           )}
         </div>
@@ -514,7 +558,7 @@ export default function CategoryPage() {
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">
                 <SlidersHorizontal className="size-4 text-emerald-600" />
-                Filters
+                {t('category.filters', lang)}
               </CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
@@ -536,7 +580,7 @@ export default function CategoryPage() {
                   className="lg:hidden gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
                 >
                   <SlidersHorizontal className="size-4" />
-                  Filters
+                  {t('category.filters', lang)}
                   {hasActiveFilters && (
                     <Badge className="size-5 p-0 flex items-center justify-center bg-emerald-600 text-white text-[10px] border-0 rounded-full">
                       !
@@ -548,7 +592,7 @@ export default function CategoryPage() {
                 <SheetHeader>
                   <SheetTitle className="flex items-center gap-2">
                     <SlidersHorizontal className="size-4 text-emerald-600" />
-                    Filters
+                    {t('category.filters', lang)}
                   </SheetTitle>
                 </SheetHeader>
                 <div className="px-4 pb-4 mt-4">
@@ -559,10 +603,10 @@ export default function CategoryPage() {
 
             {/* Sort Select */}
             <div className="flex items-center gap-2 ml-auto">
-              <span className="text-sm text-muted-foreground hidden sm:inline">Sort by:</span>
+              <span className="text-sm text-muted-foreground hidden sm:inline">{t('category.sortBy', lang)}</span>
               <Select value={sortBy} onValueChange={setSortBy}>
                 <SelectTrigger className="w-[180px] h-9 text-sm">
-                  <SelectValue placeholder="Sort by" />
+                  <SelectValue placeholder={t('category.sort', lang)} />
                 </SelectTrigger>
                 <SelectContent>
                   {SORT_OPTIONS.map((option) => (
@@ -584,7 +628,7 @@ export default function CategoryPage() {
                   className="gap-1 cursor-pointer hover:bg-destructive/10"
                   onClick={() => setFilters((p) => ({ ...p, minPrice: '' }))}
                 >
-                  Min: ${filters.minPrice}
+                  {t('category.min', lang)}: ${filters.minPrice}
                   <X className="size-3" />
                 </Badge>
               )}
@@ -594,7 +638,7 @@ export default function CategoryPage() {
                   className="gap-1 cursor-pointer hover:bg-destructive/10"
                   onClick={() => setFilters((p) => ({ ...p, maxPrice: '' }))}
                 >
-                  Max: ${filters.maxPrice}
+                  {t('category.max', lang)}: ${filters.maxPrice}
                   <X className="size-3" />
                 </Badge>
               )}
@@ -604,7 +648,7 @@ export default function CategoryPage() {
                   className="gap-1 cursor-pointer hover:bg-destructive/10"
                   onClick={() => setFilters((p) => ({ ...p, rating: 0 }))}
                 >
-                  {filters.rating}+ Stars
+                  {filters.rating}+ ⭐
                   <X className="size-3" />
                 </Badge>
               )}
@@ -614,7 +658,7 @@ export default function CategoryPage() {
                   className="gap-1 cursor-pointer hover:bg-destructive/10"
                   onClick={() => setFilters((p) => ({ ...p, inStock: false }))}
                 >
-                  In Stock
+                  {t('category.inStockOnly', lang)}
                   <X className="size-3" />
                 </Badge>
               )}
@@ -624,7 +668,7 @@ export default function CategoryPage() {
                 onClick={clearFilters}
                 className="h-6 text-xs text-destructive hover:text-destructive"
               >
-                Clear All
+                {t('category.clearAllFilters', lang)}
               </Button>
             </div>
           )}
@@ -648,6 +692,7 @@ export default function CategoryPage() {
                       rating: product.rating,
                       reviewCount: product.reviewCount,
                       seller: product.seller,
+                      category: product.category,
                       isActive: product.isActive,
                     }}
                     onAddToCart={() => handleAddToCart(product)}
@@ -661,9 +706,9 @@ export default function CategoryPage() {
 
               {/* Results Info */}
               <p className="text-center text-sm text-muted-foreground mt-4">
-                Showing {(pagination.page - 1) * pagination.limit + 1}-
-                {Math.min(pagination.page * pagination.limit, pagination.total)} of{' '}
-                {pagination.total} products
+                {t('category.showing', lang)} {(pagination.page - 1) * pagination.limit + 1}-
+                {Math.min(pagination.page * pagination.limit, pagination.total)} {t('category.of', lang)}{' '}
+                {pagination.total} {t('category.products', lang).toLowerCase()}
               </p>
             </>
           ) : (
@@ -671,11 +716,11 @@ export default function CategoryPage() {
               <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
                 <Package className="size-10 text-muted-foreground/50" />
               </div>
-              <h3 className="font-semibold text-foreground text-lg mb-1">No Products Found</h3>
+              <h3 className="font-semibold text-foreground text-lg mb-1">{t('category.noProductsFound', lang)}</h3>
               <p className="text-muted-foreground text-sm max-w-sm">
                 {hasActiveFilters
-                  ? 'Try adjusting your filters to find what you\'re looking for.'
-                  : 'This category doesn\'t have any products yet. Check back soon!'}
+                  ? t('category.noProductsFilters', lang)
+                  : t('category.noProductsYet', lang)}
               </p>
               {hasActiveFilters && (
                 <Button
@@ -683,7 +728,7 @@ export default function CategoryPage() {
                   onClick={clearFilters}
                   className="mt-4 border-emerald-200 text-emerald-600 hover:bg-emerald-50"
                 >
-                  Clear Filters
+                  {t('category.clearFilters', lang)}
                 </Button>
               )}
             </div>

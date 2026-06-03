@@ -478,8 +478,8 @@ export const useStore = create<AppStore>((set, get) => ({
   searchQuery: '',
   setSearchQuery: (q) => set({ searchQuery: q }),
 
-  // Language
-  language: 'fr',
+  // Language - initialize from localStorage if available
+  language: typeof window !== 'undefined' ? ((localStorage.getItem(LANG_KEY) as Language) || 'fr') : 'fr',
   setLanguage: (lang) => {
     setStoredLang(lang);
     set({ language: lang });

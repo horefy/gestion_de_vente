@@ -27,6 +27,10 @@ import {
   Star,
   ChevronLeft,
   Info,
+  Percent,
+  Calendar,
+  ToggleLeft,
+  ToggleRight,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -69,7 +73,7 @@ import {
 // ============================================
 // TYPES
 // ============================================
-type SellerTab = 'overview' | 'products' | 'orders' | 'settings';
+type SellerTab = 'overview' | 'products' | 'orders' | 'promotions' | 'settings';
 
 interface SellerInfo {
   id: string;
@@ -161,6 +165,24 @@ interface Category {
   id: string;
   name: string;
   slug: string;
+}
+
+interface SellerPromotion {
+  id: string;
+  name: string;
+  description?: string;
+  type: string; // PERCENTAGE, FIXED_AMOUNT, FREE_SHIPPING
+  value: number;
+  minPurchase: number;
+  maxDiscount?: number | null;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  scope: string; // GLOBAL, CATEGORY, PRODUCT, SELLER
+  categoryId?: string | null;
+  category?: { id: string; name: string; slug: string } | null;
+  products?: { id: string; name: string; slug: string }[];
+  seller?: { id: string; shopName: string; shopSlug: string } | null;
 }
 
 // ============================================
@@ -332,6 +354,27 @@ export default function SellerDashboard() {
   const [viewingProduct, setViewingProduct] = useState<SellerProduct | null>(null);
   const [detailImageIndex, setDetailImageIndex] = useState(0);
 
+  // Promotions
+  const [promotions, setPromotions] = useState<SellerPromotion[]>([]);
+  const [promotionDialogOpen, setPromotionDialogOpen] = useState(false);
+  const [editingPromotion, setEditingPromotion] = useState<SellerPromotion | null>(null);
+  const [savingPromotion, setSavingPromotion] = useState(false);
+  const [deletingPromotionId, setDeletingPromotionId] = useState<string | null>(null);
+  const [promoDeleteDialogOpen, setPromoDeleteDialogOpen] = useState(false);
+  const [promotionForm, setPromotionForm] = useState({
+    name: '',
+    description: '',
+    type: 'PERCENTAGE',
+    value: '',
+    minPurchase: '',
+    maxDiscount: '',
+    startDate: '',
+    endDate: '',
+    scope: 'GLOBAL',
+    categoryId: '',
+    isActive: true,
+  });
+
   // Shorthand
   const fmt = (amount: number) => formatCurrency(amount, language);
   const fmtDate = (dateStr: string) => formatDate(dateStr, language);
@@ -392,6 +435,23 @@ export default function SellerDashboard() {
     } catch { /* silent */ }
   }, []);
 
+  // Fetch promotions
+  const fetchPromotions = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/promotions', {
+        credentials: 'include',
+        headers,
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setPromotions(data.data.promotions || []);
+      }
+    } catch { /* silent */ }
+  }, []);
+
   // Initial data load
   useEffect(() => {
     let cancelled = false;
@@ -430,6 +490,16 @@ export default function SellerDashboard() {
         const catData = await categoriesRes.json();
         if (catData.success && catData.data) {
           setCategories(catData.data.map((c: Category) => ({ id: c.id, name: c.name, slug: c.slug })));
+        }
+      } catch { /* silent */ }
+      // Fetch promotions after initial load
+      try {
+        const promoHeaders: Record<string, string> = {};
+        if (authHeaders['x-auth-token']) promoHeaders['x-auth-token'] = authHeaders['x-auth-token'];
+        const promoRes = await fetch('/api/promotions', { credentials: 'include', headers: promoHeaders });
+        const promoData = await promoRes.json();
+        if (promoData.success && promoData.data) {
+          setPromotions(promoData.data.promotions || []);
         }
       } catch { /* silent */ }
       setLoading(false);
@@ -580,6 +650,7 @@ export default function SellerDashboard() {
     { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: tr('seller.overview') },
     { key: 'products', icon: <Package className="size-4" />, label: tr('seller.products') },
     { key: 'orders', icon: <ShoppingBag className="size-4" />, label: tr('seller.orders') },
+    { key: 'promotions', icon: <Percent className="size-4" />, label: tr('seller.promotions') },
     { key: 'settings', icon: <Settings className="size-4" />, label: tr('seller.settings') },
   ];
 
@@ -612,6 +683,8 @@ export default function SellerDashboard() {
         return renderProducts();
       case 'orders':
         return renderOrders();
+      case 'promotions':
+        return renderPromotions();
       case 'settings':
         return renderSettings();
     }
@@ -1275,6 +1348,357 @@ export default function SellerDashboard() {
       )}
     </div>
   );
+
+  // ============================================
+  // PROMOTIONS
+  // ============================================
+  const renderPromotions = () => {
+    const openAddPromotion = () => {
+      setEditingPromotion(null);
+      setPromotionForm({
+        name: '', description: '', type: 'PERCENTAGE', value: '',
+        minPurchase: '', maxDiscount: '', startDate: '', endDate: '',
+        scope: 'GLOBAL', categoryId: '', isActive: true,
+      });
+      setPromotionDialogOpen(true);
+    };
+
+    const openEditPromotion = (promo: SellerPromotion) => {
+      setEditingPromotion(promo);
+      setPromotionForm({
+        name: promo.name,
+        description: promo.description || '',
+        type: promo.type,
+        value: String(promo.value),
+        minPurchase: promo.minPurchase ? String(promo.minPurchase) : '',
+        maxDiscount: promo.maxDiscount ? String(promo.maxDiscount) : '',
+        startDate: promo.startDate ? promo.startDate.substring(0, 10) : '',
+        endDate: promo.endDate ? promo.endDate.substring(0, 10) : '',
+        scope: promo.scope,
+        categoryId: promo.categoryId || '',
+        isActive: promo.isActive,
+      });
+      setPromotionDialogOpen(true);
+    };
+
+    const savePromotion = async () => {
+      setSavingPromotion(true);
+      try {
+        const payload: Record<string, unknown> = {
+          name: promotionForm.name,
+          description: promotionForm.description || undefined,
+          type: promotionForm.type,
+          value: promotionForm.value,
+          minPurchase: promotionForm.minPurchase || 0,
+          maxDiscount: promotionForm.maxDiscount || undefined,
+          startDate: promotionForm.startDate,
+          endDate: promotionForm.endDate,
+          scope: promotionForm.scope,
+          categoryId: promotionForm.scope === 'CATEGORY' ? promotionForm.categoryId || undefined : undefined,
+          isActive: promotionForm.isActive,
+        };
+
+        const url = editingPromotion ? `/api/promotions/${editingPromotion.id}` : '/api/promotions';
+        const method = editingPromotion ? 'PUT' : 'POST';
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch(url, { method, headers, credentials: 'include', body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (data.success) {
+          setPromotionDialogOpen(false);
+          fetchPromotions();
+        }
+      } catch { /* silent */ }
+      setSavingPromotion(false);
+    };
+
+    const togglePromotionActive = async (promo: SellerPromotion) => {
+      try {
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch(`/api/promotions/${promo.id}`, {
+          method: 'PUT', headers, credentials: 'include',
+          body: JSON.stringify({ isActive: !promo.isActive }),
+        });
+        if (res.ok) fetchPromotions();
+      } catch { /* silent */ }
+    };
+
+    const deletePromotion = async () => {
+      if (!deletingPromotionId) return;
+      try {
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = {};
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch(`/api/promotions/${deletingPromotionId}`, {
+          method: 'DELETE', headers, credentials: 'include',
+        });
+        if (res.ok) fetchPromotions();
+      } catch { /* silent */ }
+      setPromoDeleteDialogOpen(false);
+      setDeletingPromotionId(null);
+    };
+
+    const getPromoTypeLabel = (type: string) => tr(`promo.type.${type}`) || type;
+    const getPromoScopeLabel = (scope: string) => tr(`promo.scope.${scope}`) || scope;
+
+    const getPromoValueDisplay = (promo: SellerPromotion) => {
+      if (promo.type === 'PERCENTAGE') return `${promo.value}%`;
+      if (promo.type === 'FIXED_AMOUNT') return fmt(promo.value);
+      if (promo.type === 'FREE_SHIPPING') return tr('promo.freeShipping');
+      return String(promo.value);
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold">{tr('seller.promotions')}</h2>
+            <p className="text-muted-foreground">{promotions.length} {tr('seller.promotionsListed')}</p>
+          </div>
+          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddPromotion}>
+            <Plus className="size-4 mr-2" /> {tr('seller.addPromotion')}
+          </Button>
+        </div>
+
+        {promotions.length === 0 ? (
+          <EmptyState
+            icon={<Percent className="size-16" strokeWidth={1} />}
+            title={tr('seller.noPromotions')}
+            description={tr('seller.noPromotionsDesc')}
+            actionLabel={tr('seller.addPromotion')}
+            onAction={openAddPromotion}
+          />
+        ) : (
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{tr('seller.promotionName')}</TableHead>
+                      <TableHead>{tr('seller.promotionType')}</TableHead>
+                      <TableHead>{tr('seller.promotionValue')}</TableHead>
+                      <TableHead>{tr('seller.promotionScope')}</TableHead>
+                      <TableHead>{tr('seller.promotionStartDate')} / {tr('seller.promotionEndDate')}</TableHead>
+                      <TableHead>{tr('seller.status')}</TableHead>
+                      <TableHead className="text-right">{tr('seller.actions')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {promotions.map((promo) => {
+                      const now = new Date();
+                      const start = new Date(promo.startDate);
+                      const end = new Date(promo.endDate);
+                      const isCurrentlyRunning = promo.isActive && start <= now && end >= now;
+                      const isExpired = end < now;
+                      return (
+                        <TableRow key={promo.id}>
+                          <TableCell>
+                            <div className="min-w-0">
+                              <p className="font-medium text-sm truncate max-w-[180px]">{promo.name}</p>
+                              {promo.description && (
+                                <p className="text-xs text-muted-foreground truncate max-w-[180px]">{promo.description}</p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary" className="text-xs">
+                              {getPromoTypeLabel(promo.type)}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-semibold text-emerald-700">
+                            {getPromoValueDisplay(promo)}
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <Badge variant="outline" className="text-xs">
+                                {getPromoScopeLabel(promo.scope)}
+                              </Badge>
+                              {promo.scope === 'CATEGORY' && promo.category && (
+                                <p className="text-xs text-muted-foreground mt-0.5">{promo.category.name}</p>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-xs space-y-0.5">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="size-3 text-emerald-500" />
+                                <span>{fmtDate(promo.startDate)}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Calendar className="size-3 text-red-400" />
+                                <span>{fmtDate(promo.endDate)}</span>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={`border text-xs ${
+                              isCurrentlyRunning ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+                              isExpired ? 'bg-gray-100 text-gray-500 border-gray-200' :
+                              !promo.isActive ? 'bg-gray-100 text-gray-600 border-gray-200' :
+                              'bg-yellow-100 text-yellow-700 border-yellow-200'
+                            }`}>
+                              {isCurrentlyRunning ? tr('common.active') :
+                               isExpired ? (language === 'fr' ? 'Expirée' : 'Expired') :
+                               !promo.isActive ? tr('common.inactive') :
+                               (language === 'fr' ? 'Planifiée' : 'Scheduled')}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost" size="icon" className="size-8"
+                                onClick={() => togglePromotionActive(promo)}
+                                title={promo.isActive ? tr('common.inactive') : tr('common.active')}
+                              >
+                                {promo.isActive ? (
+                                  <ToggleRight className="size-4 text-emerald-500" />
+                                ) : (
+                                  <ToggleLeft className="size-4 text-muted-foreground" />
+                                )}
+                              </Button>
+                              <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditPromotion(promo)} title={tr('common.edit')}>
+                                <Pencil className="size-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="size-8"
+                                onClick={() => { setDeletingPromotionId(promo.id); setPromoDeleteDialogOpen(true); }}
+                                title={tr('common.delete')}
+                              >
+                                <Trash2 className="size-4 text-red-500" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Promotion Form Dialog */}
+        <Dialog open={promotionDialogOpen} onOpenChange={setPromotionDialogOpen}>
+          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Percent className="size-5 text-emerald-600" />
+                {editingPromotion ? tr('seller.editPromotion') : tr('seller.addPromotion')}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <Label>{tr('seller.promotionName')} *</Label>
+                  <Input value={promotionForm.name} onChange={(e) => setPromotionForm(f => ({ ...f, name: e.target.value }))} placeholder={tr('seller.promotionName')} />
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>{tr('seller.promotionDescription')}</Label>
+                  <Textarea value={promotionForm.description} onChange={(e) => setPromotionForm(f => ({ ...f, description: e.target.value }))} placeholder={tr('seller.promotionDescription')} rows={2} />
+                </div>
+                <div>
+                  <Label>{tr('seller.promotionType')} *</Label>
+                  <Select value={promotionForm.type} onValueChange={(v) => setPromotionForm(f => ({ ...f, type: v }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PERCENTAGE">{tr('promo.type.PERCENTAGE')}</SelectItem>
+                      <SelectItem value="FIXED_AMOUNT">{tr('promo.type.FIXED_AMOUNT')}</SelectItem>
+                      <SelectItem value="FREE_SHIPPING">{tr('promo.type.FREE_SHIPPING')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>{tr('seller.promotionValue')} *</Label>
+                  <Input
+                    type="number" step="0.01" min="0"
+                    value={promotionForm.value}
+                    onChange={(e) => setPromotionForm(f => ({ ...f, value: e.target.value }))}
+                    placeholder={promotionForm.type === 'PERCENTAGE' ? '0-100' : '0.00'}
+                  />
+                </div>
+                <div>
+                  <Label>{tr('seller.promotionScope')} *</Label>
+                  <Select value={promotionForm.scope} onValueChange={(v) => setPromotionForm(f => ({ ...f, scope: v, categoryId: v !== 'CATEGORY' ? '' : f.categoryId }))}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="GLOBAL">{tr('promo.scope.GLOBAL')}</SelectItem>
+                      <SelectItem value="SELLER">{tr('promo.scope.SELLER')}</SelectItem>
+                      <SelectItem value="CATEGORY">{tr('promo.scope.CATEGORY')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {promotionForm.scope === 'CATEGORY' && (
+                  <div>
+                    <Label>{tr('seller.promotionCategory')} *</Label>
+                    <Select value={promotionForm.categoryId} onValueChange={(v) => setPromotionForm(f => ({ ...f, categoryId: v }))}>
+                      <SelectTrigger><SelectValue placeholder={tr('seller.selectCategory')} /></SelectTrigger>
+                      <SelectContent>
+                        {categories.map((cat) => (
+                          <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div>
+                  <Label>{tr('seller.promotionMinPurchase')}</Label>
+                  <Input type="number" step="0.01" min="0" value={promotionForm.minPurchase} onChange={(e) => setPromotionForm(f => ({ ...f, minPurchase: e.target.value }))} placeholder="0.00" />
+                </div>
+                <div>
+                  <Label>{tr('seller.promotionMaxDiscount')}</Label>
+                  <Input type="number" step="0.01" min="0" value={promotionForm.maxDiscount} onChange={(e) => setPromotionForm(f => ({ ...f, maxDiscount: e.target.value }))} placeholder="0.00" />
+                </div>
+                <div>
+                  <Label>{tr('seller.promotionStartDate')} *</Label>
+                  <Input type="date" value={promotionForm.startDate} onChange={(e) => setPromotionForm(f => ({ ...f, startDate: e.target.value }))} />
+                </div>
+                <div>
+                  <Label>{tr('seller.promotionEndDate')} *</Label>
+                  <Input type="date" value={promotionForm.endDate} onChange={(e) => setPromotionForm(f => ({ ...f, endDate: e.target.value }))} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={promotionForm.isActive} onChange={(e) => setPromotionForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                    <span className="text-sm">{tr('seller.activeLabel')}</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPromotionDialogOpen(false)}>{tr('common.cancel')}</Button>
+              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={savePromotion} disabled={savingPromotion}>
+                {savingPromotion ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
+                {editingPromotion ? tr('seller.saveChanges') : tr('seller.addPromotion')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Promotion Delete Confirmation Dialog */}
+        <Dialog open={promoDeleteDialogOpen} onOpenChange={setPromoDeleteDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Trash2 className="size-5 text-red-500" />
+                {tr('common.delete')}
+              </DialogTitle>
+            </DialogHeader>
+            <p className="text-muted-foreground text-sm">
+              {language === 'fr' ? 'Êtes-vous sûr de vouloir supprimer cette promotion ? Cette action est irréversible.' : 'Are you sure you want to delete this promotion? This action cannot be undone.'}
+            </p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setPromoDeleteDialogOpen(false)}>{tr('common.cancel')}</Button>
+              <Button variant="destructive" onClick={deletePromotion}>{tr('common.delete')}</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+    );
+  };
 
   // ============================================
   // SETTINGS

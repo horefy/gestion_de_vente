@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useStore } from '@/store/useStore';
+import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +24,8 @@ import {
   LayoutGrid,
   List,
   ArrowUpDown,
+  Package,
+  ChevronRight,
 } from 'lucide-react';
 import StarRating from '@/components/shared/StarRating';
 import ProductCard from '@/components/shared/ProductCard';
@@ -44,6 +47,102 @@ interface SearchProduct {
   seller: { id: string; shopName: string; shopLogo?: string | null; rating?: number };
   category?: { id: string; name: string; slug: string } | null;
   isActive: boolean;
+}
+
+interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  icon?: string;
+  image?: string;
+  _count?: { products: number };
+}
+
+// Category icon mapping based on category name keywords
+const CATEGORY_ICONS: Record<string, string> = {
+  'electronique': '💻',
+  'electronics': '💻',
+  'mode': '👗',
+  'fashion': '👗',
+  'maison': '🏠',
+  'home': '🏠',
+  'jardin': '🌿',
+  'garden': '🌿',
+  'sport': '⚽',
+  'sports': '⚽',
+  'livre': '📚',
+  'book': '📚',
+  'beaute': '💄',
+  'beauty': '💄',
+  'auto': '🚗',
+  'automotive': '🚗',
+  'jouet': '🧸',
+  'toy': '🧸',
+  'toys': '🧸',
+  'jeux': '🎮',
+  'games': '🎮',
+  'alimentation': '🍎',
+  'food': '🍎',
+  'sante': '🏥',
+  'health': '🏥',
+  'informatique': '🖥️',
+  'computer': '🖥️',
+  'telephone': '📱',
+  'phone': '📱',
+  'mobile': '📱',
+};
+
+function getCategoryIcon(name: string): string {
+  const lower = name.toLowerCase();
+  for (const [keyword, icon] of Object.entries(CATEGORY_ICONS)) {
+    if (lower.includes(keyword)) return icon;
+  }
+  return '📦';
+}
+
+// ============================================
+// CATEGORY CARD COMPONENT
+// ============================================
+function CategoryBrowseCard({
+  category,
+  lang,
+}: {
+  category: Category;
+  lang: string;
+}) {
+  const { navigate } = useStore();
+  const productCount = category._count?.products ?? 0;
+  const icon = category.icon || getCategoryIcon(category.name);
+
+  return (
+    <button
+      onClick={() => navigate('category', { id: category.id, slug: category.slug })}
+      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 cursor-pointer text-center w-full overflow-hidden"
+    >
+      <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/0 to-emerald-100/0 group-hover:from-emerald-50/80 group-hover:to-emerald-100/40 transition-all duration-300" />
+      <div className="relative z-10 flex flex-col items-center gap-3">
+        {category.image ? (
+          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 transition-all duration-200">
+            <img
+              src={category.image}
+              alt={category.name}
+              className="w-full h-full object-cover"
+            />
+          </div>
+        ) : (
+          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 group-hover:bg-emerald-100 transition-all duration-200">
+            <span className="text-2xl md:text-3xl">{icon}</span>
+          </div>
+        )}
+        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-emerald-700 transition-colors duration-200">
+          {category.name}
+        </h3>
+        <span className="text-xs text-muted-foreground">
+          {productCount} {productCount <= 1 ? t('home.product', lang) : t('home.products', lang)}
+        </span>
+      </div>
+    </button>
+  );
 }
 
 // ============================================
@@ -74,26 +173,29 @@ function FilterSidebarContent({
   setSelectedRating,
   handleClearFilters,
 }: FilterSidebarProps) {
+  const { language } = useStore();
+  const lang = language;
+
   return (
     <div className="space-y-6">
       {/* Clear Filters */}
       {hasActiveFilters && (
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-foreground">Active Filters</span>
+          <span className="text-sm font-semibold text-foreground">{t('category.filtersActive', lang)}</span>
           <Button
             variant="ghost"
             size="sm"
             className="text-emerald-600 hover:text-emerald-700 h-auto p-0 text-xs"
             onClick={handleClearFilters}
           >
-            Clear All
+            {t('category.clearAllFilters', lang)}
           </Button>
         </div>
       )}
 
       {/* Price Range */}
       <div className="space-y-3">
-        <h3 className="font-semibold text-sm text-foreground">Price Range</h3>
+        <h3 className="font-semibold text-sm text-foreground">{t('category.priceRange', lang)}</h3>
         <Slider
           min={0}
           max={maxPrice}
@@ -113,7 +215,7 @@ function FilterSidebarContent({
       {/* Brands */}
       {availableBrands.length > 0 && (
         <div className="space-y-3">
-          <h3 className="font-semibold text-sm text-foreground">Brands</h3>
+          <h3 className="font-semibold text-sm text-foreground">{t('category.brand', lang)}</h3>
           <div className="space-y-2 max-h-48 overflow-y-auto">
             {availableBrands.map((brand) => (
               <div key={brand} className="flex items-center gap-2">
@@ -139,7 +241,7 @@ function FilterSidebarContent({
 
       {/* Rating Filter */}
       <div className="space-y-3">
-        <h3 className="font-semibold text-sm text-foreground">Minimum Rating</h3>
+        <h3 className="font-semibold text-sm text-foreground">{t('category.rating', lang)}</h3>
         <div className="space-y-2">
           {[4, 3, 2, 1].map((rating) => (
             <button
@@ -152,7 +254,7 @@ function FilterSidebarContent({
               }`}
             >
               <StarRating rating={rating} size="sm" />
-              <span className="text-xs text-muted-foreground">& up</span>
+              <span className="text-xs text-muted-foreground">{t('category.upTo', lang)}</span>
             </button>
           ))}
         </div>
@@ -165,7 +267,8 @@ function FilterSidebarContent({
 // MAIN COMPONENT
 // ============================================
 export default function SearchPage() {
-  const { pageParams, searchQuery, navigate, setSearchQuery } = useStore();
+  const { pageParams, searchQuery, navigate, setSearchQuery, language } = useStore();
+  const lang = language;
   const query = pageParams?.q || searchQuery || '';
 
   // Products
@@ -189,8 +292,39 @@ export default function SearchPage() {
   const [availableBrands, setAvailableBrands] = useState<string[]>([]);
   const [maxPrice, setMaxPrice] = useState(1000);
 
+  // Categories for "no query" view
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+
   // Ref to avoid calling setState in effect synchronously
   const isLoadingRef = useRef(true);
+
+  // Load categories when no query
+  const loadCategories = useCallback(async () => {
+    if (query.trim()) return;
+    try {
+      const r = await fetch('/api/categories');
+      const res = await r.json();
+      if (res.success) {
+        setCategories(res.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+    setCategoriesLoading(false);
+  }, [query]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      if (cancelled) return;
+      await loadCategories();
+    }
+
+    load();
+    return () => { cancelled = true; };
+  }, [loadCategories]);
 
   // ============================================
   // FETCH PRODUCTS
@@ -315,89 +449,96 @@ export default function SearchPage() {
             <h1 className="text-2xl font-bold text-foreground">
               {query ? (
                 <>
-                  Results for{' '}
+                  {lang === 'fr' ? 'Résultats pour' : 'Results for'}{' '}
                   <span className="text-emerald-600">&ldquo;{query}&rdquo;</span>
                 </>
               ) : (
-                'Search Products'
+                t('search.allCategories', lang)
               )}
             </h1>
-            {!isLoading && (
+            {!isLoading && query && (
               <p className="text-sm text-muted-foreground mt-1">
-                {totalResults} result{totalResults !== 1 ? 's' : ''} found
+                {totalResults} {lang === 'fr' ? 'résultat' : 'result'}{totalResults !== 1 ? (lang === 'fr' ? 's' : 's') : ''} {lang === 'fr' ? 'trouvé' : 'found'}{totalResults > 1 && lang === 'fr' ? 's' : ''}
+              </p>
+            )}
+            {!query && (
+              <p className="text-sm text-muted-foreground mt-1">
+                {t('search.selectCategory', lang)}
               </p>
             )}
           </div>
 
-          {/* Sort & View Controls */}
-          <div className="flex items-center gap-3">
-            <Select value={sortBy} onValueChange={setSortBy}>
-              <SelectTrigger className="w-[180px] h-9 text-sm">
-                <ArrowUpDown className="size-4 mr-2" />
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="relevance">Relevance</SelectItem>
-                <SelectItem value="price_low">Price: Low to High</SelectItem>
-                <SelectItem value="price_high">Price: High to Low</SelectItem>
-                <SelectItem value="rating">Highest Rated</SelectItem>
-                <SelectItem value="newest">Newest First</SelectItem>
-              </SelectContent>
-            </Select>
+          {/* Sort & View Controls — only when there's a query */}
+          {query && (
+            <div className="flex items-center gap-3">
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="w-[180px] h-9 text-sm">
+                  <ArrowUpDown className="size-4 mr-2" />
+                  <SelectValue placeholder={t('category.sort', lang)} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="relevance">{lang === 'fr' ? 'Pertinence' : 'Relevance'}</SelectItem>
+                  <SelectItem value="price_low">{t('category.sortPriceAsc', lang)}</SelectItem>
+                  <SelectItem value="price_high">{t('category.sortPriceDesc', lang)}</SelectItem>
+                  <SelectItem value="rating">{lang === 'fr' ? 'Mieux notés' : 'Highest Rated'}</SelectItem>
+                  <SelectItem value="newest">{t('category.sortNewest', lang)}</SelectItem>
+                </SelectContent>
+              </Select>
 
-            <div className="hidden sm:flex items-center border rounded-lg overflow-hidden">
+              <div className="hidden sm:flex items-center border rounded-lg overflow-hidden">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`h-9 w-9 rounded-none ${viewMode === 'grid' ? 'bg-emerald-50 text-emerald-600' : ''}`}
+                  onClick={() => setViewMode('grid')}
+                >
+                  <LayoutGrid className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`h-9 w-9 rounded-none ${viewMode === 'list' ? 'bg-emerald-50 text-emerald-600' : ''}`}
+                  onClick={() => setViewMode('list')}
+                >
+                  <List className="size-4" />
+                </Button>
+              </div>
+
+              {/* Mobile filter toggle */}
               <Button
-                variant="ghost"
-                size="icon"
-                className={`h-9 w-9 rounded-none ${viewMode === 'grid' ? 'bg-emerald-50 text-emerald-600' : ''}`}
-                onClick={() => setViewMode('grid')}
+                variant="outline"
+                size="sm"
+                className="sm:hidden gap-2"
+                onClick={() => setShowMobileFilters(!showMobileFilters)}
               >
-                <LayoutGrid className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`h-9 w-9 rounded-none ${viewMode === 'list' ? 'bg-emerald-50 text-emerald-600' : ''}`}
-                onClick={() => setViewMode('list')}
-              >
-                <List className="size-4" />
+                <SlidersHorizontal className="size-4" />
+                {t('category.filters', lang)}
+                {hasActiveFilters && (
+                  <Badge className="ml-1 bg-emerald-600 text-white border-0 text-[10px] px-1.5 py-0">
+                    !
+                  </Badge>
+                )}
               </Button>
             </div>
-
-            {/* Mobile filter toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="sm:hidden gap-2"
-              onClick={() => setShowMobileFilters(!showMobileFilters)}
-            >
-              <SlidersHorizontal className="size-4" />
-              Filters
-              {hasActiveFilters && (
-                <Badge className="ml-1 bg-emerald-600 text-white border-0 text-[10px] px-1.5 py-0">
-                  !
-                </Badge>
-              )}
-            </Button>
-          </div>
+          )}
         </div>
 
         {/* Active Filter Tags */}
-        {hasActiveFilters && (
+        {query && hasActiveFilters && (
           <div className="flex flex-wrap gap-2">
             {sortBy !== 'relevance' && (
               <Badge
                 variant="secondary"
                 className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
               >
-                Sort:{' '}
+                {t('category.sort', lang)}:{' '}
                 {sortBy === 'price_low'
-                  ? 'Price Low-High'
+                  ? t('category.sortPriceAsc', lang)
                   : sortBy === 'price_high'
-                    ? 'Price High-Low'
+                    ? t('category.sortPriceDesc', lang)
                     : sortBy === 'rating'
-                      ? 'Highest Rated'
-                      : 'Newest'}
+                      ? (lang === 'fr' ? 'Mieux notés' : 'Highest Rated')
+                      : t('category.sortNewest', lang)}
                 <button onClick={() => setSortBy('relevance')} className="hover:bg-emerald-200 rounded-full p-0.5">
                   <X className="size-3" />
                 </button>
@@ -431,7 +572,7 @@ export default function SearchPage() {
                 variant="secondary"
                 className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
               >
-                {selectedRating}+ Stars
+                {selectedRating}+ ⭐
                 <button onClick={() => setSelectedRating(0)} className="hover:bg-emerald-200 rounded-full p-0.5">
                   <X className="size-3" />
                 </button>
@@ -443,60 +584,68 @@ export default function SearchPage() {
               className="text-xs text-muted-foreground h-6 hover:text-red-500"
               onClick={handleClearFilters}
             >
-              Clear All
+              {t('category.clearAllFilters', lang)}
             </Button>
           </div>
         )}
       </div>
 
-      {/* ========== MAIN CONTENT ========== */}
-      <div className="flex gap-8">
-        {/* Desktop Filter Sidebar */}
-        <aside className="hidden sm:block w-64 flex-shrink-0">
-          <Card className="sticky top-24">
-            <CardContent className="p-5">
-              <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
-                <SlidersHorizontal className="size-4 text-emerald-600" />
-                Filters
-              </h2>
-              <FilterSidebarContent
-                hasActiveFilters={hasActiveFilters}
-                maxPrice={maxPrice}
-                priceRange={priceRange}
-                setPriceRange={setPriceRange}
-                availableBrands={availableBrands}
-                selectedBrands={selectedBrands}
-                handleBrandToggle={handleBrandToggle}
-                selectedRating={selectedRating}
-                setSelectedRating={setSelectedRating}
-                handleClearFilters={handleClearFilters}
-              />
-            </CardContent>
-          </Card>
-        </aside>
-
-        {/* Mobile Filter Drawer */}
-        {showMobileFilters && (
-          <div className="fixed inset-0 z-50 sm:hidden">
-            <div
-              className="absolute inset-0 bg-black/50"
-              onClick={() => setShowMobileFilters(false)}
-            />
-            <div className="absolute right-0 top-0 bottom-0 w-[300px] bg-background shadow-xl overflow-y-auto">
-              <div className="p-4 border-b flex items-center justify-between">
-                <h2 className="font-semibold text-foreground flex items-center gap-2">
-                  <SlidersHorizontal className="size-4 text-emerald-600" />
-                  Filters
-                </h2>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowMobileFilters(false)}
-                >
-                  <X className="size-5" />
-                </Button>
+      {/* ========== NO QUERY — SHOW ALL CATEGORIES ========== */}
+      {!query.trim() && (
+        <div>
+          {/* Category Section */}
+          <div className="mb-8">
+            <div className="flex items-center gap-2 mb-6">
+              <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+                <Package className="size-5 text-emerald-600" />
               </div>
-              <div className="p-5">
+              <div>
+                <h2 className="text-xl font-bold text-foreground">
+                  {t('search.exploreCategories', lang)}
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  {t('search.selectCategory', lang)}
+                </p>
+              </div>
+            </div>
+
+            {categoriesLoading ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+                {Array.from({ length: 8 }).map((_, i) => (
+                  <div key={i} className="rounded-xl border bg-card overflow-hidden aspect-square flex flex-col items-center justify-center p-6">
+                    <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-muted animate-pulse mb-3" />
+                    <div className="h-4 w-2/3 bg-muted animate-pulse rounded mb-2" />
+                    <div className="h-3 w-1/3 bg-muted animate-pulse rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : categories.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+                {categories.map((cat) => (
+                  <CategoryBrowseCard key={cat.id} category={cat} lang={lang} />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-muted-foreground">
+                <Package className="size-12 mx-auto mb-3 opacity-50" />
+                <p>{t('home.noCategories', lang)}</p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ========== SEARCH RESULTS ========== */}
+      {query.trim() && (
+        <div className="flex gap-8">
+          {/* Desktop Filter Sidebar */}
+          <aside className="hidden sm:block w-64 flex-shrink-0">
+            <Card className="sticky top-24">
+              <CardContent className="p-5">
+                <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
+                  <SlidersHorizontal className="size-4 text-emerald-600" />
+                  {t('category.filters', lang)}
+                </h2>
                 <FilterSidebarContent
                   hasActiveFilters={hasActiveFilters}
                   maxPrice={maxPrice}
@@ -509,189 +658,235 @@ export default function SearchPage() {
                   setSelectedRating={setSelectedRating}
                   handleClearFilters={handleClearFilters}
                 />
-              </div>
-              <div className="p-4 border-t">
-                <Button
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
-                  onClick={() => setShowMobileFilters(false)}
-                >
-                  Apply Filters
-                </Button>
+              </CardContent>
+            </Card>
+          </aside>
+
+          {/* Mobile Filter Drawer */}
+          {showMobileFilters && (
+            <div className="fixed inset-0 z-50 sm:hidden">
+              <div
+                className="absolute inset-0 bg-black/50"
+                onClick={() => setShowMobileFilters(false)}
+              />
+              <div className="absolute right-0 top-0 bottom-0 w-[300px] bg-background shadow-xl overflow-y-auto">
+                <div className="p-4 border-b flex items-center justify-between">
+                  <h2 className="font-semibold text-foreground flex items-center gap-2">
+                    <SlidersHorizontal className="size-4 text-emerald-600" />
+                    {t('category.filters', lang)}
+                  </h2>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setShowMobileFilters(false)}
+                  >
+                    <X className="size-5" />
+                  </Button>
+                </div>
+                <div className="p-5">
+                  <FilterSidebarContent
+                    hasActiveFilters={hasActiveFilters}
+                    maxPrice={maxPrice}
+                    priceRange={priceRange}
+                    setPriceRange={setPriceRange}
+                    availableBrands={availableBrands}
+                    selectedBrands={selectedBrands}
+                    handleBrandToggle={handleBrandToggle}
+                    selectedRating={selectedRating}
+                    setSelectedRating={setSelectedRating}
+                    handleClearFilters={handleClearFilters}
+                  />
+                </div>
+                <div className="p-4 border-t">
+                  <Button
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                    onClick={() => setShowMobileFilters(false)}
+                  >
+                    {lang === 'fr' ? 'Appliquer les filtres' : 'Apply Filters'}
+                  </Button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Product Grid */}
-        <div className="flex-1 min-w-0">
-          {isLoading ? (
-            <ProductGridSkeleton count={12} />
-          ) : products.length === 0 ? (
-            <EmptyState
-              icon={<Search className="size-16" strokeWidth={1} />}
-              title={query ? `No results for "${query}"` : 'Search for products'}
-              description={
-                query
-                  ? "Try adjusting your search or filter to find what you're looking for."
-                  : 'Enter a search term to find products.'
-              }
-              actionLabel={query ? 'Browse All Products' : undefined}
-              onAction={query ? () => navigate('home') : undefined}
-            />
-          ) : (
-            <>
-              {/* Suggestion chips when there are results */}
-              {query && (
-                <div className="flex flex-wrap gap-2 mb-4">
-                  <span className="text-xs text-muted-foreground self-center">Try:</span>
-                  {[query + ' deals', 'best ' + query, query + ' under 50'].map(
-                    (suggestion) => (
-                      <button
-                        key={suggestion}
-                        className="px-3 py-1 text-xs rounded-full border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-colors"
-                        onClick={() => {
-                          setSearchQuery(suggestion);
-                          navigate('search', { q: suggestion });
-                        }}
-                      >
-                        {suggestion}
-                      </button>
-                    )
-                  )}
-                </div>
-              )}
+          {/* Product Grid */}
+          <div className="flex-1 min-w-0">
+            {isLoading ? (
+              <ProductGridSkeleton count={12} />
+            ) : products.length === 0 ? (
+              <EmptyState
+                icon={<Search className="size-16" strokeWidth={1} />}
+                title={query ? (lang === 'fr' ? `Aucun résultat pour "${query}"` : `No results for "${query}"`) : (lang === 'fr' ? 'Rechercher des produits' : 'Search for products')}
+                description={
+                  query
+                    ? t('search.tryDifferent', lang)
+                    : (lang === 'fr' ? 'Entrez un terme de recherche pour trouver des produits.' : 'Enter a search term to find products.')
+                }
+                actionLabel={query ? t('client.browseProducts', lang) : undefined}
+                onAction={query ? () => navigate('home') : undefined}
+              />
+            ) : (
+              <>
+                {/* Suggestion chips when there are results */}
+                {query && (
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    <span className="text-xs text-muted-foreground self-center">{lang === 'fr' ? 'Essayer :' : 'Try:'}</span>
+                    {[query + (lang === 'fr' ? ' offres' : ' deals'), (lang === 'fr' ? 'meilleur ' : 'best ') + query, query + (lang === 'fr' ? ' moins de 50' : ' under 50')].map(
+                      (suggestion) => (
+                        <button
+                          key={suggestion}
+                          className="px-3 py-1 text-xs rounded-full border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-colors"
+                          onClick={() => {
+                            setSearchQuery(suggestion);
+                            navigate('search', { q: suggestion });
+                          }}
+                        >
+                          {suggestion}
+                        </button>
+                      )
+                    )}
+                  </div>
+                )}
 
-              {viewMode === 'grid' ? (
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4 md:gap-6">
-                  {products.map((product) => (
-                    <ProductCard key={product.id} product={product} />
-                  ))}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {products.map((product) => {
-                    const images = JSON.parse(product.images || '[]');
-                    const img = images[0] || '/placeholder.png';
-                    const hasDiscount =
-                      product.comparePrice && product.comparePrice > product.price;
+                {viewMode === 'grid' ? (
+                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4 md:gap-6">
+                    {products.map((product) => (
+                      <ProductCard key={product.id} product={product} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {products.map((product) => {
+                      const images = JSON.parse(product.images || '[]');
+                      const img = images[0] || '/placeholder.png';
+                      const hasDiscount =
+                        product.comparePrice && product.comparePrice > product.price;
 
-                    return (
-                      <Card
-                        key={product.id}
-                        className="overflow-hidden hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 transition-all duration-200 cursor-pointer"
-                        onClick={() => navigate('product', { id: product.id })}
-                      >
-                        <div className="flex">
-                          {/* Image */}
-                          <div className="w-32 sm:w-48 flex-shrink-0 bg-muted">
-                            <img
-                              src={img}
-                              alt={product.name}
-                              className="w-full h-full object-cover"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).src = '/placeholder.png';
-                              }}
-                            />
-                          </div>
-                          {/* Content */}
-                          <CardContent className="flex-1 p-4 space-y-2">
-                            <p className="text-xs text-emerald-600 font-medium">
-                              {product.seller.shopName}
-                            </p>
-                            <h3 className="font-semibold text-foreground line-clamp-2 text-sm">
-                              {product.name}
-                            </h3>
-                            <StarRating
-                              rating={product.rating}
-                              size="sm"
-                              showCount
-                              count={product.reviewCount}
-                            />
-                            <div className="flex items-center gap-2">
-                              <span className="text-lg font-bold text-emerald-600">
-                                ${product.price.toFixed(2)}
-                              </span>
-                              {hasDiscount && product.comparePrice && (
-                                <span className="text-sm text-muted-foreground line-through">
-                                  ${product.comparePrice.toFixed(2)}
-                                </span>
-                              )}
-                            </div>
-                            {product.category && (
-                              <Badge variant="secondary" className="text-xs">
-                                {product.category.name}
-                              </Badge>
-                            )}
-                          </CardContent>
-                        </div>
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-center gap-2 mt-8">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={currentPage <= 1}
-                    onClick={() => fetchProducts(currentPage - 1)}
-                    className="hover:border-emerald-300 hover:text-emerald-600"
-                  >
-                    Previous
-                  </Button>
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                      const page = i + 1;
                       return (
+                        <Card
+                          key={product.id}
+                          className="overflow-hidden hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 transition-all duration-200 cursor-pointer"
+                          onClick={() => navigate('product', { id: product.id })}
+                        >
+                          <div className="flex">
+                            {/* Image */}
+                            <div className="w-32 sm:w-48 flex-shrink-0 bg-muted">
+                              <img
+                                src={img}
+                                alt={product.name}
+                                className="w-full h-full object-cover"
+                                onError={(e) => {
+                                  (e.target as HTMLImageElement).src = '/placeholder.png';
+                                }}
+                              />
+                            </div>
+                            {/* Content */}
+                            <CardContent className="flex-1 p-4 space-y-2">
+                              <p className="text-sm text-emerald-600 font-semibold">
+                                <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
+                                {product.seller.shopName}
+                              </p>
+                              <h3 className="font-semibold text-foreground line-clamp-2 text-sm">
+                                {product.name}
+                              </h3>
+                              {product.category && (
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    navigate('category', { id: product.category!.id, slug: product.category!.slug });
+                                  }}
+                                  className="text-xs text-muted-foreground hover:text-emerald-600 transition-colors"
+                                >
+                                  {product.category.name}
+                                </button>
+                              )}
+                              <StarRating
+                                rating={product.rating}
+                                size="sm"
+                                showCount
+                                count={product.reviewCount}
+                              />
+                              <div className="flex items-center gap-2">
+                                <span className="text-lg font-bold text-emerald-600">
+                                  ${product.price.toFixed(2)}
+                                </span>
+                                {hasDiscount && product.comparePrice && (
+                                  <span className="text-sm text-muted-foreground line-through">
+                                    ${product.comparePrice.toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+                            </CardContent>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-2 mt-8">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage <= 1}
+                      onClick={() => fetchProducts(currentPage - 1)}
+                      className="hover:border-emerald-300 hover:text-emerald-600"
+                    >
+                      {t('common.previous', lang)}
+                    </Button>
+                    <div className="flex items-center gap-1">
+                      {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                        const page = i + 1;
+                        return (
+                          <Button
+                            key={page}
+                            variant={currentPage === page ? 'default' : 'outline'}
+                            size="sm"
+                            className={
+                              currentPage === page
+                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                : 'hover:border-emerald-300 hover:text-emerald-600'
+                            }
+                            onClick={() => fetchProducts(page)}
+                          >
+                            {page}
+                          </Button>
+                        );
+                      })}
+                      {totalPages > 5 && <span className="px-2 text-muted-foreground">...</span>}
+                      {totalPages > 5 && (
                         <Button
-                          key={page}
-                          variant={currentPage === page ? 'default' : 'outline'}
+                          variant={currentPage === totalPages ? 'default' : 'outline'}
                           size="sm"
                           className={
-                            currentPage === page
+                            currentPage === totalPages
                               ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                               : 'hover:border-emerald-300 hover:text-emerald-600'
                           }
-                          onClick={() => fetchProducts(page)}
+                          onClick={() => fetchProducts(totalPages)}
                         >
-                          {page}
+                          {totalPages}
                         </Button>
-                      );
-                    })}
-                    {totalPages > 5 && <span className="px-2 text-muted-foreground">...</span>}
-                    {totalPages > 5 && (
-                      <Button
-                        variant={currentPage === totalPages ? 'default' : 'outline'}
-                        size="sm"
-                        className={
-                          currentPage === totalPages
-                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                            : 'hover:border-emerald-300 hover:text-emerald-600'
-                        }
-                        onClick={() => fetchProducts(totalPages)}
-                      >
-                        {totalPages}
-                      </Button>
-                    )}
+                      )}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => fetchProducts(currentPage + 1)}
+                      className="hover:border-emerald-300 hover:text-emerald-600"
+                    >
+                      {t('common.next', lang)}
+                    </Button>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={currentPage >= totalPages}
-                    onClick={() => fetchProducts(currentPage + 1)}
-                    className="hover:border-emerald-300 hover:text-emerald-600"
-                  >
-                    Next
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
+                )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

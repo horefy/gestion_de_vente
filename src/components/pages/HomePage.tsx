@@ -40,6 +40,7 @@ interface Product {
   rating: number;
   reviewCount: number;
   seller: { shopName: string };
+  category?: { id: string; name: string; slug: string };
   isActive: boolean;
 }
 
@@ -50,6 +51,20 @@ interface Category {
   icon?: string;
   image?: string;
   _count?: { products: number };
+}
+
+interface ActivePromotion {
+  id: string;
+  name: string;
+  description?: string;
+  type: string;
+  value: number;
+  scope: string;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  seller?: { id: string; shopName: string; shopSlug: string } | null;
+  category?: { id: string; name: string; slug: string } | null;
 }
 
 // ============================================
@@ -191,7 +206,8 @@ function HomeProductCard({
       {/* Content Section */}
       <div className="p-3 md:p-4 space-y-2">
         {/* Seller Name */}
-        <p className="text-xs text-emerald-600 font-medium truncate">
+        <p className="text-sm text-emerald-600 font-semibold truncate">
+          <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
           {product.seller.shopName}
         </p>
 
@@ -199,6 +215,19 @@ function HomeProductCard({
         <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-emerald-700 transition-colors duration-200">
           {product.name}
         </h3>
+
+        {/* Category Link */}
+        {product.category && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate('category', { id: product.category!.id, slug: product.category!.slug });
+            }}
+            className="text-xs text-muted-foreground hover:text-emerald-600 transition-colors truncate block text-left"
+          >
+            {product.category.name}
+          </button>
+        )}
 
         {/* Rating */}
         <StarRating rating={product.rating} count={product.reviewCount} lang={lang} />
@@ -335,6 +364,7 @@ export default function HomePage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [newProducts, setNewProducts] = useState<Product[]>([]);
+  const [activePromotions, setActivePromotions] = useState<ActivePromotion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
@@ -342,14 +372,16 @@ export default function HomePage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [catRes, featRes, prodRes] = await Promise.all([
+        const [catRes, featRes, prodRes, promoRes] = await Promise.all([
           fetch('/api/categories').then((r) => r.json()),
           fetch('/api/products/featured').then((r) => r.json()),
           fetch('/api/products?limit=8&sort=createdAt&order=desc').then((r) => r.json()),
+          fetch('/api/promotions/active?limit=6').then((r) => r.json()),
         ]);
         if (catRes.success) setCategories(catRes.data);
         if (featRes.success) setFeaturedProducts(featRes.data);
         if (prodRes.success) setNewProducts(prodRes.data.products || prodRes.data);
+        if (promoRes.success && promoRes.data) setActivePromotions(promoRes.data.promotions || []);
       } catch (error) {
         console.error('Failed to load home data:', error);
       } finally {
@@ -595,34 +627,139 @@ export default function HomePage() {
           PROMOTIONS BANNER
           ============================================ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 shadow-xl">
-          {/* Decorative shapes */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
-          <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
-
-          <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
-            <div className="text-center md:text-left space-y-3">
-              <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-sm font-semibold">
-                <Zap className="size-4 text-yellow-300" />
-                {t('home.promo.badge', lang)}
+        {activePromotions.length > 0 ? (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Zap className="size-5 text-emerald-600" />
+                  <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+                    {t('promo.activePromos', lang)}
+                  </h2>
+                </div>
+                <p className="text-muted-foreground text-sm md:text-base">
+                  {activePromotions.length} {activePromotions.length <= 1 ? t('home.product', lang) : t('home.products', lang)} {t('promo.activePromos', lang).toLowerCase()}
+                </p>
               </div>
-              <h3 className="text-2xl md:text-4xl font-bold text-white">
-                {t('home.promo.title', lang)}
-              </h3>
-              <p className="text-emerald-100 text-sm md:text-base max-w-md">
-                {t('home.promo.description', lang)}
-              </p>
+              <Button
+                variant="ghost"
+                onClick={() => navigate('search', { q: '' })}
+                className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium gap-1"
+              >
+                {t('home.viewAll', lang)}
+                <ChevronRight className="size-4" />
+              </Button>
             </div>
-            <Button
-              size="lg"
-              onClick={() => navigate('search', { q: '' })}
-              className="bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
-            >
-              {t('home.promo.cta', lang)}
-              <ArrowRight className="size-5 ml-2" />
-            </Button>
+
+            {/* Featured promotion banner */}
+            {activePromotions[0] && (
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 shadow-xl">
+                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
+                <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
+                <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
+                  <div className="text-center md:text-left space-y-3">
+                    <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-sm font-semibold">
+                      <Zap className="size-4 text-yellow-300" />
+                      {t('home.promo.badge', lang)}
+                    </div>
+                    <h3 className="text-2xl md:text-4xl font-bold text-white">
+                      {activePromotions[0].type === 'PERCENTAGE'
+                        ? `${activePromotions[0].value}% ${t('promo.off', lang)}`
+                        : activePromotions[0].type === 'FIXED_AMOUNT'
+                        ? `${formatPrice(activePromotions[0].value, lang)} ${t('promo.off', lang)}`
+                        : t('promo.freeShipping', lang)}
+                      {' — '}{activePromotions[0].name}
+                    </h3>
+                    <p className="text-emerald-100 text-sm md:text-base max-w-md">
+                      {activePromotions[0].description || t('home.promo.description', lang)}
+                    </p>
+                    {activePromotions[0].seller && (
+                      <p className="text-emerald-200 text-xs">
+                        {t('promo.byShop', lang)} <span className="font-semibold">{activePromotions[0].seller.shopName}</span>
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    size="lg"
+                    onClick={() => navigate('search', { q: '' })}
+                    className="bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
+                  >
+                    {t('home.promo.cta', lang)}
+                    <ArrowRight className="size-5 ml-2" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Promotion cards grid */}
+            {activePromotions.length > 1 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {activePromotions.slice(1).map((promo) => (
+                  <Card key={promo.id} className="border-emerald-100 hover:border-emerald-300 hover:shadow-md transition-all duration-200 overflow-hidden">
+                    <CardContent className="p-0">
+                      <div className="bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 border-b border-emerald-100">
+                        <div className="flex items-center justify-between">
+                          <Badge className="bg-emerald-600 text-white border-0 text-xs font-bold">
+                            {promo.type === 'PERCENTAGE'
+                              ? `${promo.value}% ${t('promo.off', lang)}`
+                              : promo.type === 'FIXED_AMOUNT'
+                              ? `${formatPrice(promo.value, lang)} ${t('promo.off', lang)}`
+                              : t('promo.freeShipping', lang)}
+                          </Badge>
+                          <Badge variant="outline" className="text-xs border-emerald-200 text-emerald-700">
+                            {t(`promo.scope.${promo.scope}`, lang) || promo.scope}
+                          </Badge>
+                        </div>
+                      </div>
+                      <div className="p-4 space-y-2">
+                        <h4 className="font-semibold text-sm line-clamp-1">{promo.name}</h4>
+                        {promo.description && (
+                          <p className="text-xs text-muted-foreground line-clamp-2">{promo.description}</p>
+                        )}
+                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+                          {promo.seller && (
+                            <span className="text-emerald-600 font-medium">{promo.seller.shopName}</span>
+                          )}
+                          {promo.category && (
+                            <span>{promo.category.name}</span>
+                          )}
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
+        ) : (
+          /* Fallback: static banner when no active promotions */
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 shadow-xl">
+            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
+            <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
+            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
+              <div className="text-center md:text-left space-y-3">
+                <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-sm font-semibold">
+                  <Zap className="size-4 text-yellow-300" />
+                  {t('home.promo.badge', lang)}
+                </div>
+                <h3 className="text-2xl md:text-4xl font-bold text-white">
+                  {t('home.promo.title', lang)}
+                </h3>
+                <p className="text-emerald-100 text-sm md:text-base max-w-md">
+                  {t('home.promo.description', lang)}
+                </p>
+              </div>
+              <Button
+                size="lg"
+                onClick={() => navigate('search', { q: '' })}
+                className="bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
+              >
+                {t('home.promo.cta', lang)}
+                <ArrowRight className="size-5 ml-2" />
+              </Button>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ============================================

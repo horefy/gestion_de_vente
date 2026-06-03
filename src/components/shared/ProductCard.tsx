@@ -21,6 +21,7 @@ interface ProductCardProps {
     rating: number;
     reviewCount: number;
     seller: { shopName: string };
+    category?: { id: string; name: string; slug: string };
     isActive: boolean;
   };
   onAddToCart?: () => void;
@@ -157,9 +158,17 @@ export default function ProductCard({
       {/* Content Section */}
       <div className="p-3 md:p-4 space-y-2">
         {/* Seller Name */}
-        <p className="text-xs text-emerald-600 font-medium truncate">
+        <p className="text-sm text-emerald-600 font-semibold truncate">
+          <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', language)}:</span>{' '}
           {product.seller.shopName}
         </p>
+
+        {/* Category Name */}
+        {product.category && (
+          <p className="text-xs text-muted-foreground truncate">
+            {product.category.name}
+          </p>
+        )}
 
         {/* Product Name */}
         <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-emerald-700 transition-colors duration-200">
