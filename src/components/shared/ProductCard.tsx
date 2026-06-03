@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
-import { Heart, ShoppingCart, Eye } from 'lucide-react';
+import { Heart, ShoppingCart, Eye, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import StarRating from './StarRating';
 import PriceDisplay from './PriceDisplay';
+import { toast } from 'sonner';
 
 interface ProductCardProps {
   product: {
@@ -34,6 +35,8 @@ export default function ProductCard({
   const { navigate, language, addToCart, user } = useStore();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
 
   const images = JSON.parse(product.images || '[]');
   const img = images[0] || '/placeholder.png';
@@ -60,14 +63,30 @@ export default function ProductCard({
     onAddToWishlist?.();
   };
 
-  const handleAddToCart = (e: React.MouseEvent) => {
+  const handleAddToCart = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!user) {
       navigate('auth');
       return;
     }
-    addToCart(product.id);
-    onAddToCart?.();
+    if (isAddingToCart) return;
+
+    setIsAddingToCart(true);
+    try {
+      const success = await addToCart(product.id);
+      if (success) {
+        setJustAdded(true);
+        onAddToCart?.();
+        toast.success(t('product.addedToCart', language));
+        setTimeout(() => setJustAdded(false), 2000);
+      } else {
+        toast.error(t('common.error', language));
+      }
+    } catch {
+      toast.error(t('common.error', language));
+    } finally {
+      setIsAddingToCart(false);
+    }
   };
 
   return (
@@ -165,11 +184,29 @@ export default function ProductCard({
         {/* Add to Cart Button */}
         <Button
           onClick={handleAddToCart}
-          disabled={!product.isActive}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-9 text-sm gap-2 mt-1"
+          disabled={!product.isActive || isAddingToCart}
+          className={`w-full h-9 text-sm gap-2 mt-1 transition-all ${
+            justAdded
+              ? 'bg-green-600 hover:bg-green-600 text-white'
+              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+          }`}
         >
-          <ShoppingCart className="size-4" />
-          {t('product.addToCart', language)}
+          {justAdded ? (
+            <>
+              <Check className="size-4" />
+              {t('product.addedToCart', language)}
+            </>
+          ) : isAddingToCart ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              {t('product.adding', language)}
+            </>
+          ) : (
+            <>
+              <ShoppingCart className="size-4" />
+              {t('product.addToCart', language)}
+            </>
+          )}
         </Button>
       </div>
     </div>

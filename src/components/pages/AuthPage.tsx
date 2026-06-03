@@ -93,8 +93,16 @@ export default function AuthPage() {
         // Set user directly from login response + store token
         setAuth(data.data.user, data.data.token);
         toast.success(t('auth.welcomeBack', lang), { description: t('auth.loggedIn', lang) });
-        // Navigate based on role
+        // Load cart for the newly logged-in user
         const role = data.data.user.role;
+        if (role !== 'SELLER' && role !== 'ADMIN') {
+          // Load cart after short delay to ensure store is updated
+          setTimeout(async () => {
+            const { loadCart } = useStore.getState();
+            await loadCart();
+          }, 100);
+        }
+        // Navigate based on role
         if (role === 'ADMIN') {
           navigate('admin-dashboard');
         } else if (role === 'SELLER') {
@@ -156,6 +164,13 @@ export default function AuthPage() {
         toast.success(t('auth.accountCreated', lang), {
           description: t('auth.welcomeMarket', lang),
         });
+        // Load cart for client users after registration
+        if (data.data.user.role === 'CLIENT') {
+          setTimeout(async () => {
+            const { loadCart } = useStore.getState();
+            await loadCart();
+          }, 100);
+        }
         // Navigate based on role
         const role = data.data.user.role;
         if (role === 'SELLER') {

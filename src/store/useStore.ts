@@ -129,12 +129,12 @@ function setStoredLang(lang: Language) {
 }
 
 // Helper to get auth headers for fetch calls
-export function getAuthHeaders(): Record<string, string> {
+export function getAuthHeaders(contentType = false): Record<string, string> {
   const token = getStoredToken();
-  if (token) {
-    return { 'x-auth-token': token };
-  }
-  return {};
+  const headers: Record<string, string> = {};
+  if (contentType) headers['Content-Type'] = 'application/json';
+  if (token) headers['x-auth-token'] = token;
+  return headers;
 }
 
 // ============================================
@@ -228,6 +228,7 @@ export const useStore = create<AppStore>((set, get) => ({
       setStoredUser(user);
       set({ user, authToken: token, isLoadingAuth: false });
     } else if (token === null) {
+      // Explicit null = logout
       setStoredToken(null);
       setStoredUser(null);
       set({ user: null, authToken: null, isLoadingAuth: false });
@@ -241,10 +242,15 @@ export const useStore = create<AppStore>((set, get) => ({
     set({ isLoadingAuth: true });
     try {
       const token = getStoredToken();
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['x-auth-token'] = token;
+      if (!token) {
+        setStoredToken(null);
+        setStoredUser(null);
+        set({ user: null, authToken: null, isLoadingAuth: false });
+        return;
       }
+
+      const headers: Record<string, string> = {};
+      headers['x-auth-token'] = token;
 
       const res = await fetch('/api/auth/me', {
         credentials: 'include',
@@ -256,15 +262,10 @@ export const useStore = create<AppStore>((set, get) => ({
         setStoredUser(data.data);
         set({ user: data.data, authToken: token, isLoadingAuth: false });
       } else {
-        // Try using stored user as fallback if we have a token
-        const storedUser = getStoredUser();
-        if (storedUser && token) {
-          set({ user: storedUser, authToken: token, isLoadingAuth: false });
-        } else {
-          setStoredToken(null);
-          setStoredUser(null);
-          set({ user: null, authToken: null, isLoadingAuth: false });
-        }
+        // Token is invalid - clear everything
+        setStoredToken(null);
+        setStoredUser(null);
+        set({ user: null, authToken: null, isLoadingAuth: false });
       }
     } catch {
       // On network error, use cached user if available
@@ -307,15 +308,24 @@ export const useStore = create<AppStore>((set, get) => ({
     set({ isLoadingCart: true });
     try {
       const token = getStoredToken();
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers['x-auth-token'] = token;
+      if (!token) {
+        set({ cartItems: [], cartCount: 0, cartTotal: 0, isLoadingCart: false });
+        return;
       }
+      const headers: Record<string, string> = {};
+      headers['x-auth-token'] = token;
 
       const res = await fetch('/api/cart', {
         credentials: 'include',
         headers,
       });
+      if (res.status === 401) {
+        // Token invalid - clear auth state
+        setStoredToken(null);
+        setStoredUser(null);
+        set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0, isLoadingCart: false });
+        return;
+      }
       const data = await res.json();
       if (data.success && data.data) {
         const items = data.data.items || [];
@@ -335,7 +345,7 @@ export const useStore = create<AppStore>((set, get) => ({
   },
   addToCart: async (productId, variantId, quantity = 1) => {
     const state = get();
-    if (!state.user) {
+    if (!state.user || !state.authToken) {
       // Redirect to auth if not logged in
       state.navigate('auth');
       return false;
@@ -353,6 +363,16 @@ export const useStore = create<AppStore>((set, get) => ({
         credentials: 'include',
         body: JSON.stringify({ productId, variantId, quantity }),
       });
+
+      if (res.status === 401) {
+        // Session expired - clear auth and redirect
+        setStoredToken(null);
+        setStoredUser(null);
+        set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0 });
+        state.navigate('auth');
+        return false;
+      }
+
       const data = await res.json();
       if (data.success) {
         await get().loadCart();
@@ -378,6 +398,15 @@ export const useStore = create<AppStore>((set, get) => ({
         credentials: 'include',
         body: JSON.stringify({ cartItemId, quantity }),
       });
+
+      if (res.status === 401) {
+        setStoredToken(null);
+        setStoredUser(null);
+        set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0 });
+        get().navigate('auth');
+        return;
+      }
+
       const data = await res.json();
       if (data.success) {
         await get().loadCart();
@@ -399,6 +428,15 @@ export const useStore = create<AppStore>((set, get) => ({
         headers,
         credentials: 'include',
       });
+
+      if (res.status === 401) {
+        setStoredToken(null);
+        setStoredUser(null);
+        set({ user: null, authToken: null, cartItems: [], cartCount: 0, cartTotal: 0 });
+        get().navigate('auth');
+        return;
+      }
+
       const data = await res.json();
       if (data.success) {
         await get().loadCart();
@@ -415,15 +453,15 @@ export const useStore = create<AppStore>((set, get) => ({
   loadNotifications: async () => {
     try {
       const token = getStoredToken();
+      if (!token) return;
       const headers: Record<string, string> = {};
-      if (token) {
-        headers['x-auth-token'] = token;
-      }
+      headers['x-auth-token'] = token;
 
       const res = await fetch('/api/notifications', {
         credentials: 'include',
         headers,
       });
+      if (res.status === 401) return;
       const data = await res.json();
       if (data.success && data.data) {
         set({

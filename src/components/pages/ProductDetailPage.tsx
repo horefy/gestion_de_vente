@@ -51,6 +51,7 @@ import PriceDisplay from '@/components/shared/PriceDisplay';
 import ProductCard from '@/components/shared/ProductCard';
 import EmptyState from '@/components/shared/EmptyState';
 import { ProductGridSkeleton } from '@/components/shared/LoadingSkeleton';
+import { toast } from 'sonner';
 
 // ============================================
 // TYPES
@@ -362,7 +363,10 @@ export default function ProductDetailPage() {
     if (!product) return;
     setIsAddingToCart(true);
     try {
-      await addToCart(product.id, selectedVariant?.id, quantity);
+      const success = await addToCart(product.id, selectedVariant?.id, quantity);
+      if (success) {
+        toast.success(t('product.addedToCart', lang));
+      }
     } catch (err) {
       console.error('Add to cart error:', err);
     }
@@ -371,8 +375,16 @@ export default function ProductDetailPage() {
 
   const handleBuyNow = async () => {
     if (!product) return;
-    await addToCart(product.id, selectedVariant?.id, quantity);
-    navigate('cart');
+    setIsAddingToCart(true);
+    try {
+      const success = await addToCart(product.id, selectedVariant?.id, quantity);
+      if (success) {
+        navigate('cart');
+      }
+    } catch (err) {
+      console.error('Buy now error:', err);
+    }
+    setIsAddingToCart(false);
   };
 
   const handleAddToWishlist = async () => {
