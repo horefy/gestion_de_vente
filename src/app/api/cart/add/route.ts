@@ -38,13 +38,11 @@ export async function POST(request: Request) {
     }
 
     // Check if item already in cart
-    const existingItem = await db.cartItem.findUnique({
+    const existingItem = await db.cartItem.findFirst({
       where: {
-        cartId_productId_variantId: {
-          cartId: cart.id,
-          productId,
-          variantId: variantId || null,
-        },
+        cartId: cart.id,
+        productId,
+        variantId: variantId || null,
       },
     });
 

@@ -221,12 +221,17 @@ export async function POST(request: Request) {
     await db.cartItem.deleteMany({ where: { cartId: cart.id } });
 
     // Create notification
+    const paymentMethodName = paymentMethod === 'mvola' ? 'MVola' : paymentMethod === 'orange' ? 'Orange Money' : 'Carte bancaire';
+    const notificationMessage = paymentMethod !== 'card'
+      ? `Votre commande ${orderNumber} a été passée avec succès. Veuillez effectuer le paiement via ${paymentMethodName} au numéro +261 38 75 164 80. Montant: ${order.totalAmount} Ar`
+      : `Your order ${orderNumber} has been placed successfully.`;
+
     await db.notification.create({
       data: {
         userId: user.id,
-        title: 'Order Placed',
-        message: `Your order ${orderNumber} has been placed successfully.`,
-        type: 'ORDER',
+        title: paymentMethod !== 'card' ? 'Commande en attente de paiement' : 'Order Placed',
+        message: notificationMessage,
+        type: paymentMethod !== 'card' ? 'WARNING' : 'ORDER',
         link: `/orders/${order.id}`,
       },
     });

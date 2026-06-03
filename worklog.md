@@ -123,3 +123,36 @@ Stage Summary:
 - Client, seller, and admin sessions are clearly separated
 - Product details show in dialog instead of navigating away
 - Mvola/Orange Money payment options added to checkout
+
+---
+Task ID: 8
+Agent: Main
+Task: Enhance Mvola/Orange payment flow with manual payment via WhatsApp and invoice
+
+Work Log:
+- Updated CheckoutPage Step 2 (Payment): Added amber "Paiement manuel requis" warning note in MVola and Orange Money forms, explaining that manual payment will be required after order confirmation
+- Updated CheckoutPage Step 4 (Confirmation): Complete redesign for mobile payment:
+  - Shows "En attente de paiement" badge (amber) instead of "En cours"
+  - Displays payment method with icon (Phone for MVola/Orange, CreditCard for cards)
+  - Shows client's mobile number
+  - Shows total amount with MGA (Ariary) currency
+  - Added detailed payment instructions card with 3 steps:
+    1. Open MVola/Orange Money app
+    2. Send payment to default number +261 38 75 164 80 (with copy button)
+    3. Send confirmation via WhatsApp
+  - Added "Montant à payer" highlight box with the exact amount
+  - Added "Payer via WhatsApp" button that opens WhatsApp with pre-filled invoice message containing order number, amount, payment method, and client phone number
+  - Added invoice/receipt card with MarketZone branding, order details, client info, destination number, and footer
+- Updated currency from EUR/USD to MGA (Ariary) for Madagascar
+- Added 24 new i18n translation keys for both French and English (payment instructions, invoice, manual payment notes, etc.)
+- Updated orders API notification: For mobile payments, notification includes payment instructions in French with the default payment number
+- Fixed cart add API bug: Changed findUnique to findFirst for variantId null check (Prisma constraint issue)
+- Stored confirmed payment method, mobile number, and total amount in checkout state for confirmation step
+
+Stage Summary:
+- Complete manual payment flow for MVola/Orange Money implemented
+- WhatsApp integration with pre-filled invoice message
+- Invoice/receipt card with full order details
+- Default payment number: +261 38 75 164 80
+- Currency updated to MGA (Ariary) for Madagascar
+- Cart add API bug fixed

@@ -30,6 +30,12 @@ import {
   ArrowRight,
   Lock,
   Phone,
+  MessageCircle,
+  FileText,
+  Copy,
+  Check,
+  Clock,
+  AlertCircle,
 } from 'lucide-react';
 
 // Types
@@ -59,11 +65,11 @@ interface ShippingMethod {
 export default function CheckoutPage() {
   const { cartItems, cartTotal, navigate, user, clearCart, language } = useStore();
   const lang = language;
-  const currency = lang === 'fr' ? 'EUR' : 'USD';
-  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+  const currency = 'MGA'; // Ariary - Madagascar
+  const locale = lang === 'fr' ? 'fr-MG' : 'en-US';
 
   const formatPrice = (price: number) =>
-    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 2 }).format(price);
+    new Intl.NumberFormat(locale, { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(price);
 
   function parseImages(imagesJson: string): string[] {
     try {
@@ -118,6 +124,13 @@ export default function CheckoutPage() {
   // Step 4 - Confirmation
   const [orderNumber, setOrderNumber] = useState('');
   const [estimatedDelivery, setEstimatedDelivery] = useState('');
+  const [confirmedPaymentMethod, setConfirmedPaymentMethod] = useState<'card' | 'mvola' | 'orange'>('card');
+  const [confirmedMobileNumber, setConfirmedMobileNumber] = useState('');
+  const [confirmedTotalAmount, setConfirmedTotalAmount] = useState(0);
+  const [copied, setCopied] = useState(false);
+
+  // Default payment number for Mvola/Orange
+  const DEFAULT_PAYMENT_NUMBER = '+261 38 75 164 80';
 
   // Steps config
   const STEPS = [
@@ -298,6 +311,9 @@ export default function CheckoutPage() {
         const method = shippingMethods.find((m) => m.id === selectedShippingMethodId);
         const days = method?.estimatedDays || '5-7';
         setEstimatedDelivery(`${days} ${t('checkout.businessDays', lang)}`);
+        setConfirmedPaymentMethod(paymentMethod);
+        setConfirmedMobileNumber(paymentMethod !== 'card' ? mobileNumber : '');
+        setConfirmedTotalAmount(totalAmount);
         clearCart();
         setCurrentStep(4);
         toast.success(t('checkout.orderSuccess', lang));
@@ -782,7 +798,7 @@ export default function CheckoutPage() {
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-emerald-500" />
                 <Input
                   id="mvola-number"
-                  placeholder={paymentMethod === 'mvola' ? '034 XX XXX XX' : '032 XX XXX XX'}
+                  placeholder="034 XX XXX XX"
                   value={mobileNumber}
                   onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
                   className="pl-10 border-emerald-200 focus:border-emerald-500"
@@ -791,8 +807,15 @@ export default function CheckoutPage() {
               </div>
               {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
             </div>
+            <div className="flex items-start gap-2 rounded-md bg-amber-50 border border-amber-200 p-3">
+              <AlertCircle className="size-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-medium text-amber-800">{t('checkout.manualPaymentNote', lang)}</p>
+                <p className="text-xs text-amber-700 mt-0.5">{t('checkout.manualPaymentNoteDesc', lang)}</p>
+              </div>
+            </div>
             <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-3">
-              <Phone className="size-4 text-emerald-600 flex-shrink-0" />
+              <MessageCircle className="size-4 text-emerald-600 flex-shrink-0" />
               <span className="text-xs text-emerald-700">{t('checkout.smsConfirmation', lang)}</span>
             </div>
             <div className="flex items-center gap-2 pt-1">
@@ -831,8 +854,15 @@ export default function CheckoutPage() {
               </div>
               {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
             </div>
+            <div className="flex items-start gap-2 rounded-md bg-amber-50 border border-amber-200 p-3">
+              <AlertCircle className="size-4 text-amber-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-xs font-medium text-amber-800">{t('checkout.manualPaymentNote', lang)}</p>
+                <p className="text-xs text-amber-700 mt-0.5">{t('checkout.manualPaymentNoteDesc', lang)}</p>
+              </div>
+            </div>
             <div className="flex items-center gap-2 rounded-md bg-orange-50 p-3">
-              <Phone className="size-4 text-orange-500 flex-shrink-0" />
+              <MessageCircle className="size-4 text-orange-500 flex-shrink-0" />
               <span className="text-xs text-orange-700">{t('checkout.smsConfirmation', lang)}</span>
             </div>
             <div className="flex items-center gap-2 pt-1">
@@ -1010,47 +1040,259 @@ export default function CheckoutPage() {
   );
 
   // ====== STEP 4: CONFIRMATION ======
-  const StepConfirmation = () => (
-    <div className="text-center py-12 max-w-lg mx-auto">
-      <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 mb-6 animate-bounce">
-        <CheckCircle2 className="size-10 text-emerald-600" />
-      </div>
-      <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">{t('checkout.orderPlacedSuccess', lang)}</h2>
-      <p className="text-muted-foreground mb-8">{t('checkout.thankYouPurchase', lang)}</p>
+  const StepConfirmation = () => {
+    const isMobilePayment = confirmedPaymentMethod === 'mvola' || confirmedPaymentMethod === 'orange';
+    const paymentMethodName = confirmedPaymentMethod === 'mvola'
+      ? t('checkout.mvola', lang)
+      : confirmedPaymentMethod === 'orange'
+        ? t('checkout.orangeMoney', lang)
+        : t('checkout.creditCard', lang);
 
-      <Card className="text-left mb-8">
-        <CardContent className="p-6 space-y-3">
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t('checkout.orderNumberLabel', lang)}</span>
-            <span className="font-mono font-semibold text-emerald-600">{orderNumber}</span>
-          </div>
-          <Separator />
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t('checkout.estimatedDeliveryLabel', lang)}</span>
-            <span className="font-medium">{estimatedDelivery || `5-7 ${t('checkout.businessDays', lang)}`}</span>
-          </div>
-          <Separator />
-          <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">{t('checkout.paymentStatusLabel', lang)}</span>
-            <Badge className="bg-emerald-100 text-emerald-700">{t('checkout.processing', lang)}</Badge>
-          </div>
-        </CardContent>
-      </Card>
+    // Build WhatsApp message with invoice
+    const invoiceMessage = isMobilePayment
+      ? encodeURIComponent(
+          `🧾 *MarketZone - Facture*\n\n` +
+          `📋 Commande: ${orderNumber}\n` +
+          `💰 Montant: ${formatPrice(confirmedTotalAmount)}\n` +
+          `📱 Paiement: ${paymentMethodName}\n` +
+          `📞 Mon numéro: ${confirmedMobileNumber}\n\n` +
+          `Je souhaite payer ma commande via ${paymentMethodName}.\n` +
+          `Merci de confirmer la réception du paiement. 🙏`
+        )
+      : '';
 
-      <div className="flex flex-col sm:flex-row gap-3 justify-center">
-        <Button
-          onClick={() => navigate('client-dashboard')}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white"
-        >
-          <Package className="size-4 mr-2" />
-          {t('checkout.viewOrders', lang)}
-        </Button>
-        <Button variant="outline" onClick={() => navigate('home')}>
-          {t('cart.continueShopping', lang)}
-        </Button>
+    const whatsappLink = `https://wa.me/261387516480?text=${invoiceMessage}`;
+
+    const handleCopyNumber = () => {
+      navigator.clipboard.writeText(DEFAULT_PAYMENT_NUMBER.replace(/\s/g, ''));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    };
+
+    return (
+      <div className="py-8 max-w-2xl mx-auto">
+        {/* Success Header */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 mb-6 animate-bounce">
+            <CheckCircle2 className="size-10 text-emerald-600" />
+          </div>
+          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">{t('checkout.orderPlacedSuccess', lang)}</h2>
+          <p className="text-muted-foreground">{t('checkout.thankYouPurchase', lang)}</p>
+        </div>
+
+        {/* Order Info Card */}
+        <Card className="mb-6">
+          <CardContent className="p-6 space-y-3">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">{t('checkout.orderNumberLabel', lang)}</span>
+              <span className="font-mono font-semibold text-emerald-600">{orderNumber}</span>
+            </div>
+            <Separator />
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">{t('checkout.estimatedDeliveryLabel', lang)}</span>
+              <span className="font-medium">{estimatedDelivery || `5-7 ${t('checkout.businessDays', lang)}`}</span>
+            </div>
+            <Separator />
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">{t('checkout.paymentStatusLabel', lang)}</span>
+              {isMobilePayment ? (
+                <Badge className="bg-amber-100 text-amber-700">
+                  <Clock className="size-3 mr-1" />
+                  {t('checkout.awaitingPayment', lang)}
+                </Badge>
+              ) : (
+                <Badge className="bg-emerald-100 text-emerald-700">{t('checkout.processing', lang)}</Badge>
+              )}
+            </div>
+            <Separator />
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">{t('checkout.paymentMethodLabel', lang)}</span>
+              <span className="font-medium flex items-center gap-1.5">
+                {confirmedPaymentMethod === 'mvola' && <Phone className="size-3.5 text-emerald-600" />}
+                {confirmedPaymentMethod === 'orange' && <Phone className="size-3.5 text-orange-500" />}
+                {confirmedPaymentMethod === 'card' && <CreditCard className="size-3.5" />}
+                {paymentMethodName}
+              </span>
+            </div>
+            {isMobilePayment && confirmedMobileNumber && (
+              <>
+                <Separator />
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">{t('checkout.yourMobileNumber', lang)}</span>
+                  <span className="font-medium">{confirmedMobileNumber}</span>
+                </div>
+              </>
+            )}
+            <Separator />
+            <div className="flex justify-between font-semibold">
+              <span>{t('cart.total', lang)}</span>
+              <span className="text-emerald-600 text-lg">{formatPrice(confirmedTotalAmount)}</span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Mobile Payment Instructions - ONLY for Mvola/Orange */}
+        {isMobilePayment && (
+          <Card className={`mb-6 border-2 ${confirmedPaymentMethod === 'mvola' ? 'border-emerald-300 bg-emerald-50/30' : 'border-orange-300 bg-orange-50/30'}`}>
+            <CardContent className="p-6">
+              {/* Header */}
+              <div className="flex items-center gap-3 mb-5">
+                <div className={`flex items-center justify-center size-12 rounded-full ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-100' : 'bg-orange-100'}`}>
+                  <AlertCircle className={`size-6 ${confirmedPaymentMethod === 'mvola' ? 'text-emerald-600' : 'text-orange-500'}`} />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg">{t('checkout.paymentInstructions', lang)}</h3>
+                  <p className="text-sm text-muted-foreground">{t('checkout.paymentInstructionsDesc', lang)}</p>
+                </div>
+              </div>
+
+              {/* Step-by-step instructions */}
+              <div className="space-y-4 mb-6">
+                <div className="flex gap-3">
+                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}>
+                    1
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">{t('checkout.step1Title', lang)}</p>
+                    <p className="text-xs text-muted-foreground">{t('checkout.step1Desc', lang)}</p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}>
+                    2
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">{t('checkout.step2Title', lang)}</p>
+                    <p className="text-xs text-muted-foreground">{t('checkout.step2Desc', lang)}</p>
+                    {/* Payment number display */}
+                    <div className={`mt-2 flex items-center gap-2 p-3 rounded-lg border ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-50 border-emerald-200' : 'bg-orange-50 border-orange-200'}`}>
+                      <Phone className={`size-4 ${confirmedPaymentMethod === 'mvola' ? 'text-emerald-600' : 'text-orange-500'}`} />
+                      <span className="font-mono font-bold text-base flex-1">{DEFAULT_PAYMENT_NUMBER}</span>
+                      <button
+                        onClick={handleCopyNumber}
+                        className={`p-1.5 rounded-md transition-colors ${copied ? 'bg-emerald-200' : 'bg-white hover:bg-gray-100'}`}
+                        title={t('checkout.copyNumber', lang)}
+                      >
+                        {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5 text-muted-foreground" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-3">
+                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}>
+                    3
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">{t('checkout.step3Title', lang)}</p>
+                    <p className="text-xs text-muted-foreground">{t('checkout.step3Desc', lang)}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Amount to pay */}
+              <div className={`p-4 rounded-lg border-2 mb-5 ${confirmedPaymentMethod === 'mvola' ? 'border-emerald-300 bg-emerald-50' : 'border-orange-300 bg-orange-50'}`}>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{t('checkout.amountToPay', lang)}</span>
+                  <span className="text-2xl font-bold text-emerald-600">{formatPrice(confirmedTotalAmount)}</span>
+                </div>
+              </div>
+
+              {/* WhatsApp CTA Button */}
+              <a
+                href={whatsappLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full"
+              >
+                <Button
+                  className={`w-full text-white font-semibold text-base py-6 ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-orange-500 hover:bg-orange-600'}`}
+                >
+                  <MessageCircle className="size-5 mr-2" />
+                  {t('checkout.payViaWhatsApp', lang)}
+                </Button>
+              </a>
+              <p className="text-xs text-center text-muted-foreground mt-2">{t('checkout.whatsappNote', lang)}</p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Invoice / Receipt Card */}
+        {isMobilePayment && (
+          <Card className="mb-6">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <FileText className="size-4 text-emerald-600" />
+                <CardTitle className="text-base">{t('checkout.invoiceTitle', lang)}</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 pt-0">
+              <div className="border rounded-lg p-4 space-y-3">
+                <div className="text-center pb-3 border-b">
+                  <h4 className="font-bold text-lg">MarketZone</h4>
+                  <p className="text-xs text-muted-foreground">{t('checkout.invoiceSubtitle', lang)}</p>
+                </div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('checkout.invoiceOrderNumber', lang)}</span>
+                    <span className="font-mono font-semibold">{orderNumber}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('checkout.invoiceDate', lang)}</span>
+                    <span>{new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US')}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('checkout.invoiceCustomer', lang)}</span>
+                    <span>{user?.name}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('checkout.invoicePaymentMethod', lang)}</span>
+                    <span>{paymentMethodName}</span>
+                  </div>
+                  {confirmedMobileNumber && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">{t('checkout.invoicePhone', lang)}</span>
+                      <span>{confirmedMobileNumber}</span>
+                    </div>
+                  )}
+                </div>
+                <Separator />
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">{t('checkout.invoiceDestination', lang)}</span>
+                    <span className="font-mono">{DEFAULT_PAYMENT_NUMBER}</span>
+                  </div>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-lg pt-1">
+                  <span>{t('checkout.amountToPay', lang)}</span>
+                  <span className="text-emerald-600">{formatPrice(confirmedTotalAmount)}</span>
+                </div>
+                <div className="text-center pt-2 border-t">
+                  <p className="text-xs text-muted-foreground italic">{t('checkout.invoiceFooter', lang)}</p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Action Buttons */}
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Button
+            onClick={() => navigate('client-dashboard')}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Package className="size-4 mr-2" />
+            {t('checkout.viewOrders', lang)}
+          </Button>
+          <Button variant="outline" onClick={() => navigate('home')}>
+            {t('cart.continueShopping', lang)}
+          </Button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   // ====== MAIN RENDER ======
   return (
