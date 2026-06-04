@@ -114,3 +114,83 @@ Stage Summary:
 - Shop names visible on all product cards
 - Category pages work with filters and subcategories
 - No hydration errors
+
+---
+Task ID: 14
+Agent: Main Agent
+Task: Fix hydration mismatch and add invoice download functionality
+
+Work Log:
+1. Fixed hydration mismatch in Header.tsx:
+   - Added `suppressHydrationWarning` to the top-level `<header>` element
+   - This suppresses the expected cosmetic mismatch between server (always 'fr') and client (hydrated from localStorage) language values
+
+2. Added i18n keys for invoice feature (22 keys in both FR and EN):
+   - `invoice.download`, `invoice.print`, `invoice.title`, `invoice.invoiceNumber`, `invoice.date`
+   - `invoice.customer`, `invoice.items`, `invoice.description`, `invoice.quantity`, `invoice.unitPrice`
+   - `invoice.amount`, `invoice.subtotal`, `invoice.shipping`, `invoice.tax`, `invoice.discount`
+   - `invoice.total`, `invoice.paymentMethod`, `invoice.shippingAddress`, `invoice.thankYou`
+   - `invoice.poweredBy`, `invoice.free`
+
+3. Created InvoiceDownload.tsx component (`src/components/shared/InvoiceDownload.tsx`):
+   - Accepts order data as props (InvoiceData interface)
+   - Opens a new browser window with professionally formatted invoice HTML
+   - Automatically triggers print dialog for PDF save
+   - Supports both French and English via `language` prop
+   - Formats currency as Ar (fr) / MGA (en)
+   - Includes: MarketZone branding, order number, date, customer name, items table with prices, subtotal, shipping, tax, discount, total, payment method, shipping address, and footer
+   - Uses browser's built-in print-to-PDF (no external libraries)
+
+4. Updated CheckoutPage.tsx:
+   - Invoice card now shown for ALL payment methods (previously only mobile payments)
+   - Mobile payment-specific fields (destination number) only shown for mvola/orange
+   - Added InvoiceDownload button in action buttons section
+   - Added state variables to save cart items before clearing: confirmedCartItems, confirmedSubtotal, confirmedShippingCost, confirmedTaxAmount
+   - Cart items saved before clearCart() call so invoice can reference them in Step 4
+
+5. Overhauled OrderDetailPage.tsx:
+   - Added i18n support (import t from @/lib/i18n, use language from useStore)
+   - Fixed currency to use MGA/Ar instead of $
+   - Added auth headers to fetch call (getAuthHeaders helper)
+   - Added InvoiceDownload button in header
+   - Localized all hardcoded English strings
+   - Added product image display for order items
+   - Added proper formatDate helper
+
+6. Updated ClientDashboard.tsx:
+   - Added InvoiceDownload button in expanded order detail section (next to "View Full Details" button)
+   - Wrapped buttons in flex-wrap container for responsive layout
+
+7. Added print CSS styles to globals.css:
+   - @media print section that hides everything except invoice content
+   - Sets proper page margins (A4 size, 15mm margins)
+   - Ensures clean black & white printing (removes shadows, text shadows)
+   - Resets body styles for print
+
+Stage Summary:
+- Hydration mismatch fixed with suppressHydrationWarning on header element
+- Invoice download feature fully implemented across 3 pages (checkout confirmation, order detail, client dashboard)
+- Professional print-ready invoice with MarketZone branding
+- Full i18n support for invoice with 22 new translation keys
+- Currency consistently formatted as MGA/Ar throughout
+- No lint errors, no runtime errors
+---
+Task ID: 1
+Agent: Main Agent
+Task: Fix hydration mismatch and add invoice download feature
+
+Work Log:
+- Fixed hydration mismatch in Header.tsx by adding suppressHydrationWarning to the top-level header element
+- Created InvoiceDownload.tsx component with professional PDF/print output via browser print API
+- Updated CheckoutPage.tsx - invoice card now shown for ALL payment methods, added Download Invoice button
+- Overhauled OrderDetailPage.tsx - added i18n support, MGA/Ar currency, auth headers, and invoice download button
+- Updated ClientDashboard.tsx - added "Télécharger la facture" button in expanded order details
+- Added 22 new i18n keys for invoice feature in both French and English
+- Added @media print CSS rules in globals.css for clean PDF output
+- Verified all features work via Agent Browser testing
+
+Stage Summary:
+- Hydration mismatch fixed with suppressHydrationWarning
+- Invoice download feature fully functional across all order views
+- OrderDetailPage now fully localized with proper currency format
+- No lint errors, no runtime errors

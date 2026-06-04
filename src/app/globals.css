@@ -120,3 +120,30 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Print styles for invoice download */
+@media print {
+  /* Hide everything except the invoice content */
+  body > *:not(.invoice-print-area) {
+    display: none !important;
+  }
+
+  /* Reset body styles for print */
+  body {
+    margin: 0;
+    padding: 0;
+    background: white !important;
+  }
+
+  /* Clean print - remove shadows, borders for cleaner output */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Ensure proper page margins */
+  @page {
+    margin: 15mm;
+    size: A4;
+  }
+}

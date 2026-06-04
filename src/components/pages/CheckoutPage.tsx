@@ -37,6 +37,8 @@ import {
   Clock,
   AlertCircle,
 } from 'lucide-react';
+import InvoiceDownload from '@/components/shared/InvoiceDownload';
+import { CartItemType } from '@/store/useStore';
 
 // Types
 interface Address {
@@ -129,6 +131,10 @@ export default function CheckoutPage() {
   const [confirmedPaymentMethod, setConfirmedPaymentMethod] = useState<'card' | 'mvola' | 'orange'>('card');
   const [confirmedMobileNumber, setConfirmedMobileNumber] = useState('');
   const [confirmedTotalAmount, setConfirmedTotalAmount] = useState(0);
+  const [confirmedCartItems, setConfirmedCartItems] = useState<CartItemType[]>([]);
+  const [confirmedSubtotal, setConfirmedSubtotal] = useState(0);
+  const [confirmedShippingCost, setConfirmedShippingCost] = useState(0);
+  const [confirmedTaxAmount, setConfirmedTaxAmount] = useState(0);
   const [copied, setCopied] = useState(false);
 
   // Default payment number for Mvola/Orange
@@ -316,6 +322,10 @@ export default function CheckoutPage() {
         setConfirmedPaymentMethod(paymentMethod);
         setConfirmedMobileNumber(paymentMethod !== 'card' ? mobileNumber : '');
         setConfirmedTotalAmount(totalAmount);
+        setConfirmedCartItems([...cartItems]);
+        setConfirmedSubtotal(cartTotal);
+        setConfirmedShippingCost(shippingCost);
+        setConfirmedTaxAmount(taxAmount);
         clearCart();
         setCurrentStep(4);
         toast.success(t('checkout.orderSuccess', lang));
@@ -1220,67 +1230,91 @@ export default function CheckoutPage() {
           </Card>
         )}
 
-        {/* Invoice / Receipt Card */}
-        {isMobilePayment && (
-          <Card className="mb-6">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <FileText className="size-4 text-emerald-600" />
-                <CardTitle className="text-base">{t('checkout.invoiceTitle', lang)}</CardTitle>
+        {/* Invoice / Receipt Card - shown for ALL payment methods */}
+        <Card className="mb-6">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <FileText className="size-4 text-emerald-600" />
+              <CardTitle className="text-base">{t('checkout.invoiceTitle', lang)}</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="p-6 pt-0">
+            <div className="border rounded-lg p-4 space-y-3">
+              <div className="text-center pb-3 border-b">
+                <h4 className="font-bold text-lg">MarketZone</h4>
+                <p className="text-xs text-muted-foreground">{t('checkout.invoiceSubtitle', lang)}</p>
               </div>
-            </CardHeader>
-            <CardContent className="p-6 pt-0">
-              <div className="border rounded-lg p-4 space-y-3">
-                <div className="text-center pb-3 border-b">
-                  <h4 className="font-bold text-lg">MarketZone</h4>
-                  <p className="text-xs text-muted-foreground">{t('checkout.invoiceSubtitle', lang)}</p>
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t('checkout.invoiceOrderNumber', lang)}</span>
+                  <span className="font-mono font-semibold">{orderNumber}</span>
                 </div>
-                <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t('checkout.invoiceDate', lang)}</span>
+                  <span>{new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US')}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t('checkout.invoiceCustomer', lang)}</span>
+                  <span>{user?.name}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{t('checkout.invoicePaymentMethod', lang)}</span>
+                  <span>{paymentMethodName}</span>
+                </div>
+                {confirmedMobileNumber && (
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('checkout.invoiceOrderNumber', lang)}</span>
-                    <span className="font-mono font-semibold">{orderNumber}</span>
+                    <span className="text-muted-foreground">{t('checkout.invoicePhone', lang)}</span>
+                    <span>{confirmedMobileNumber}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('checkout.invoiceDate', lang)}</span>
-                    <span>{new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US')}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('checkout.invoiceCustomer', lang)}</span>
-                    <span>{user?.name}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('checkout.invoicePaymentMethod', lang)}</span>
-                    <span>{paymentMethodName}</span>
-                  </div>
-                  {confirmedMobileNumber && (
+                )}
+              </div>
+              {isMobilePayment && (
+                <>
+                  <Separator />
+                  <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">{t('checkout.invoicePhone', lang)}</span>
-                      <span>{confirmedMobileNumber}</span>
+                      <span className="text-muted-foreground">{t('checkout.invoiceDestination', lang)}</span>
+                      <span className="font-mono">{DEFAULT_PAYMENT_NUMBER}</span>
                     </div>
-                  )}
-                </div>
-                <Separator />
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">{t('checkout.invoiceDestination', lang)}</span>
-                    <span className="font-mono">{DEFAULT_PAYMENT_NUMBER}</span>
                   </div>
-                </div>
-                <Separator />
-                <div className="flex justify-between font-bold text-lg pt-1">
-                  <span>{t('checkout.amountToPay', lang)}</span>
-                  <span className="text-emerald-600">{formatPrice(confirmedTotalAmount)}</span>
-                </div>
-                <div className="text-center pt-2 border-t">
-                  <p className="text-xs text-muted-foreground italic">{t('checkout.invoiceFooter', lang)}</p>
-                </div>
+                </>
+              )}
+              <Separator />
+              <div className="flex justify-between font-bold text-lg pt-1">
+                <span>{t('checkout.amountToPay', lang)}</span>
+                <span className="text-emerald-600">{formatPrice(confirmedTotalAmount)}</span>
               </div>
-            </CardContent>
-          </Card>
-        )}
+              <div className="text-center pt-2 border-t">
+                <p className="text-xs text-muted-foreground italic">{t('checkout.invoiceFooter', lang)}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <InvoiceDownload
+            order={{
+              orderNumber,
+              date: new Date().toISOString(),
+              customerName: user?.name || '',
+              items: confirmedCartItems.map(item => ({
+                name: item.product.name,
+                variantName: item.variant?.name,
+                quantity: item.quantity,
+                unitPrice: item.variant?.price || item.product.price,
+                totalPrice: (item.variant?.price || item.product.price) * item.quantity,
+              })),
+              subtotal: confirmedSubtotal,
+              shippingCost: confirmedShippingCost,
+              taxAmount: confirmedTaxAmount,
+              discountAmount: 0,
+              totalAmount: confirmedTotalAmount,
+              paymentMethod: paymentMethodName,
+              shippingAddress: selectedAddress ? JSON.stringify(selectedAddress) : undefined,
+            }}
+            language={lang}
+          />
           <Button
             onClick={() => navigate('client-dashboard')}
             className="bg-emerald-600 hover:bg-emerald-700 text-white"

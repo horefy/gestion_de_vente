@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
+import InvoiceDownload from '@/components/shared/InvoiceDownload';
 import {
   LayoutDashboard,
   Package,
@@ -811,7 +812,30 @@ export default function ClientDashboard() {
                     </div>
                   )}
 
-                  <div className="flex gap-2 pt-2">
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <InvoiceDownload
+                      order={{
+                        orderNumber: order.orderNumber,
+                        date: order.createdAt,
+                        customerName: user?.name || '',
+                        items: order.items.map(item => ({
+                          name: item.productName,
+                          variantName: item.variantName,
+                          quantity: item.quantity,
+                          unitPrice: item.unitPrice,
+                          totalPrice: item.totalPrice,
+                        })),
+                        subtotal: order.subtotal,
+                        shippingCost: order.shippingCost,
+                        taxAmount: order.taxAmount,
+                        discountAmount: order.discountAmount,
+                        totalAmount: order.totalAmount,
+                        paymentMethod: order.payment ? order.payment.method : '',
+                        shippingAddress: order.shippingAddress,
+                      }}
+                      language={language}
+                      size="sm"
+                    />
                     <Button
                       variant="outline"
                       size="sm"

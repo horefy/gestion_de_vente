@@ -109,7 +109,7 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white shadow-sm">
+    <header className="sticky top-0 z-40 w-full bg-white shadow-sm" suppressHydrationWarning>
       {/* Top Bar - Hidden on mobile */}
       <div className="hidden md:block bg-gray-900 text-gray-300 text-xs">
         <div className="max-w-7xl mx-auto px-4 flex items-center justify-between h-9">
