@@ -56,12 +56,22 @@ export async function PUT(
     });
 
     // Create notification for user
+    const statusMessages: Record<string, string> = {
+      'PENDING': 'Votre commande est en attente de traitement.',
+      'CONFIRMED': 'Votre commande a été confirmée par le vendeur.',
+      'PROCESSING': 'Votre commande est en cours de préparation.',
+      'SHIPPED': 'Votre commande a été expédiée ! Vous la recevrez bientôt.',
+      'DELIVERED': 'Votre commande a été livrée avec succès !',
+      'CANCELLED': 'Votre commande a été annulée.',
+      'REFUNDED': 'Un remboursement a été effectué pour votre commande.',
+    };
+
     await db.notification.create({
       data: {
         userId: order.userId,
-        title: 'Order Status Updated',
-        message: `Your order ${order.orderNumber} status has been updated to ${status}.`,
-        type: 'ORDER',
+        title: `Commande ${order.orderNumber} - ${status}`,
+        message: statusMessages[status] || `Le statut de votre commande ${order.orderNumber} a été mis à jour : ${status}.`,
+        type: status === 'DELIVERED' ? 'SUCCESS' : status === 'CANCELLED' ? 'WARNING' : 'ORDER',
         link: `/orders/${order.id}`,
       },
     });

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthUserFromRequest } from '@/lib/auth';
+import { notifyAdmins } from '@/lib/notifications';
 
 export async function GET(request: Request) {
   try {
@@ -121,6 +122,14 @@ export async function POST(request: Request) {
         productId: product.id,
         quantity: 0,
       },
+    });
+
+    // Notify admins about new product
+    await notifyAdmins({
+      title: 'Nouveau produit ajouté',
+      message: `${seller.shopName} a ajouté un nouveau produit : "${name}"`,
+      type: 'INFO',
+      link: `/admin/products`,
     });
 
     const fullProduct = await db.product.findUnique({

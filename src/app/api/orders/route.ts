@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthUserFromRequest } from '@/lib/auth';
+import { createNotification } from '@/lib/notifications';
 
 export async function GET(request: Request) {
   try {
@@ -220,29 +221,38 @@ export async function POST(request: Request) {
     // Clear cart
     await db.cartItem.deleteMany({ where: { cartId: cart.id } });
 
-    // Create notification
+    // Create notification for client
     const paymentMethodName = paymentMethod === 'mvola' ? 'MVola' : paymentMethod === 'orange' ? 'Orange Money' : 'Carte bancaire';
-    const notificationMessage = paymentMethod !== 'card'
-      ? `Votre commande ${orderNumber} a été passée avec succès. Veuillez effectuer le paiement via ${paymentMethodName} au numéro +261 38 75 164 80. Montant: ${order.totalAmount} Ar`
-      : `Your order ${orderNumber} has been placed successfully.`;
 
-    await db.notification.create({
-      data: {
-        userId: user.id,
-        title: paymentMethod !== 'card' ? 'Commande en attente de paiement' : 'Order Placed',
-        message: notificationMessage,
-        type: paymentMethod !== 'card' ? 'WARNING' : 'ORDER',
-        link: `/orders/${order.id}`,
-      },
+    await createNotification({
+      userId: user.id,
+      title: paymentMethod !== 'card' ? 'Commande en attente de paiement' : 'Commande confirmée',
+      message: paymentMethod !== 'card'
+        ? `Votre commande ${orderNumber} a été passée avec succès. Veuillez effectuer le paiement via ${paymentMethodName} au numéro +261 38 75 164 80. Montant : ${new Intl.NumberFormat('fr-FR').format(order.totalAmount)} Ar`
+        : `Votre commande ${orderNumber} a été passée avec succès. Total : ${new Intl.NumberFormat('fr-FR').format(order.totalAmount)} Ar`,
+      type: paymentMethod !== 'card' ? 'WARNING' : 'SUCCESS',
+      link: `/orders/${order.id}`,
     });
 
-    // Update seller total sales
+    // Update seller total sales and notify each seller
     const sellerIds = [...new Set(orderItemsData.map(item => item.sellerId))];
     for (const sellerId of sellerIds) {
       await db.seller.update({
         where: { id: sellerId },
         data: { totalSales: { increment: 1 } },
       });
+
+      // Notify seller about the new order
+      const seller = await db.seller.findUnique({ where: { id: sellerId } });
+      if (seller) {
+        await createNotification({
+          userId: seller.userId,
+          title: 'Nouvelle commande reçue',
+          message: `Vous avez reçu une nouvelle commande ${orderNumber}. Veuillez la traiter dès que possible.`,
+          type: 'ORDER',
+          link: `/seller/orders`,
+        });
+      }
     }
 
     return NextResponse.json({

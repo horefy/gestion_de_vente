@@ -26,6 +26,8 @@ import {
   Star,
   Tag,
   Pencil,
+  Bell,
+  AlertTriangle,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -67,7 +69,7 @@ import {
 // ============================================
 // TYPES
 // ============================================
-type AdminTab = 'overview' | 'users' | 'sellers' | 'orders' | 'products';
+type AdminTab = 'overview' | 'users' | 'sellers' | 'orders' | 'products' | 'notifications';
 
 interface AdminStats {
   totalUsers: number;
@@ -269,9 +271,8 @@ function StatCard({
 // MAIN COMPONENT
 // ============================================
 export default function AdminDashboard() {
-  const { navigate, language } = useStore();
+  const { navigate, language, notifications, loadNotifications } = useStore();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Data states
   const [stats, setStats] = useState<AdminStats | null>(null);
@@ -460,6 +461,7 @@ export default function AdminDashboard() {
     { key: 'sellers', icon: <Store className="size-4" />, label: t('admin.sellers', language), badge: stats?.pendingSellers },
     { key: 'orders', icon: <ShoppingBag className="size-4" />, label: t('admin.orders', language), badge: stats?.totalOrders },
     { key: 'products', icon: <Package className="size-4" />, label: t('admin.products', language), badge: stats?.totalProducts },
+    { key: 'notifications', icon: <Bell className="size-4" />, label: t('notif.title', language) },
   ];
 
   // ============================================
@@ -485,6 +487,8 @@ export default function AdminDashboard() {
         return renderOrders();
       case 'products':
         return renderProducts();
+      case 'notifications':
+        return renderNotifications();
     }
   };
 
@@ -882,6 +886,102 @@ export default function AdminDashboard() {
       )}
     </div>
   );
+
+  // ============================================
+  // NOTIFICATIONS
+  // ============================================
+  const renderNotifications = () => {
+    const { unreadCount: storeUnreadCount, markNotificationRead, markAllNotificationsRead, loadNotifications: refreshNotifs } = useStore.getState();
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold">{t('notif.title', language)}</h2>
+            <p className="text-muted-foreground">
+              {storeUnreadCount} {t('notif.unread', language)}
+            </p>
+          </div>
+          {storeUnreadCount > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+              onClick={() => markAllNotificationsRead()}
+            >
+              <CheckCircle className="size-4 mr-1" />
+              {t('notif.markAllRead', language)}
+            </Button>
+          )}
+        </div>
+
+        {notifications.length === 0 ? (
+          <EmptyState
+            icon={<Bell className="size-16" strokeWidth={1} />}
+            title={t('notif.noNotifications', language)}
+            description=""
+          />
+        ) : (
+          <div className="space-y-3 max-h-[calc(100vh-350px)] overflow-y-auto pr-1">
+            {notifications.map((notification) => {
+              const notifIcon = (() => {
+                switch (notification.type) {
+                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+                  case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
+                  case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
+                  case 'ERROR': return <XCircle className="size-5 text-red-600" />;
+                  case 'PROMO': return <Tag className="size-5 text-purple-600" />;
+                  default: return <Bell className="size-5 text-gray-600" />;
+                }
+              })();
+
+              return (
+                <Card
+                  key={notification.id}
+                  className={`cursor-pointer hover:shadow-md transition-all ${
+                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+                  }`}
+                  onClick={async () => {
+                    if (!notification.isRead) {
+                      await markNotificationRead(notification.id);
+                      refreshNotifs();
+                    }
+                  }}
+                >
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className={`shrink-0 mt-0.5 ${!notification.isRead ? '' : 'opacity-50'}`}>
+                        {notifIcon}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className={`text-sm ${!notification.isRead ? 'font-semibold' : 'font-medium text-muted-foreground'}`}>
+                            {notification.title}
+                          </p>
+                          {!notification.isRead && (
+                            <div className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1">
+                          {notification.message}
+                        </p>
+                        <p className="text-xs text-muted-foreground/70 mt-2">
+                          {new Date(notification.createdAt).toLocaleDateString(
+                            language === 'fr' ? 'fr-FR' : 'en-US',
+                            { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // ============================================
   // PRODUCTS

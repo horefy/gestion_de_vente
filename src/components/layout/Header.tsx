@@ -16,6 +16,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import {
   Search,
   ShoppingCart,
   Heart,
@@ -33,6 +38,10 @@ import {
   Globe,
   MapPin,
   Shield,
+  AlertTriangle,
+  CheckCircle,
+  XCircle,
+  Tag,
 } from 'lucide-react';
 const navCategoryKeys = [
   { key: 'nav.allCategories', slug: '' },
@@ -55,6 +64,7 @@ export default function Header() {
     isMobileMenuOpen,
     setCartDrawerOpen,
     unreadCount,
+    notifications,
     loadNotifications,
     language,
     setLanguage,
@@ -64,6 +74,7 @@ export default function Header() {
 
   const [searchCategory, setSearchCategory] = useState('');
   const [showMobileSearch, setShowMobileSearch] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   // Role helpers
   const isSeller = user?.role === 'SELLER';
@@ -311,30 +322,102 @@ export default function Header() {
 
               {/* Notifications */}
               {user && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
+                <Popover open={notifOpen} onOpenChange={(open) => { setNotifOpen(open); if (open) loadNotifications(); }}>
+                  <PopoverTrigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="relative"
-                      onClick={() => loadNotifications()}
                     >
                       <Bell className="size-5 text-gray-600" />
                       {unreadCount > 0 && (
-                        <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0">
+                        <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0 animate-pulse">
                           {unreadCount > 9 ? '9+' : unreadCount}
                         </Badge>
                       )}
                     </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-72">
-                    <DropdownMenuLabel>{t('nav.notifications', lang)}</DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => navigate(getDashboardRoute(), { tab: 'notifications' })}>
-                      {t('nav.viewAllNotifications', lang)}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-80 p-0 max-h-96 overflow-y-auto">
+                    <div className="flex items-center justify-between px-4 py-3 border-b">
+                      <span className="text-sm font-semibold">{t('nav.notifications', lang)}</span>
+                      {unreadCount > 0 && (
+                        <button
+                          className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+                          onClick={async () => {
+                            await useStore.getState().markAllNotificationsRead();
+                          }}
+                        >
+                          {t('notif.markAllRead', lang)}
+                        </button>
+                      )}
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div className="p-6 text-center text-sm text-muted-foreground">
+                        <Bell className="size-8 mx-auto mb-2 text-muted-foreground/40" />
+                        {t('notif.noNotifications', lang)}
+                      </div>
+                    ) : (
+                      <div className="divide-y">
+                        {notifications.slice(0, 5).map((notification) => {
+                          const notifIcon = (() => {
+                            switch (notification.type) {
+                              case 'ORDER': return <Package className="size-4 text-emerald-600" />;
+                              case 'SUCCESS': return <CheckCircle className="size-4 text-green-600" />;
+                              case 'WARNING': return <AlertTriangle className="size-4 text-yellow-600" />;
+                              case 'ERROR': return <XCircle className="size-4 text-red-600" />;
+                              case 'PROMO': return <Tag className="size-4 text-purple-600" />;
+                              default: return <Bell className="size-4 text-gray-600" />;
+                            }
+                          })();
+                          return (
+                            <div
+                              key={notification.id}
+                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors ${
+                                !notification.isRead ? 'bg-emerald-50/50' : ''
+                              }`}
+                              onClick={async () => {
+                                if (!notification.isRead) {
+                                  await useStore.getState().markNotificationRead(notification.id);
+                                }
+                              }}
+                            >
+                              <div className={`mt-0.5 shrink-0 ${!notification.isRead ? '' : 'opacity-50'}`}>
+                                {notifIcon}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className={`text-sm ${!notification.isRead ? 'font-semibold' : 'font-medium text-muted-foreground'} truncate`}>
+                                  {notification.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+                                  {notification.message}
+                                </p>
+                                <p className="text-[10px] text-muted-foreground/70 mt-1">
+                                  {new Date(notification.createdAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
+                                    month: 'short',
+                                    day: 'numeric',
+                                    hour: '2-digit',
+                                    minute: '2-digit',
+                                  })}
+                                </p>
+                              </div>
+                              {!notification.isRead && (
+                                <div className="size-2 rounded-full bg-emerald-500 shrink-0 mt-2" />
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className="border-t">
+                      <button
+                        className="w-full py-2.5 text-center text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors"
+                        onClick={() => { setNotifOpen(false); navigate(getDashboardRoute(), { tab: 'notifications' }); }}
+                      >
+                        {t('nav.viewAllNotifications', lang)}
+                      </button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
               )}
 
               {/* User Account Dropdown */}

@@ -2019,6 +2019,57 @@ async function main() {
   // DONE
   // ==========================================
   console.log('')
+  // ==========================================
+  // NOTIFICATIONS
+  // ==========================================
+  console.log('🔔 Creating notifications...')
+
+  const notifNow = new Date()
+  const hourMs = 3600000
+
+  // Client notifications
+  const clientNotifs = [
+    { userId: client1User.id, title: 'Bienvenue sur MarketZone !', message: 'Merci de votre inscription. Découvrez nos produits et commencez vos achats dès maintenant !', type: 'SUCCESS', isRead: false, link: undefined, createdAt: new Date(notifNow.getTime() - 1 * hourMs) },
+    { userId: client1User.id, title: 'Commande en attente de paiement', message: 'Votre commande ORD-2024-ALICE1 a été passée avec succès. Veuillez effectuer le paiement via MVola au numéro +261 38 75 164 80. Montant : 6 175 000 Ar', type: 'WARNING', isRead: false, link: '/orders', createdAt: new Date(notifNow.getTime() - 3 * hourMs) },
+    { userId: client1User.id, title: 'Commande CONFIRMÉE - ORD-2024-ALICE2', message: 'Votre commande a été confirmée par le vendeur TechZone. Elle est en cours de préparation.', type: 'ORDER', isRead: true, link: '/orders', createdAt: new Date(notifNow.getTime() - 24 * hourMs) },
+    { userId: client1User.id, title: 'Commande EXPÉDIÉE - ORD-2024-ALICE3', message: 'Votre commande a été expédiée ! Vous la recevrez bientôt.', type: 'SUCCESS', isRead: true, link: '/orders', createdAt: new Date(notifNow.getTime() - 48 * hourMs) },
+    { userId: client1User.id, title: 'Promotion : -20% sur les écouteurs', message: 'TechZone offre 20% de réduction sur tous les écouteurs cette semaine ! Profitez-en vite.', type: 'PROMO', isRead: false, link: '/search', createdAt: new Date(notifNow.getTime() - 6 * hourMs) },
+    { userId: client2User.id, title: 'Bienvenue sur MarketZone !', message: 'Merci de votre inscription. Découvrez des milliers de produits auprès de vendeurs vérifiés.', type: 'SUCCESS', isRead: false, link: undefined, createdAt: new Date(notifNow.getTime() - 2 * hourMs) },
+    { userId: client2User.id, title: 'Commande LIVRÉE - ORD-2024-BOB1', message: 'Votre commande a été livrée avec succès ! N\'hésitez pas à laisser un avis sur les produits.', type: 'SUCCESS', isRead: true, link: '/orders', createdAt: new Date(notifNow.getTime() - 72 * hourMs) },
+    { userId: client3User.id, title: 'Bienvenue sur MarketZone !', message: 'Merci de votre inscription. Parcourez nos catégories et trouvez les meilleurs produits.', type: 'SUCCESS', isRead: false, link: undefined, createdAt: new Date(notifNow.getTime() - 4 * hourMs) },
+    { userId: client3User.id, title: 'Promotion : Soldes d\'été', message: 'Jusqu\'à 50% de réduction sur la mode et les accessoires. Offre limitée !', type: 'PROMO', isRead: false, link: '/search', createdAt: new Date(notifNow.getTime() - 12 * hourMs) },
+  ]
+
+  // Seller notifications
+  const sellerNotifs = [
+    { userId: seller1User.id, title: 'Votre boutique est approuvée !', message: 'Votre boutique "TechZone" a été approuvée ! Vous pouvez maintenant commencer à vendre.', type: 'SUCCESS', isRead: true, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 168 * hourMs) },
+    { userId: seller1User.id, title: 'Nouvelle commande reçue', message: 'Vous avez reçu une nouvelle commande ORD-2024-ALICE1 de Alice Martin. Veuillez la traiter dès que possible.', type: 'ORDER', isRead: false, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 3 * hourMs) },
+    { userId: seller1User.id, title: 'Nouvelle commande reçue', message: 'Vous avez reçu une nouvelle commande ORD-2024-ALICE2 de Alice Martin. Un paiement MVola est en attente.', type: 'ORDER', isRead: false, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 5 * hourMs) },
+    { userId: seller1User.id, title: 'Rappel : Stock faible', message: 'Le produit "iPhone 15 Pro Max" a un stock faible (3 unités restantes). Pensez à réapprovisionner.', type: 'WARNING', isRead: false, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 8 * hourMs) },
+    { userId: seller2User.id, title: 'Votre boutique est approuvée !', message: 'Votre boutique "FashionHub" a été approuvée ! Vous pouvez maintenant commencer à vendre.', type: 'SUCCESS', isRead: true, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 168 * hourMs) },
+    { userId: seller2User.id, title: 'Nouvelle commande reçue', message: 'Vous avez reçu une nouvelle commande ORD-2024-BOB1 de Bob Dupont. Veuillez la traiter.', type: 'ORDER', isRead: true, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 96 * hourMs) },
+    { userId: seller2User.id, title: 'Promotion créée avec succès', message: 'Votre promotion "Soldes d\'été" a été créée et est maintenant active.', type: 'SUCCESS', isRead: true, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 48 * hourMs) },
+    { userId: seller3User.id, title: 'Votre boutique est approuvée !', message: 'Votre boutique "HomeEssentials" a été approuvée ! Vous pouvez maintenant commencer à vendre.', type: 'SUCCESS', isRead: true, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 168 * hourMs) },
+    { userId: seller3User.id, title: 'Nouveau produit ajouté avec succès', message: 'Votre produit "Ergonomic Office Chair" a été ajouté à votre boutique.', type: 'INFO', isRead: true, link: '/seller-dashboard', createdAt: new Date(notifNow.getTime() - 24 * hourMs) },
+  ]
+
+  // Admin notifications
+  const adminNotifs = [
+    { userId: adminUser.id, title: 'Nouveau vendeur inscrit', message: 'Un nouveau vendeur "TechZone" (John Tech) s\'est inscrit et attend votre approbation.', type: 'INFO', isRead: true, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 200 * hourMs) },
+    { userId: adminUser.id, title: 'Nouveau vendeur inscrit', message: 'Un nouveau vendeur "FashionHub" (Marie Fashion) s\'est inscrit et attend votre approbation.', type: 'INFO', isRead: true, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 192 * hourMs) },
+    { userId: adminUser.id, title: 'Nouveau vendeur inscrit', message: 'Un nouveau vendeur "HomeEssentials" (Pierre Maison) s\'est inscrit et attend votre approbation.', type: 'INFO', isRead: true, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 180 * hourMs) },
+    { userId: adminUser.id, title: 'Nouveau produit ajouté', message: 'TechZone a ajouté un nouveau produit : "iPhone 15 Pro Max"', type: 'INFO', isRead: false, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 10 * hourMs) },
+    { userId: adminUser.id, title: 'Nouvelle commande passée', message: 'Une nouvelle commande ORD-2024-ALICE1 a été passée. Montant total : 6 175 000 Ar', type: 'ORDER', isRead: false, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 3 * hourMs) },
+    { userId: adminUser.id, title: 'Nouvelle promotion créée', message: 'FashionHub a créé une nouvelle promotion "Soldes d\'été" - 50% de réduction.', type: 'PROMO', isRead: false, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 48 * hourMs) },
+    { userId: adminUser.id, title: 'Rapport hebdomadaire', message: 'Résumé de la semaine : 12 commandes, 3 nouveaux utilisateurs, 5 nouveaux produits. Chiffre d\'affaires : 45 200 000 Ar', type: 'INFO', isRead: false, link: '/admin-dashboard', createdAt: new Date(notifNow.getTime() - 24 * hourMs) },
+  ]
+
+  const allNotifs = [...clientNotifs, ...sellerNotifs, ...adminNotifs]
+  for (const notif of allNotifs) {
+    await db.notification.create({ data: notif })
+  }
+  console.log(`  Created ${allNotifs.length} notifications`)
+
   console.log('✅ Seed completed successfully!')
   console.log('')
   console.log('📊 Summary:')

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getAuthUserFromRequest } from '@/lib/auth';
+import { notifyAdmins } from '@/lib/notifications';
 
 // GET /api/promotions - List promotions
 // - Authenticated seller: returns their own promotions
@@ -352,6 +353,14 @@ export async function POST(request: Request) {
         category: { select: { id: true, name: true, slug: true } },
         products: { select: { id: true, name: true, slug: true } },
       },
+    });
+
+    // Notify admins about new promotion
+    await notifyAdmins({
+      title: 'Nouvelle promotion créée',
+      message: `La promotion "${name}" a été créée par un vendeur.`,
+      type: 'PROMO',
+      link: `/admin/promotions`,
     });
 
     return NextResponse.json({

@@ -724,6 +724,22 @@ const translations = {
     'invoice.thankYou': 'Merci pour votre achat !',
     'invoice.poweredBy': 'MarketZone - Votre marketplace de confiance',
     'invoice.free': 'Gratuit',
+
+    // Notifications
+    'notif.title': 'Notifications',
+    'notif.noNotifications': 'Aucune notification',
+    'notif.markAllRead': 'Tout marquer comme lu',
+    'notif.newProduct': 'Nouveau produit ajouté',
+    'notif.newOrder': 'Nouvelle commande',
+    'notif.orderStatusUpdate': 'Mise à jour commande',
+    'notif.promotion': 'Promotion',
+    'notif.sellerApproved': 'Vendeur approuvé',
+    'notif.markAsRead': 'Marquer comme lu',
+    'notif.deleteNotif': 'Supprimer',
+    'notif.allRead': 'Tout est lu',
+    'notif.unread': 'Non lues',
+    'notif.all': 'Toutes',
+    'notif.clearAll': 'Effacer tout',
   },
   en: {
     // Navigation
@@ -1444,6 +1460,22 @@ const translations = {
     'invoice.thankYou': 'Thank you for your purchase!',
     'invoice.poweredBy': 'MarketZone - Your trusted marketplace',
     'invoice.free': 'Free',
+
+    // Notifications
+    'notif.title': 'Notifications',
+    'notif.noNotifications': 'No notifications',
+    'notif.markAllRead': 'Mark all as read',
+    'notif.newProduct': 'New product added',
+    'notif.newOrder': 'New order',
+    'notif.orderStatusUpdate': 'Order status update',
+    'notif.promotion': 'Promotion',
+    'notif.sellerApproved': 'Seller approved',
+    'notif.markAsRead': 'Mark as read',
+    'notif.deleteNotif': 'Delete',
+    'notif.allRead': 'All read',
+    'notif.unread': 'Unread',
+    'notif.all': 'All',
+    'notif.clearAll': 'Clear all',
   },
 } as const;
 
