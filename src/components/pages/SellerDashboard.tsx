@@ -357,6 +357,7 @@ export default function SellerDashboard() {
   const [productDetailDialogOpen, setProductDetailDialogOpen] = useState(false);
   const [viewingProduct, setViewingProduct] = useState<SellerProduct | null>(null);
   const [detailImageIndex, setDetailImageIndex] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Promotions
   const [promotions, setPromotions] = useState<SellerPromotion[]>([]);

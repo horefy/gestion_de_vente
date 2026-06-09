@@ -168,6 +168,7 @@ export default function ClientDashboard() {
     isDefault: false,
   });
   const [savingAddress, setSavingAddress] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Password form
   const [passwordForm, setPasswordForm] = useState({

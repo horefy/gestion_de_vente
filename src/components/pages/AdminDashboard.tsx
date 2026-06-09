@@ -287,6 +287,7 @@ export default function AdminDashboard() {
   const [productDetailDialogOpen, setProductDetailDialogOpen] = useState(false);
   const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(null);
   const [detailImageIndex, setDetailImageIndex] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Helper to get auth headers
   const getAuthHeaders = useCallback((contentType = false) => {
