@@ -202,7 +202,7 @@ export default function ProductDetailPage() {
       setQuantity(1);
 
       try {
-        const res = await fetch(`/api/products/${productId}`);
+        const res = await fetch(`/api/products/${productId}?XTransformPort=3030`);
         const data = await res.json();
         if (cancelled) return;
         if (data.success && data.data) {
@@ -240,7 +240,7 @@ export default function ProductDetailPage() {
     async function loadReviews() {
       setIsLoadingReviews(true);
       try {
-        const res = await fetch(`/api/reviews?productId=${productId}`);
+        const res = await fetch(`/api/reviews?productId=${productId}&XTransformPort=3030`);
         const data = await res.json();
         if (cancelled) return;
         if (data.success && data.data) {
@@ -268,7 +268,7 @@ export default function ProductDetailPage() {
     async function loadRelated() {
       setIsLoadingRelated(true);
       try {
-        const res = await fetch(`/api/products?category=${product.category.slug}&limit=4`);
+        const res = await fetch(`/api/products?category=${product.category.slug}&limit=4&XTransformPort=3030`);
         const data = await res.json();
         if (cancelled) return;
         if (data.success && data.data?.products) {
@@ -401,14 +401,14 @@ export default function ProductDetailPage() {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
       if (isWishlisted) {
-        await fetch('/api/wishlist/remove', {
+        await fetch('/api/wishlist/remove?XTransformPort=3030', {
           method: 'DELETE',
           headers,
           credentials: 'include',
           body: JSON.stringify({ productId: product.id }),
         });
       } else {
-        await fetch('/api/wishlist/add', {
+        await fetch('/api/wishlist/add?XTransformPort=3030', {
           method: 'POST',
           headers,
           credentials: 'include',
@@ -428,7 +428,7 @@ export default function ProductDetailPage() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/reviews', {
+      const res = await fetch('/api/reviews?XTransformPort=3030', {
         method: 'POST',
         headers,
         credentials: 'include',

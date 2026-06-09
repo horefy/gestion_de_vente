@@ -81,7 +81,7 @@ export function OrderDetailPage() {
   useEffect(() => {
     async function loadOrder() {
       try {
-        const res = await fetch(`/api/orders/${pageParams.id}`, {
+        const res = await fetch(`/api/orders/${pageParams.id}?XTransformPort=3030`, {
           credentials: 'include',
           headers: getAuthHeaders(),
         });

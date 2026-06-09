@@ -371,10 +371,10 @@ export default function HomePage() {
     async function loadData() {
       try {
         const [catRes, featRes, prodRes, promoRes] = await Promise.all([
-          fetch('/api/categories').then((r) => r.json()),
-          fetch('/api/products/featured').then((r) => r.json()),
-          fetch('/api/products?limit=8&sort=createdAt&order=desc').then((r) => r.json()),
-          fetch('/api/promotions/active?limit=6').then((r) => r.json()),
+          fetch('/api/categories?XTransformPort=3030').then((r) => r.json()),
+          fetch('/api/products/featured?XTransformPort=3030').then((r) => r.json()),
+          fetch('/api/products?limit=8&sort=createdAt&order=desc&XTransformPort=3030').then((r) => r.json()),
+          fetch('/api/promotions/active?limit=6&XTransformPort=3030').then((r) => r.json()),
         ]);
         if (catRes.success) setCategories(catRes.data);
         if (featRes.success) setFeaturedProducts(featRes.data);
@@ -423,7 +423,7 @@ export default function HomePage() {
         return;
       }
       const token = localStorage.getItem('marketzone_auth_token');
-      fetch('/api/wishlist/add', {
+      fetch('/api/wishlist/add?XTransformPort=3030', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

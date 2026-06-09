@@ -1,8 +1,20 @@
 // API helper for frontend - centralized fetch wrapper
+// Routes all API calls to the Django backend on port 3030 via Caddy gateway
+
+const DJANGO_PORT = '3030';
 const API_BASE = '/api';
 
 interface FetchOptions extends RequestInit {
   body?: any;
+}
+
+/**
+ * Build URL with XTransformPort for Caddy gateway routing.
+ * Appends XTransformPort=3030 to route requests to the Django backend.
+ */
+function buildApiUrl(endpoint: string): string {
+  const separator = endpoint.includes('?') ? '&' : '?';
+  return `${API_BASE}${endpoint}${separator}XTransformPort=${DJANGO_PORT}`;
 }
 
 export async function apiFetch<T = any>(
@@ -11,10 +23,14 @@ export async function apiFetch<T = any>(
 ): Promise<{ success: boolean; data?: T; error?: string }> {
   const { body, ...rest } = options;
 
+  // Get auth token from localStorage to pass as header
+  const token = typeof window !== 'undefined' ? localStorage.getItem('marketzone_auth_token') : null;
+
   const config: RequestInit = {
     ...rest,
     headers: {
       'Content-Type': 'application/json',
+      ...(token ? { 'x-auth-token': token } : {}),
       ...rest.headers,
     },
     credentials: 'include',
@@ -25,7 +41,7 @@ export async function apiFetch<T = any>(
   }
 
   try {
-    const res = await fetch(`${API_BASE}${endpoint}`, config);
+    const res = await fetch(buildApiUrl(endpoint), config);
     const data = await res.json();
     return data;
   } catch (error) {
@@ -99,7 +115,11 @@ export const api = {
   // Notifications
   getNotifications: () => apiFetch('/notifications'),
   markNotificationRead: (id: string) => apiFetch(`/notifications/${id}/read`, { method: 'PUT' }),
+  markAllNotificationsRead: () => apiFetch('/notifications/read-all', { method: 'POST' }),
 
   // Shipping
   getShippingMethods: () => apiFetch('/shipping/methods'),
+
+  // Promotions
+  getActivePromotions: (limit?: number) => apiFetch(`/promotions/active${limit ? `?limit=${limit}` : ''}`),
 };

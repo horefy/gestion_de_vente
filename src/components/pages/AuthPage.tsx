@@ -82,7 +82,7 @@ export default function AuthPage() {
     if (!validateLogin()) return;
     setLoginLoading(true);
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/auth/login?XTransformPort=3030', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -123,7 +123,7 @@ export default function AuthPage() {
     setRegLoading(true);
     try {
       // Create user account (with role)
-      const res = await fetch('/api/auth/register', {
+      const res = await fetch('/api/auth/register?XTransformPort=3030', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
@@ -142,7 +142,7 @@ export default function AuthPage() {
         // If seller, also register the shop
         if (regRole === 'SELLER' && regShopName) {
           try {
-            const sellerRes = await fetch('/api/seller/register', {
+            const sellerRes = await fetch('/api/seller/register?XTransformPort=3030', {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -155,7 +155,7 @@ export default function AuthPage() {
             if (sellerData.success) {
               // Seller profile created - refresh user state to ensure it's up to date
               try {
-                const meRes = await fetch('/api/auth/me', {
+                const meRes = await fetch('/api/auth/me?XTransformPort=3030', {
                   headers: { 'x-auth-token': data.data.token },
                   credentials: 'include',
                 });

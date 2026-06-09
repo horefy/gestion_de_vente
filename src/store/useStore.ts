@@ -85,6 +85,14 @@ const AUTH_TOKEN_KEY = 'marketzone_auth_token';
 const USER_KEY = 'marketzone_user';
 const LANG_KEY = 'marketzone_lang';
 
+// Django backend port - used for XTransformPort routing
+const DJANGO_PORT = '3030';
+
+function djangoUrl(path: string): string {
+  const separator = path.includes('?') ? '&' : '?';
+  return `/api${path}${separator}XTransformPort=${DJANGO_PORT}`;
+}
+
 function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
   return localStorage.getItem(AUTH_TOKEN_KEY);
@@ -255,7 +263,7 @@ export const useStore = create<AppStore>((set, get) => ({
       const headers: Record<string, string> = {};
       headers['x-auth-token'] = token;
 
-      const res = await fetch('/api/auth/me', {
+      const res = await fetch(djangoUrl('/auth/me'), {
         credentials: 'include',
         headers,
       });
@@ -288,7 +296,7 @@ export const useStore = create<AppStore>((set, get) => ({
       headers['x-auth-token'] = token;
     }
     try {
-      await fetch('/api/auth/logout', {
+      await fetch(djangoUrl('/auth/logout'), {
         method: 'POST',
         credentials: 'include',
         headers,
@@ -318,7 +326,7 @@ export const useStore = create<AppStore>((set, get) => ({
       const headers: Record<string, string> = {};
       headers['x-auth-token'] = token;
 
-      const res = await fetch('/api/cart', {
+      const res = await fetch(djangoUrl('/cart'), {
         credentials: 'include',
         headers,
       });
@@ -356,7 +364,7 @@ export const useStore = create<AppStore>((set, get) => ({
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-auth-token': token };
 
-      const res = await fetch('/api/cart/add', {
+      const res = await fetch(djangoUrl('/cart/add'), {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -389,7 +397,7 @@ export const useStore = create<AppStore>((set, get) => ({
       if (!token) return;
       const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-auth-token': token };
 
-      const res = await fetch('/api/cart/update', {
+      const res = await fetch(djangoUrl('/cart/update'), {
         method: 'PUT',
         headers,
         credentials: 'include',
@@ -418,7 +426,7 @@ export const useStore = create<AppStore>((set, get) => ({
       if (!token) return;
       const headers: Record<string, string> = { 'Content-Type': 'application/json', 'x-auth-token': token };
 
-      const res = await fetch(`/api/cart/remove?cartItemId=${cartItemId}`, {
+      const res = await fetch(djangoUrl(`/cart/remove?cartItemId=${cartItemId}`), {
         method: 'DELETE',
         headers,
         credentials: 'include',
@@ -452,7 +460,7 @@ export const useStore = create<AppStore>((set, get) => ({
       const headers: Record<string, string> = {};
       headers['x-auth-token'] = token;
 
-      const res = await fetch('/api/notifications', {
+      const res = await fetch(djangoUrl('/notifications'), {
         credentials: 'include',
         headers,
       });
@@ -475,7 +483,7 @@ export const useStore = create<AppStore>((set, get) => ({
       const headers: Record<string, string> = {};
       headers['x-auth-token'] = token;
 
-      const res = await fetch(`/api/notifications/${id}/read`, {
+      const res = await fetch(djangoUrl(`/notifications/${id}/read`), {
         method: 'PUT',
         credentials: 'include',
         headers,
@@ -500,8 +508,8 @@ export const useStore = create<AppStore>((set, get) => ({
       const headers: Record<string, string> = {};
       headers['x-auth-token'] = token;
 
-      const res = await fetch('/api/notifications/read-all', {
-        method: 'PUT',
+      const res = await fetch(djangoUrl('/notifications/read-all'), {
+        method: 'POST',
         credentials: 'include',
         headers,
       });

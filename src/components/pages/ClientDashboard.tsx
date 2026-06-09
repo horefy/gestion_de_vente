@@ -236,7 +236,7 @@ export default function ClientDashboard() {
   // ============================================
   const fetchOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/orders', {
+      const res = await fetch('/api/orders?XTransformPort=3030', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -249,7 +249,7 @@ export default function ClientDashboard() {
 
   const fetchWishlist = useCallback(async () => {
     try {
-      const res = await fetch('/api/wishlist', {
+      const res = await fetch('/api/wishlist?XTransformPort=3030', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -264,7 +264,7 @@ export default function ClientDashboard() {
 
   const fetchAddresses = useCallback(async () => {
     try {
-      const res = await fetch('/api/addresses', {
+      const res = await fetch('/api/addresses?XTransformPort=3030', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -280,9 +280,9 @@ export default function ClientDashboard() {
     async function loadAll() {
       const headers = getAuthHeaders();
       const [ordersRes, wishlistRes, addressesRes] = await Promise.all([
-        fetch('/api/orders', { credentials: 'include', headers }),
-        fetch('/api/wishlist', { credentials: 'include', headers }),
-        fetch('/api/addresses', { credentials: 'include', headers }),
+        fetch('/api/orders?XTransformPort=3030', { credentials: 'include', headers }),
+        fetch('/api/wishlist?XTransformPort=3030', { credentials: 'include', headers }),
+        fetch('/api/addresses?XTransformPort=3030', { credentials: 'include', headers }),
       ]);
       if (cancelled) return;
       try {
@@ -351,7 +351,7 @@ export default function ClientDashboard() {
   const saveAddress = async () => {
     setSavingAddress(true);
     try {
-      const url = editingAddress ? `/api/addresses/${editingAddress.id}` : '/api/addresses';
+      const url = editingAddress ? `/api/addresses/${editingAddress.id}?XTransformPort=3030` : '/api/addresses?XTransformPort=3030';
       const method = editingAddress ? 'PUT' : 'POST';
       const res = await fetch(url, {
         method,
@@ -372,7 +372,7 @@ export default function ClientDashboard() {
 
   const deleteAddress = async (id: string) => {
     try {
-      const res = await fetch(`/api/addresses/${id}`, {
+      const res = await fetch(`/api/addresses/${id}?XTransformPort=3030`, {
         method: 'DELETE',
         credentials: 'include',
         headers: getAuthHeaders(),
@@ -388,7 +388,7 @@ export default function ClientDashboard() {
   // ============================================
   const removeWishlistItem = async (productId: string) => {
     try {
-      const res = await fetch('/api/wishlist/remove', {
+      const res = await fetch('/api/wishlist/remove?XTransformPort=3030', {
         method: 'DELETE',
         headers: getAuthHeaders(true),
         credentials: 'include',
