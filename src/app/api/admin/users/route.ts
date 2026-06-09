@@ -51,7 +51,6 @@ export async function GET(request: Request) {
             select: {
               orders: true,
               reviews: true,
-              seller: true,
             },
           },
         },
