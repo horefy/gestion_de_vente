@@ -301,7 +301,7 @@ export default function AdminDashboard() {
   // Fetch stats
   const fetchStats = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/stats?XTransformPort=3030', {
+      const res = await fetch('/api/admin/stats', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -313,7 +313,7 @@ export default function AdminDashboard() {
   // Fetch users
   const fetchUsers = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/users?XTransformPort=3030', {
+      const res = await fetch('/api/admin/users', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -325,7 +325,7 @@ export default function AdminDashboard() {
   // Fetch sellers
   const fetchSellers = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/sellers?XTransformPort=3030', {
+      const res = await fetch('/api/admin/sellers', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -337,7 +337,7 @@ export default function AdminDashboard() {
   // Fetch orders
   const fetchOrders = useCallback(async () => {
     try {
-      const res = await fetch('/api/admin/orders?XTransformPort=3030', {
+      const res = await fetch('/api/admin/orders', {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
@@ -349,7 +349,7 @@ export default function AdminDashboard() {
   // Fetch all products
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch('/api/products?limit=50&XTransformPort=3030', { credentials: 'include' });
+      const res = await fetch('/api/products?limit=50', { credentials: 'include' });
       const data = await res.json();
       if (data.success) setProducts(data.data?.products || data.data || []);
     } catch { /* silent */ }
@@ -360,11 +360,11 @@ export default function AdminDashboard() {
     async function loadAll() {
       const authHeaders = getAuthHeaders();
       const [statsRes, usersRes, sellersRes, ordersRes, productsRes] = await Promise.all([
-        fetch('/api/admin/stats?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/admin/users?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/admin/sellers?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/admin/orders?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/products?limit=50&XTransformPort=3030', { credentials: 'include' }),
+        fetch('/api/admin/stats', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/admin/users', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/admin/sellers', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/admin/orders', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/products?limit=50', { credentials: 'include' }),
       ]);
       if (cancelled) return;
       try {
@@ -397,7 +397,7 @@ export default function AdminDashboard() {
   const approveSeller = async (sellerId: string, approved: boolean) => {
     setActionLoading(sellerId);
     try {
-      const res = await fetch(`/api/admin/sellers/${sellerId}/approve?XTransformPort=3030`, {
+      const res = await fetch(`/api/admin/sellers/${sellerId}/approve`, {
         method: 'PUT',
         headers: getAuthHeaders(true),
         credentials: 'include',
@@ -415,7 +415,7 @@ export default function AdminDashboard() {
   const updateOrderStatus = async (orderId: string, status: string) => {
     setActionLoading(orderId);
     try {
-      const res = await fetch(`/api/orders/${orderId}/status?XTransformPort=3030`, {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers: getAuthHeaders(true),
         credentials: 'include',

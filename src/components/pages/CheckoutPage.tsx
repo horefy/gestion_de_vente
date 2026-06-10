@@ -153,7 +153,7 @@ export default function CheckoutPage() {
     setIsLoadingAddresses(true);
     try {
       const token = localStorage.getItem('marketzone_auth_token');
-      const res = await fetch('/api/addresses?XTransformPort=3030', {
+      const res = await fetch('/api/addresses', {
         credentials: 'include',
         headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
       });
@@ -174,7 +174,7 @@ export default function CheckoutPage() {
   const loadShippingMethods = useCallback(async () => {
     setIsLoadingShipping(true);
     try {
-      const res = await fetch('/api/shipping/methods?XTransformPort=3030');
+      const res = await fetch('/api/shipping/methods');
       const data = await res.json();
       if (data.success && data.data) {
         setShippingMethods(data.data);
@@ -256,7 +256,7 @@ export default function CheckoutPage() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/addresses?XTransformPort=3030', {
+      const res = await fetch('/api/addresses', {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -302,7 +302,7 @@ export default function CheckoutPage() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/orders?XTransformPort=3030', {
+      const res = await fetch('/api/orders', {
         method: 'POST',
         headers,
         credentials: 'include',

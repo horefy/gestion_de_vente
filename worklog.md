@@ -60,3 +60,36 @@ Stage Summary:
 - Popover-based UI verified working in browser
 - Lint passes with zero errors
 - Dev server running cleanly
+
+---
+Task ID: 4
+Agent: Main Agent
+Task: Fix JSON.parse error - remove Django XTransformPort routing, restore Next.js API routes
+
+Work Log:
+- Identified root cause: store and all components were routing API calls to non-existent Django backend (port 3030) via XTransformPort query parameter
+- The Caddy gateway was forwarding requests to port 3030 which had no server, returning HTML error pages instead of JSON
+- This caused "JSON.parse: unexpected character at line 1 column 1" in the browser console
+- Replaced `djangoUrl()` function in store with `apiUrl()` that uses Next.js API routes directly (same origin, no port routing)
+- Replaced all `djangoUrl()` calls with `apiUrl()` calls in store
+- Fixed all component files that had hardcoded `?XTransformPort=3030` or `&XTransformPort=3030` in API URLs:
+  - HomePage.tsx (5 occurrences)
+  - AuthPage.tsx (4 occurrences)
+  - SellerDashboard.tsx (16 occurrences)
+  - AdminDashboard.tsx (12 occurrences)
+  - ClientDashboard.tsx (9 occurrences)
+  - ProductDetailPage.tsx (6 occurrences)
+  - SearchPage.tsx (2 occurrences)
+  - CategoryPage.tsx (3 occurrences)
+  - CartPage.tsx (1 occurrence)
+  - CheckoutPage.tsx (4 occurrences)
+  - WishlistPage.tsx (2 occurrences)
+  - OrderDetailPage.tsx (1 occurrence)
+- Verified unused Django lib files (django-api.ts, api-interceptor.ts, api.ts) are not imported anywhere
+- Verified with agent browser: page loads correctly, no JSON.parse errors, categories load, login works
+
+Stage Summary:
+- Root cause: API calls were being routed to non-existent Django backend on port 3030
+- Fix: Removed all XTransformPort=3030 routing, API calls now go directly to Next.js API routes on port 3000
+- Total: ~65 XTransformPort references removed across 12 component files + store
+- Browser verification: zero console errors, page renders correctly, login works

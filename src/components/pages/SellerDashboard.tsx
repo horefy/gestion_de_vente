@@ -392,7 +392,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = {};
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/seller/dashboard?XTransformPort=3030', {
+      const res = await fetch('/api/seller/dashboard', {
         credentials: 'include',
         headers,
       });
@@ -412,7 +412,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = {};
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/seller/products?XTransformPort=3030', {
+      const res = await fetch('/api/seller/products', {
         credentials: 'include',
         headers,
       });
@@ -430,7 +430,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = {};
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/seller/orders?XTransformPort=3030', {
+      const res = await fetch('/api/seller/orders', {
         credentials: 'include',
         headers,
       });
@@ -447,7 +447,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = {};
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/promotions?XTransformPort=3030', {
+      const res = await fetch('/api/promotions', {
         credentials: 'include',
         headers,
       });
@@ -466,10 +466,10 @@ export default function SellerDashboard() {
       const authHeaders: Record<string, string> = {};
       if (token) authHeaders['x-auth-token'] = token;
       const [dashboardRes, productsRes, ordersRes, categoriesRes] = await Promise.all([
-        fetch('/api/seller/dashboard?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/seller/products?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/seller/orders?XTransformPort=3030', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/categories?XTransformPort=3030', { credentials: 'include' }),
+        fetch('/api/seller/dashboard', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/seller/products', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/seller/orders', { credentials: 'include', headers: authHeaders }),
+        fetch('/api/categories', { credentials: 'include' }),
       ]);
       if (cancelled) return;
       try {
@@ -502,7 +502,7 @@ export default function SellerDashboard() {
       try {
         const promoHeaders: Record<string, string> = {};
         if (authHeaders['x-auth-token']) promoHeaders['x-auth-token'] = authHeaders['x-auth-token'];
-        const promoRes = await fetch('/api/promotions?XTransformPort=3030', { credentials: 'include', headers: promoHeaders });
+        const promoRes = await fetch('/api/promotions', { credentials: 'include', headers: promoHeaders });
         const promoData = await promoRes.json();
         if (promoData.success && promoData.data) {
           setPromotions(promoData.data.promotions || []);
@@ -569,7 +569,7 @@ export default function SellerDashboard() {
         isActive: productForm.isActive,
       };
 
-      const url = editingProduct ? `/api/seller/products/${editingProduct.id}?XTransformPort=3030` : '/api/seller/products?XTransformPort=3030';
+      const url = editingProduct ? `/api/seller/products/${editingProduct.id}` : '/api/seller/products';
       const method = editingProduct ? 'PUT' : 'POST';
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -595,7 +595,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch(`/api/seller/products/${product.id}?XTransformPort=3030`, {
+      const res = await fetch(`/api/seller/products/${product.id}`, {
         method: 'PUT',
         headers,
         credentials: 'include',
@@ -611,7 +611,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch(`/api/seller/products/${deletingProduct.id}?XTransformPort=3030`, {
+      const res = await fetch(`/api/seller/products/${deletingProduct.id}`, {
         method: 'DELETE',
         headers,
         credentials: 'include',
@@ -631,7 +631,7 @@ export default function SellerDashboard() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch(`/api/orders/${orderId}/status?XTransformPort=3030`, {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
         method: 'PUT',
         headers,
         credentials: 'include',
@@ -1409,7 +1409,7 @@ export default function SellerDashboard() {
           isActive: promotionForm.isActive,
         };
 
-        const url = editingPromotion ? `/api/promotions/${editingPromotion.id}?XTransformPort=3030` : '/api/promotions?XTransformPort=3030';
+        const url = editingPromotion ? `/api/promotions/${editingPromotion.id}` : '/api/promotions';
         const method = editingPromotion ? 'PUT' : 'POST';
         const token = localStorage.getItem('marketzone_auth_token');
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -1429,7 +1429,7 @@ export default function SellerDashboard() {
         const token = localStorage.getItem('marketzone_auth_token');
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
         if (token) headers['x-auth-token'] = token;
-        const res = await fetch(`/api/promotions/${promo.id}?XTransformPort=3030`, {
+        const res = await fetch(`/api/promotions/${promo.id}`, {
           method: 'PUT', headers, credentials: 'include',
           body: JSON.stringify({ isActive: !promo.isActive }),
         });
@@ -1443,7 +1443,7 @@ export default function SellerDashboard() {
         const token = localStorage.getItem('marketzone_auth_token');
         const headers: Record<string, string> = {};
         if (token) headers['x-auth-token'] = token;
-        const res = await fetch(`/api/promotions/${deletingPromotionId}?XTransformPort=3030`, {
+        const res = await fetch(`/api/promotions/${deletingPromotionId}`, {
           method: 'DELETE', headers, credentials: 'include',
         });
         if (res.ok) fetchPromotions();

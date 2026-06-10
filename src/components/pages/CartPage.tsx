@@ -91,7 +91,7 @@ export default function CartPage() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/coupons/validate?XTransformPort=3030', {
+      const res = await fetch('/api/coupons/validate', {
         method: 'POST',
         headers,
         credentials: 'include',

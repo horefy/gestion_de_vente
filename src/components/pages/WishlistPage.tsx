@@ -38,7 +38,7 @@ export function WishlistPage() {
     async function loadWishlist() {
       try {
         const token = localStorage.getItem('marketzone_auth_token');
-        const res = await fetch('/api/wishlist?XTransformPort=3030', {
+        const res = await fetch('/api/wishlist', {
           credentials: 'include',
           headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
         });
@@ -60,7 +60,7 @@ export function WishlistPage() {
       const token = localStorage.getItem('marketzone_auth_token');
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['x-auth-token'] = token;
-      const res = await fetch('/api/wishlist/remove?XTransformPort=3030', {
+      const res = await fetch('/api/wishlist/remove', {
         method: 'DELETE',
         headers,
         credentials: 'include',

@@ -142,7 +142,7 @@ export default function CategoryPage() {
       const categoryId = pageParams.id || pageParams.slug;
       if (!categoryId) return;
       try {
-        const res = await fetch(`/api/categories/${categoryId}?XTransformPort=3030`).then((r) => r.json());
+        const res = await fetch(`/api/categories/${categoryId}`).then((r) => r.json());
         if (res.success && res.data) {
           setCategory(res.data);
         }
@@ -177,7 +177,7 @@ export default function CategoryPage() {
       if (filters.minPrice) params.set('minPrice', filters.minPrice);
       if (filters.maxPrice) params.set('maxPrice', filters.maxPrice);
 
-      const res = await fetch(`/api/products?${params}&XTransformPort=3030`).then((r) => r.json());
+      const res = await fetch(`/api/products?${params}`).then((r) => r.json());
       if (res.success && res.data) {
         const prods = res.data.products || res.data;
         setProducts(Array.isArray(prods) ? prods : []);
@@ -228,7 +228,7 @@ export default function CategoryPage() {
       navigate('auth');
       return;
     }
-    fetch('/api/wishlist/add?XTransformPort=3030', {
+    fetch('/api/wishlist/add', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',

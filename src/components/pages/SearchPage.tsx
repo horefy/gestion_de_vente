@@ -303,7 +303,7 @@ export default function SearchPage() {
   const loadCategories = useCallback(async () => {
     if (query.trim()) return;
     try {
-      const r = await fetch('/api/categories?XTransformPort=3030');
+      const r = await fetch('/api/categories');
       const res = await r.json();
       if (res.success) {
         setCategories(res.data);
@@ -370,7 +370,7 @@ export default function SearchPage() {
         if (priceRange[0] > 0) params.set('minPrice', String(priceRange[0]));
         if (priceRange[1] < maxPrice) params.set('maxPrice', String(priceRange[1]));
 
-        const res = await fetch(`/api/products?${params.toString()}&XTransformPort=3030`);
+        const res = await fetch(`/api/products?${params.toString()}`);
         const data = await res.json();
 
         if (data.success && data.data) {
