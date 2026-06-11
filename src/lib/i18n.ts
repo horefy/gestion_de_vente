@@ -102,6 +102,12 @@ const translations = {
     'auth.shopNameRequired': 'Nom de boutique requis',
     'auth.termsRequired': 'Vous devez accepter les conditions',
     'auth.somethingWentWrong': 'Une erreur est survenue. Veuillez réessayer.',
+    'auth.googleNotConfigured': 'Connexion Google non configurée',
+    'auth.googleNotConfiguredDesc': 'La connexion Google n\'est pas encore disponible. Veuillez utiliser l\'authentification par e-mail.',
+    'auth.googleSignInFailed': 'Échec de la connexion Google',
+    'auth.googleSignInFailedDesc': 'Impossible de se connecter avec Google. Veuillez réessayer.',
+    'auth.googleNotAvailable': 'Google Sign-In n\'est pas disponible',
+    'auth.googleLoading': 'Chargement de Google...',
 
     // Home
     'home.featured': 'Produits en vedette',
@@ -838,6 +844,12 @@ const translations = {
     'auth.shopNameRequired': 'Shop name is required',
     'auth.termsRequired': 'You must agree to the terms',
     'auth.somethingWentWrong': 'Something went wrong. Please try again.',
+    'auth.googleNotConfigured': 'Google Sign-In not configured',
+    'auth.googleNotConfiguredDesc': 'Google Sign-In is not yet available. Please use email authentication.',
+    'auth.googleSignInFailed': 'Google Sign-In failed',
+    'auth.googleSignInFailedDesc': 'Could not sign in with Google. Please try again.',
+    'auth.googleNotAvailable': 'Google Sign-In is not available',
+    'auth.googleLoading': 'Loading Google...',
 
     // Home
     'home.featured': 'Featured Products',

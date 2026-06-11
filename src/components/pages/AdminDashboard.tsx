@@ -349,7 +349,7 @@ export default function AdminDashboard() {
   // Fetch all products
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch('/api/products?limit=50', { credentials: 'include' });
+      const res = await fetch('/api/products?limit=50&includeInactive=true', { credentials: 'include', headers: authHeaders });
       const data = await res.json();
       if (data.success) setProducts(data.data?.products || data.data || []);
     } catch { /* silent */ }
@@ -364,7 +364,7 @@ export default function AdminDashboard() {
         fetch('/api/admin/users', { credentials: 'include', headers: authHeaders }),
         fetch('/api/admin/sellers', { credentials: 'include', headers: authHeaders }),
         fetch('/api/admin/orders', { credentials: 'include', headers: authHeaders }),
-        fetch('/api/products?limit=50', { credentials: 'include' }),
+        fetch('/api/products?limit=50&includeInactive=true', { credentials: 'include', headers: authHeaders }),
       ]);
       if (cancelled) return;
       try {
@@ -535,7 +535,7 @@ export default function AdminDashboard() {
                   <BarChart data={revenueByDateData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                     <XAxis dataKey="date" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v}€` : `$${v}`} />
+                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v} Ar` : `${v} MGA`} />
                     <Tooltip formatter={(value: number) => fc(value)} />
                     <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} />
                   </BarChart>

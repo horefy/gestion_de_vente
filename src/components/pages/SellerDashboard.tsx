@@ -35,6 +35,11 @@ import {
   AlertTriangle,
   CheckCircle,
   XCircle,
+  ImagePlus,
+  Upload,
+  Link,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -341,13 +346,17 @@ export default function SellerDashboard() {
     comparePrice: '',
     categoryId: '',
     brandId: '',
-    images: '',
+    images: [] as string[],
     tags: '',
     sku: '',
     isFeatured: false,
     isDigital: false,
     isActive: true,
   });
+
+  // Image upload states
+  const [uploadingImages, setUploadingImages] = useState(false);
+  const [imageUrlInput, setImageUrlInput] = useState('');
 
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -519,9 +528,10 @@ export default function SellerDashboard() {
     setEditingProduct(null);
     setProductForm({
       name: '', description: '', shortDesc: '', price: '', comparePrice: '',
-      categoryId: '', brandId: '', images: '', tags: '', sku: '',
+      categoryId: '', brandId: '', images: [], tags: '', sku: '',
       isFeatured: false, isDigital: false, isActive: true,
     });
+    setImageUrlInput('');
     setProductDialogOpen(true);
   };
 
@@ -537,20 +547,75 @@ export default function SellerDashboard() {
       comparePrice: product.comparePrice ? String(product.comparePrice) : '',
       categoryId: product.category?.id || '',
       brandId: '',
-      images: imgs.join('\n'),
+      images: imgs,
       tags: tagsArr.join(', '),
       sku: product.sku || '',
       isFeatured: product.isFeatured,
       isDigital: product.isDigital,
       isActive: product.isActive,
     });
+    setImageUrlInput('');
     setProductDialogOpen(true);
+  };
+
+  // Image upload handler
+  const handleImageUpload = async (files: FileList) => {
+    if (!files || files.length === 0) return;
+    setUploadingImages(true);
+    const token = localStorage.getItem('marketzone_auth_token');
+    const newUrls: string[] = [];
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        const headers: Record<string, string> = {};
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers,
+          body: formData,
+        });
+        const data = await res.json();
+        if (data.success && data.data?.url) {
+          newUrls.push(data.data.url);
+        }
+      } catch { /* silent */ }
+    }
+
+    if (newUrls.length > 0) {
+      setProductForm(f => ({ ...f, images: [...f.images, ...newUrls] }));
+    }
+    setUploadingImages(false);
+  };
+
+  const addImageByUrl = () => {
+    const url = imageUrlInput.trim();
+    if (!url) return;
+    setProductForm(f => ({ ...f, images: [...f.images, url] }));
+    setImageUrlInput('');
+  };
+
+  const removeImage = (index: number) => {
+    setProductForm(f => ({
+      ...f,
+      images: f.images.filter((_, i) => i !== index),
+    }));
+  };
+
+  const moveImage = (index: number, direction: 'up' | 'down') => {
+    const newImages = [...productForm.images];
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= newImages.length) return;
+    [newImages[index], newImages[targetIndex]] = [newImages[targetIndex], newImages[index]];
+    setProductForm(f => ({ ...f, images: newImages }));
   };
 
   const saveProduct = async () => {
     setSavingProduct(true);
     try {
-      const imageUrls = productForm.images.split('\n').map(s => s.trim()).filter(Boolean);
       const tagsArr = productForm.tags.split(',').map(s => s.trim()).filter(Boolean);
 
       const payload = {
@@ -561,7 +626,7 @@ export default function SellerDashboard() {
         comparePrice: productForm.comparePrice || undefined,
         categoryId: productForm.categoryId,
         brandId: productForm.brandId || undefined,
-        images: imageUrls,
+        images: productForm.images,
         tags: tagsArr,
         sku: productForm.sku || undefined,
         isFeatured: productForm.isFeatured,
@@ -760,7 +825,7 @@ export default function SellerDashboard() {
                 <BarChart data={revenueChartData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-                  <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v} €` : `$${v}`} />
+                  <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v} Ar` : `${v} MGA`} />
                   <Tooltip formatter={(value: number) => fmt(value)} />
                   <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} />
                 </BarChart>
@@ -1019,8 +1084,100 @@ export default function SellerDashboard() {
                 <Input value={productForm.sku} onChange={(e) => setProductForm(f => ({ ...f, sku: e.target.value }))} placeholder="SKU-XXXX" />
               </div>
               <div className="sm:col-span-2">
-                <Label className="flex items-center gap-2"><ImageIcon className="size-4" /> {tr('seller.imageUrls')}</Label>
-                <Textarea value={productForm.images} onChange={(e) => setProductForm(f => ({ ...f, images: e.target.value }))} placeholder="https://example.com/image1.jpg" rows={3} />
+                <Label className="flex items-center gap-2 mb-2"><ImageIcon className="size-4" /> {language === 'fr' ? 'Images du produit' : 'Product Images'} *</Label>
+                {/* Image Preview Grid */}
+                <div className="flex flex-wrap gap-3 mb-3">
+                  {productForm.images.map((imgUrl, idx) => (
+                    <div key={idx} className="relative group aspect-square w-24 h-24 rounded-lg overflow-hidden border border-border bg-muted">
+                      <img src={imgUrl} alt={`Product image ${idx + 1}`} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors" />
+                      <div className="absolute top-1 right-1 flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => removeImage(idx)}
+                          className="size-5 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                      <div className="absolute bottom-1 left-1 right-1 flex items-center justify-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button
+                          type="button"
+                          onClick={() => moveImage(idx, 'up')}
+                          disabled={idx === 0}
+                          className="size-5 rounded bg-black/50 text-white flex items-center justify-center hover:bg-black/70 disabled:opacity-30 transition-colors"
+                        >
+                          <ArrowUp className="size-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => moveImage(idx, 'down')}
+                          disabled={idx === productForm.images.length - 1}
+                          className="size-5 rounded bg-black/50 text-white flex items-center justify-center hover:bg-black/70 disabled:opacity-30 transition-colors"
+                        >
+                          <ArrowDown className="size-3" />
+                        </button>
+                      </div>
+                      <div className="absolute top-1 left-1 bg-black/50 text-white text-[10px] px-1 rounded">
+                        {idx + 1}
+                      </div>
+                    </div>
+                  ))}
+                  {/* Add Image Button */}
+                  <label className="aspect-square w-24 h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex flex-col items-center justify-center cursor-pointer transition-colors">
+                    {uploadingImages ? (
+                      <Loader2 className="size-6 text-emerald-600 animate-spin" />
+                    ) : (
+                      <ImagePlus className="size-6 text-muted-foreground group-hover:text-emerald-600" />
+                    )}
+                    <span className="text-[10px] text-muted-foreground mt-1">
+                      {uploadingImages
+                        ? (language === 'fr' ? 'Envoi...' : 'Uploading...')
+                        : (language === 'fr' ? 'Ajouter' : 'Add Image')}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => e.target.files && handleImageUpload(e.target.files)}
+                      disabled={uploadingImages}
+                    />
+                  </label>
+                </div>
+                {/* URL Input */}
+                <div className="space-y-2">
+                  <p className="text-xs text-muted-foreground">
+                    {language === 'fr' ? 'Ou ajouter par URL :' : 'Or add by URL:'}
+                  </p>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Link className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                      <Input
+                        value={imageUrlInput}
+                        onChange={(e) => setImageUrlInput(e.target.value)}
+                        placeholder="https://example.com/image.jpg"
+                        className="pl-8"
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addImageByUrl(); } }}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addImageByUrl}
+                      disabled={!imageUrlInput.trim()}
+                      className="shrink-0"
+                    >
+                      {language === 'fr' ? 'Ajouter' : 'Add'}
+                    </Button>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground mt-2">
+                  {language === 'fr'
+                    ? 'Formats : JPG, PNG, WebP, GIF (max 5Mo par image)'
+                    : 'Formats: JPG, PNG, WebP, GIF (max 5MB per image)'}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <Label className="flex items-center gap-2"><Tag className="size-4" /> {tr('seller.tagsLabel')}</Label>

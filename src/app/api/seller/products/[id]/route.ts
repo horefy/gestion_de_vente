@@ -91,3 +91,57 @@ export async function PUT(
     );
   }
 }
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await getAuthUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    if (user.role !== 'SELLER' && user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden' },
+        { status: 403 }
+      );
+    }
+
+    const { id } = await params;
+
+    const product = await db.product.findUnique({
+      where: { id },
+      include: { seller: true },
+    });
+    if (!product) {
+      return NextResponse.json(
+        { success: false, error: 'Product not found' },
+        { status: 404 }
+      );
+    }
+
+    if (user.role === 'SELLER') {
+      if (product.seller.userId !== user.id) {
+        return NextResponse.json(
+          { success: false, error: 'You can only delete your own products' },
+          { status: 403 }
+        );
+      }
+    }
+
+    await db.product.delete({ where: { id } });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error('Product delete error:', error);
+    return NextResponse.json(
+      { success: false, error: 'Internal server error' },
+      { status: 500 }
+    );
+  }
+}

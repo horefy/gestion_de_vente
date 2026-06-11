@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAuthUserFromRequest } from '@/lib/auth';
 
 export async function GET(request: Request) {
   try {
@@ -13,7 +14,12 @@ export async function GET(request: Request) {
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '12');
 
-    const where: any = { isActive: true };
+    // Allow admins/sellers to see inactive products via includeInactive param
+    const includeInactive = searchParams.get('includeInactive') === 'true';
+    const user = await getAuthUserFromRequest(request);
+    const canSeeInactive = includeInactive && user && (user.role === 'ADMIN' || user.role === 'SELLER');
+
+    const where: any = canSeeInactive ? {} : { isActive: true };
 
     if (category) {
       where.category = { slug: category };

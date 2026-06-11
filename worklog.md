@@ -93,3 +93,41 @@ Stage Summary:
 - Fix: Removed all XTransformPort=3030 routing, API calls now go directly to Next.js API routes on port 3000
 - Total: ~65 XTransformPort references removed across 12 component files + store
 - Browser verification: zero console errors, page renders correctly, login works
+
+---
+Task ID: 5
+Agent: Main Agent
+Task: Complete maintenance - Google Auth, Image Upload, Bug Fixes, Production Readiness
+
+Work Log:
+- Full audit of project codebase identifying 15 issues (4 critical, 11 medium)
+- Added DELETE handler for /api/seller/products/[id] (was missing, causing 405 errors)
+- Implemented Google OAuth authentication flow:
+  - Created /api/auth/google/route.ts (verifies Google ID tokens, creates/finds users, links accounts)
+  - Created /api/auth/google/config/route.ts (returns Google Client ID if configured)
+  - Created /src/types/google-identity.d.ts (TypeScript declarations for Google Identity Services)
+  - Updated AuthPage.tsx with functional Google Sign-In using One Tap flow
+  - Added i18n translations for Google auth messages (FR + EN)
+  - Installed google-auth-library package
+- Implemented product image upload feature:
+  - Created /api/upload/route.ts (file upload with validation: type, size, auth)
+  - Created /public/uploads/products/ directory
+  - Replaced textarea URL input with full image upload UI in SellerDashboard:
+    - Image preview grid with thumbnails and delete/reorder buttons
+    - File upload via hidden input type="file" with loading states
+    - URL input as secondary option
+    - Format hint text (JPG, PNG, WebP, GIF, max 5MB)
+  - Changed productForm.images from string to string[]
+- Fixed currency format in charts: € → Ar, $ → MGA (SellerDashboard + AdminDashboard)
+- Fixed admin products view to include inactive products (includeInactive=true parameter)
+- Added includeInactive support to /api/products route (admin/seller only)
+- Fixed query logging to only run in development mode (was logging in production)
+- Verified all changes with API testing and agent browser
+
+Stage Summary:
+- Google OAuth fully functional (requires GOOGLE_CLIENT_ID env var to activate)
+- Image upload system complete with file selection, preview, and URL fallback
+- Product DELETE API now works correctly
+- Admin can see all products including inactive ones
+- Currency consistently shows Ariary (Ar/MGA) throughout the app
+- No console errors, homepage verified working by VLM analysis
