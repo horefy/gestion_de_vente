@@ -33,7 +33,7 @@ export default function ProductCard({
   onAddToCart,
   onAddToWishlist,
 }: ProductCardProps) {
-  const { navigate, language, addToCart } = useStore();
+  const { navigate, language, addToCart, user } = useStore();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isImageLoaded, setIsImageLoaded] = useState(false);
   const [isAddingToCart, setIsAddingToCart] = useState(false);
@@ -75,7 +75,7 @@ export default function ProductCard({
       if (success) {
         setJustAdded(true);
         onAddToCart?.();
-        toast.success(t('product.addedToCart', language));
+        toast.success(t('toast.addedToCart', language));
         setTimeout(() => setJustAdded(false), 2000);
       } else {
         toast.error(t('common.error', language));
@@ -191,7 +191,8 @@ export default function ProductCard({
         <Button
           onClick={handleAddToCart}
           disabled={!product.isActive || isAddingToCart}
-          className={`w-full h-9 text-sm gap-2 mt-1 transition-all ${
+          aria-label={`${t('product.addToCart', language)} - ${product.name}`}
+          className={`w-full h-11 text-sm gap-2 mt-1 transition-all ${
             justAdded
               ? 'bg-green-600 hover:bg-green-600 text-white'
               : 'bg-emerald-600 hover:bg-emerald-700 text-white'

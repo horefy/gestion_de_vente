@@ -1,0 +1,742 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Input } from '@/components/ui/input';
+     8→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+     9→import { Badge } from '@/components/ui/badge';
+    10→import { Checkbox } from '@/components/ui/checkbox';
+    11→import { Separator } from '@/components/ui/separator';
+    12→import { Switch } from '@/components/ui/switch';
+    13→import { Slider } from '@/components/ui/slider';
+    14→import {
+    15→  Select,
+    16→  SelectContent,
+    17→  SelectItem,
+    18→  SelectTrigger,
+    19→  SelectValue,
+    20→} from '@/components/ui/select';
+    21→import {
+    22→  Sheet,
+    23→  SheetContent,
+    24→  SheetHeader,
+    25→  SheetTitle,
+    26→  SheetTrigger,
+    27→} from '@/components/ui/sheet';
+    28→import {
+    29→  Breadcrumb,
+    30→  BreadcrumbItem,
+    31→  BreadcrumbLink,
+    32→  BreadcrumbList,
+    33→  BreadcrumbPage,
+    34→  BreadcrumbSeparator,
+    35→} from '@/components/ui/breadcrumb';
+    36→import ProductCard from '@/components/shared/ProductCard';
+    37→import { ProductGridSkeleton } from '@/components/shared/LoadingSkeleton';
+    38→import StarRating from '@/components/shared/StarRating';
+    39→import {
+    40→  SlidersHorizontal,
+    41→  ChevronLeft,
+    42→  ChevronRight,
+    43→  Home,
+    44→  X,
+    45→  Package,
+    46→  Star,
+    47→  LayoutGrid,
+    48→  List,
+    49→  FolderOpen,
+    50→  Tag,
+    51→  Sparkles,
+    52→  ChevronRight as ChevronRightIcon,
+    53→} from 'lucide-react';
+    54→
+    55→interface Filters {
+    56→  minPrice: string;
+    57→  maxPrice: string;
+    58→  brands: string[];
+    59→  rating: number;
+    60→  inStock: boolean;
+    61→}
+    62→
+    63→// Category icon mapping based on category name keywords
+    64→const CATEGORY_ICONS: Record<string, string> = {
+    65→  'electronique': '💻',
+    66→  'electronics': '💻',
+    67→  'mode': '👗',
+    68→  'fashion': '👗',
+    69→  'maison': '🏠',
+    70→  'home': '🏠',
+    71→  'jardin': '🌿',
+    72→  'garden': '🌿',
+    73→  'sport': '⚽',
+    74→  'sports': '⚽',
+    75→  'livre': '📚',
+    76→  'book': '📚',
+    77→  'beaute': '💄',
+    78→  'beauty': '💄',
+    79→  'auto': '🚗',
+    80→  'automotive': '🚗',
+    81→  'jouet': '🧸',
+    82→  'toy': '🧸',
+    83→  'toys': '🧸',
+    84→  'jeux': '🎮',
+    85→  'games': '🎮',
+    86→  'alimentation': '🍎',
+    87→  'food': '🍎',
+    88→  'sante': '🏥',
+    89→  'health': '🏥',
+    90→  'informatique': '🖥️',
+    91→  'computer': '🖥️',
+    92→  'telephone': '📱',
+    93→  'phone': '📱',
+    94→  'mobile': '📱',
+    95→};
+    96→
+    97→function getCategoryIcon(name: string): string {
+    98→  const lower = name.toLowerCase();
+    99→  for (const [keyword, icon] of Object.entries(CATEGORY_ICONS)) {
+   100→    if (lower.includes(keyword)) return icon;
+   101→  }
+   102→  return '📦';
+   103→}
+   104→
+   105→export default function CategoryPage() {
+   106→  const { pageParams, navigate, language } = useStore();
+   107→  const lang = language;
+   108→
+   109→  const [category, setCategory] = useState<any>(null);
+   110→  const [products, setProducts] = useState<any[]>([]);
+   111→  const [pagination, setPagination] = useState({
+   112→    page: 1,
+   113→    limit: 12,
+   114→    total: 0,
+   115→    totalPages: 0,
+   116→  });
+   117→  const [isLoading, setIsLoading] = useState(true);
+   118→  const [sortBy, setSortBy] = useState('newest');
+   119→  const [page, setPage] = useState(1);
+   120→  const [filters, setFilters] = useState<Filters>({
+   121→    minPrice: '',
+   122→    maxPrice: '',
+   123→    brands: [],
+   124→    rating: 0,
+   125→    inStock: false,
+   126→  });
+   127→  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+   128→  const [availableBrands, setAvailableBrands] = useState<any[]>([]);
+   129→
+   130→  const SORT_OPTIONS = [
+   131→    { value: 'newest', label: t('category.sortNewest', lang), sort: 'createdAt', order: 'desc' },
+   132→    { value: 'price-low', label: t('category.sortPriceAsc', lang), sort: 'price', order: 'asc' },
+   133→    { value: 'price-high', label: t('category.sortPriceDesc', lang), sort: 'price', order: 'desc' },
+   134→    { value: 'rating', label: t('category.sortPopular', lang), sort: 'rating', order: 'desc' },
+   135→    { value: 'best-selling', label: lang === 'fr' ? 'Meilleures ventes' : 'Best Selling', sort: 'salesCount', order: 'desc' },
+   136→    { value: 'name-asc', label: lang === 'fr' ? 'Nom : A-Z' : 'Name: A-Z', sort: 'name', order: 'asc' },
+   137→  ];
+   138→
+   139→  // Load category info
+   140→  useEffect(() => {
+   141→    async function loadCategory() {
+   142→      const categoryId = pageParams.id || pageParams.slug;
+   143→      if (!categoryId) return;
+   144→      try {
+   145→        const res = await fetch(`/api/categories/${categoryId}`).then((r) => r.json());
+   146→        if (res.success && res.data) {
+   147→          setCategory(res.data);
+   148→        }
+   149→      } catch (error) {
+   150→        console.error('Failed to load category:', error);
+   151→      }
+   152→    }
+   153→    loadCategory();
+   154→  }, [pageParams.id, pageParams.slug]);
+   155→
+   156→  // Load products
+   157→  const loadProducts = useCallback(async () => {
+   158→    setIsLoading(true);
+   159→    try {
+   160→      const params = new URLSearchParams();
+   161→
+   162→      // Use category slug for the API filter
+   163→      if (category?.slug) {
+   164→        params.set('category', category.slug);
+   165→      }
+   166→
+   167→      // Sort
+   168→      const sortOption = SORT_OPTIONS.find((o) => o.value === sortBy) || SORT_OPTIONS[0];
+   169→      params.set('sort', sortOption.sort);
+   170→      params.set('order', sortOption.order);
+   171→
+   172→      // Pagination
+   173→      params.set('page', String(page));
+   174→      params.set('limit', '12');
+   175→
+   176→      // Price filters
+   177→      if (filters.minPrice) params.set('minPrice', filters.minPrice);
+   178→      if (filters.maxPrice) params.set('maxPrice', filters.maxPrice);
+   179→
+   180→      const res = await fetch(`/api/products?${params}`).then((r) => r.json());
+   181→      if (res.success && res.data) {
+   182→        const prods = res.data.products || res.data;
+   183→        setProducts(Array.isArray(prods) ? prods : []);
+   184→
+   185→        if (res.data.pagination) {
+   186→          setPagination(res.data.pagination);
+   187→        }
+   188→
+   189→        // Extract unique brands from products
+   190→        const brands = new Map<string, string>();
+   191→        prods.forEach((p: any) => {
+   192→          if (p.brand?.id && p.brand?.name) {
+   193→            brands.set(p.brand.id, p.brand.name);
+   194→          }
+   195→        });
+   196→        if (brands.size > 0) {
+   197→          setAvailableBrands(
+   198→            Array.from(brands.entries()).map(([id, name]) => ({ id, name }))
+   199→          );
+   200→        }
+   201→      }
+   202→    } catch (error) {
+   203→      console.error('Failed to load products:', error);
+   204→    } finally {
+   205→      setIsLoading(false);
+   206→    }
+   207→  }, [category, sortBy, page, filters.minPrice, filters.maxPrice]);
+   208→
+   209→  useEffect(() => {
+   210→    if (category) {
+   211→      loadProducts();
+   212→    }
+   213→  }, [category, loadProducts]);
+   214→
+   215→  // Reset page when filters change
+   216→  useEffect(() => {
+   217→    setPage(1);
+   218→  }, [sortBy, filters]);
+   219→
+   220→  const handleAddToCart = (product: any) => {
+   221→    const { addToCart } = useStore.getState();
+   222→    addToCart(product.id);
+   223→  };
+   224→
+   225→  const handleAddToWishlist = (product: any) => {
+   226→    const { user } = useStore.getState();
+   227→    if (!user) {
+   228→      navigate('auth');
+   229→      return;
+   230→    }
+   231→    fetch('/api/wishlist/add', {
+   232→      method: 'POST',
+   233→      headers: { 'Content-Type': 'application/json' },
+   234→      credentials: 'include',
+   235→      body: JSON.stringify({ productId: product.id }),
+   236→    });
+   237→  };
+   238→
+   239→  const toggleBrand = (brandId: string) => {
+   240→    setFilters((prev) => ({
+   241→      ...prev,
+   242→      brands: prev.brands.includes(brandId)
+   243→        ? prev.brands.filter((b) => b !== brandId)
+   244→        : [...prev.brands, brandId],
+   245→    }));
+   246→  };
+   247→
+   248→  const clearFilters = () => {
+   249→    setFilters({
+   250→      minPrice: '',
+   251→      maxPrice: '',
+   252→      brands: [],
+   253→      rating: 0,
+   254→      inStock: false,
+   255→    });
+   256→    setSortBy('newest');
+   257→    setPage(1);
+   258→  };
+   259→
+   260→  const hasActiveFilters =
+   261→    filters.minPrice ||
+   262→    filters.maxPrice ||
+   263→    filters.brands.length > 0 ||
+   264→    filters.rating > 0 ||
+   265→    filters.inStock;
+   266→
+   267→  const FilterSidebar = () => (
+   268→    <div className="space-y-6">
+   269→      {/* Price Range */}
+   270→      <div>
+   271→        <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.priceRange', lang)}</h4>
+   272→        <div className="flex items-center gap-2">
+   273→          <Input
+   274→            type="number"
+   275→            placeholder={t('category.min', lang)}
+   276→            value={filters.minPrice}
+   277→            onChange={(e) => setFilters((prev) => ({ ...prev, minPrice: e.target.value }))}
+   278→            className="h-9 text-sm"
+   279→          />
+   280→          <span className="text-muted-foreground text-xs">{t('category.to', lang)}</span>
+   281→          <Input
+   282→            type="number"
+   283→            placeholder={t('category.max', lang)}
+   284→            value={filters.maxPrice}
+   285→            onChange={(e) => setFilters((prev) => ({ ...prev, maxPrice: e.target.value }))}
+   286→            className="h-9 text-sm"
+   287→          />
+   288→        </div>
+   289→      </div>
+   290→
+   291→      <Separator />
+   292→
+   293→      {/* Brand Filter */}
+   294→      {availableBrands.length > 0 && (
+   295→        <>
+   296→          <div>
+   297→            <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.brand', lang)}</h4>
+   298→            <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+   299→              {availableBrands.map((brand) => (
+   300→                <label
+   301→                  key={brand.id}
+   302→                  className="flex items-center gap-2 cursor-pointer group"
+   303→                >
+   304→                  <Checkbox
+   305→                    checked={filters.brands.includes(brand.id)}
+   306→                    onCheckedChange={() => toggleBrand(brand.id)}
+   307→                    className="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+   308→                  />
+   309→                  <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">
+   310→                    {brand.name}
+   311→                  </span>
+   312→                </label>
+   313→              ))}
+   314→            </div>
+   315→          </div>
+   316→          <Separator />
+   317→        </>
+   318→      )}
+   319→
+   320→      {/* Rating Filter */}
+   321→      <div>
+   322→        <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.rating', lang)}</h4>
+   323→        <div className="space-y-2">
+   324→          {[4, 3, 2, 1].map((rating) => (
+   325→            <button
+   326→              key={rating}
+   327→              onClick={() =>
+   328→                setFilters((prev) => ({
+   329→                  ...prev,
+   330→                  rating: prev.rating === rating ? 0 : rating,
+   331→                }))
+   332→              }
+   333→              className={`flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-sm transition-colors ${
+   334→                filters.rating === rating
+   335→                  ? 'bg-emerald-50 text-emerald-700'
+   336→                  : 'hover:bg-muted text-muted-foreground'
+   337→              }`}
+   338→            >
+   339→              <div className="flex items-center">
+   340→                {Array.from({ length: 5 }).map((_, i) => (
+   341→                  <Star
+   342→                    key={i}
+   343→                    className={`size-3.5 ${
+   344→                      i < rating
+   345→                        ? 'fill-yellow-400 text-yellow-400'
+   346→                        : 'text-muted-foreground/30'
+   347→                    }`}
+   348→                  />
+   349→                ))}
+   350→              </div>
+   351→              <span>{t('category.upTo', lang)}</span>
+   352→            </button>
+   353→          ))}
+   354→        </div>
+   355→      </div>
+   356→
+   357→      <Separator />
+   358→
+   359→      {/* Availability Toggle */}
+   360→      <div>
+   361→        <h4 className="font-semibold text-foreground mb-3 text-sm">{t('category.availability', lang)}</h4>
+   362→        <div className="flex items-center justify-between">
+   363→          <span className="text-sm text-muted-foreground">{t('category.inStockOnly', lang)}</span>
+   364→          <Switch
+   365→            checked={filters.inStock}
+   366→            onCheckedChange={(checked) =>
+   367→              setFilters((prev) => ({ ...prev, inStock: checked as boolean }))
+   368→            }
+   369→            className="data-[state=checked]:bg-emerald-600"
+   370→          />
+   371→        </div>
+   372→      </div>
+   373→
+   374→      <Separator />
+   375→
+   376→      {/* Clear Filters */}
+   377→      {hasActiveFilters && (
+   378→        <Button
+   379→          variant="outline"
+   380→          onClick={clearFilters}
+   381→          className="w-full text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+   382→        >
+   383→          <X className="size-4 mr-1" />
+   384→          {t('category.clearAllFilters', lang)}
+   385→        </Button>
+   386→      )}
+   387→    </div>
+   388→  );
+   389→
+   390→  const renderPagination = () => {
+   391→    if (pagination.totalPages <= 1) return null;
+   392→
+   393→    const pages: (number | string)[] = [];
+   394→    const totalPages = pagination.totalPages;
+   395→    const currentPage = pagination.page;
+   396→
+   397→    if (totalPages <= 7) {
+   398→      for (let i = 1; i <= totalPages; i++) pages.push(i);
+   399→    } else {
+   400→      pages.push(1);
+   401→      if (currentPage > 3) pages.push('...');
+   402→      for (
+   403→        let i = Math.max(2, currentPage - 1);
+   404→        i <= Math.min(totalPages - 1, currentPage + 1);
+   405→        i++
+   406→      ) {
+   407→        pages.push(i);
+   408→      }
+   409→      if (currentPage < totalPages - 2) pages.push('...');
+   410→      pages.push(totalPages);
+   411→    }
+   412→
+   413→    return (
+   414→      <div className="flex items-center justify-center gap-1 mt-8">
+   415→        <Button
+   416→          variant="outline"
+   417→          size="sm"
+   418→          onClick={() => setPage((p) => Math.max(1, p - 1))}
+   419→          disabled={currentPage === 1}
+   420→          className="h-9 w-9 p-0"
+   421→        >
+   422→          <ChevronLeft className="size-4" />
+   423→        </Button>
+   424→        {pages.map((p, i) =>
+   425→          typeof p === 'string' ? (
+   426→            <span key={`dots-${i}`} className="px-2 text-muted-foreground">
+   427→              ...
+   428→            </span>
+   429→          ) : (
+   430→            <Button
+   431→              key={p}
+   432→              variant={currentPage === p ? 'default' : 'outline'}
+   433→              size="sm"
+   434→              onClick={() => setPage(p)}
+   435→              className={`h-9 w-9 p-0 ${
+   436→                currentPage === p
+   437→                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+   438→                  : ''
+   439→              }`}
+   440→            >
+   441→              {p}
+   442→            </Button>
+   443→          )
+   444→        )}
+   445→        <Button
+   446→          variant="outline"
+   447→          size="sm"
+   448→          onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+   449→          disabled={currentPage === totalPages}
+   450→          className="h-9 w-9 p-0"
+   451→        >
+   452→          <ChevronRight className="size-4" />
+   453→        </Button>
+   454→      </div>
+   455→    );
+   456→  };
+   457→
+   458→  // Subcategory button renderer with icons
+   459→  const renderSubcategoryButton = (sub: any) => {
+   460→    const icon = sub.icon || getCategoryIcon(sub.name);
+   461→    return (
+   462→      <button
+   463→        key={sub.id}
+   464→        onClick={() => navigate('category', { id: sub.id, slug: sub.slug })}
+   465→        className="group flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-emerald-200 bg-card text-sm font-medium text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 hover:shadow-sm transition-all duration-200"
+   466→      >
+   467→        <span className="text-lg">{icon}</span>
+   468→        <span className="group-hover:text-emerald-800 transition-colors">{sub.name}</span>
+   469→        <ChevronRightIcon className="size-3.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-emerald-500" />
+   470→      </button>
+   471→    );
+   472→  };
+   473→
+   474→  return (
+   475→    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
+   476→      {/* Breadcrumb */}
+   477→      <Breadcrumb className="mb-4">
+   478→        <BreadcrumbList>
+   479→          <BreadcrumbItem>
+   480→            <BreadcrumbLink
+   481→              className="cursor-pointer text-muted-foreground hover:text-emerald-600"
+   482→              onClick={() => navigate('home')}
+   483→            >
+   484→              <Home className="size-3.5" />
+   485→            </BreadcrumbLink>
+   486→          </BreadcrumbItem>
+   487→          <BreadcrumbSeparator />
+   488→          <BreadcrumbItem>
+   489→            <BreadcrumbLink
+   490→              className="cursor-pointer text-muted-foreground hover:text-emerald-600"
+   491→              onClick={() => navigate('search', { q: '' })}
+   492→            >
+   493→              {t('category.allProducts', lang)}
+   494→            </BreadcrumbLink>
+   495→          </BreadcrumbItem>
+   496→          {category && (
+   497→            <>
+   498→              <BreadcrumbSeparator />
+   499→              <BreadcrumbItem>
+   500→                <BreadcrumbPage className="text-emerald-600 font-medium">
+   501→                  {category.name}
+   502→                </BreadcrumbPage>
+   503→              </BreadcrumbItem>
+   504→            </>
+   505→          )}
+   506→        </BreadcrumbList>
+   507→      </Breadcrumb>
+   508→
+   509→      {/* Category Header */}
+   510→      {category && (
+   511→        <div className="mb-6 md:mb-8">
+   512→          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+   513→            <div>
+   514→              <h1 className="text-2xl md:text-3xl font-bold text-foreground">
+   515→                {category.name}
+   516→              </h1>
+   517→              {category.description && (
+   518→                <p className="text-muted-foreground mt-1 text-sm md:text-base max-w-2xl">
+   519→                  {category.description}
+   520→                </p>
+   521→              )}
+   522→            </div>
+   523→            <div className="flex items-center gap-2">
+   524→              {/* Active filter badges */}
+   525→              {hasActiveFilters && (
+   526→                <Badge
+   527→                  variant="secondary"
+   528→                  className="bg-emerald-50 text-emerald-700 border-emerald-200 gap-1"
+   529→                >
+   530→                  <SlidersHorizontal className="size-3" />
+   531→                  {t('category.filtersActive', lang)}
+   532→                </Badge>
+   533→              )}
+   534→              <Badge variant="outline" className="text-muted-foreground">
+   535→                {pagination.total} {pagination.total === 1 ? t('category.product', lang) : t('category.products', lang)}
+   536→              </Badge>
+   537→            </div>
+   538→          </div>
+   539→
+   540→          {/* Subcategories with icons */}
+   541→          {category.subCategories && category.subCategories.length > 0 && (
+   542→            <div className="flex flex-wrap gap-2 mt-4">
+   543→              {category.subCategories.map((sub: any) => renderSubcategoryButton(sub))}
+   544→            </div>
+   545→          )}
+   546→          {category.children && category.children.length > 0 && (
+   547→            <div className="flex flex-wrap gap-2 mt-4">
+   548→              {category.children.map((child: any) => renderSubcategoryButton(child))}
+   549→            </div>
+   550→          )}
+   551→        </div>
+   552→      )}
+   553→
+   554→      {/* Main Content Layout */}
+   555→      <div className="flex gap-6 lg:gap-8">
+   556→        {/* Desktop Sidebar Filters */}
+   557→        <aside className="hidden lg:block w-64 shrink-0">
+   558→          <Card className="sticky top-24">
+   559→            <CardHeader className="pb-4">
+   560→              <CardTitle className="flex items-center gap-2 text-base">
+   561→                <SlidersHorizontal className="size-4 text-emerald-600" />
+   562→                {t('category.filters', lang)}
+   563→              </CardTitle>
+   564→            </CardHeader>
+   565→            <CardContent className="pt-0">
+   566→              <FilterSidebar />
+   567→            </CardContent>
+   568→          </Card>
+   569→        </aside>
+   570→
+   571→        {/* Product Grid Area */}
+   572→        <div className="flex-1 min-w-0">
+   573→          {/* Sort & View Bar */}
+   574→          <div className="flex items-center justify-between gap-4 mb-6 bg-muted/30 rounded-lg p-3">
+   575→            {/* Mobile Filter Button */}
+   576→            <Sheet open={isMobileFilterOpen} onOpenChange={setIsMobileFilterOpen}>
+   577→              <SheetTrigger asChild>
+   578→                <Button
+   579→                  variant="outline"
+   580→                  size="sm"
+   581→                  className="lg:hidden gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+   582→                >
+   583→                  <SlidersHorizontal className="size-4" />
+   584→                  {t('category.filters', lang)}
+   585→                  {hasActiveFilters && (
+   586→                    <Badge className="size-5 p-0 flex items-center justify-center bg-emerald-600 text-white text-[10px] border-0 rounded-full">
+   587→                      !
+   588→                    </Badge>
+   589→                  )}
+   590→                </Button>
+   591→              </SheetTrigger>
+   592→              <SheetContent side="left" className="w-80 overflow-y-auto">
+   593→                <SheetHeader>
+   594→                  <SheetTitle className="flex items-center gap-2">
+   595→                    <SlidersHorizontal className="size-4 text-emerald-600" />
+   596→                    {t('category.filters', lang)}
+   597→                  </SheetTitle>
+   598→                </SheetHeader>
+   599→                <div className="px-4 pb-4 mt-4">
+   600→                  <FilterSidebar />
+   601→                </div>
+   602→              </SheetContent>
+   603→            </Sheet>
+   604→
+   605→            {/* Sort Select */}
+   606→            <div className="flex items-center gap-2 ml-auto">
+   607→              <span className="text-sm text-muted-foreground hidden sm:inline">{t('category.sortBy', lang)}</span>
+   608→              <Select value={sortBy} onValueChange={setSortBy}>
+   609→                <SelectTrigger className="w-[180px] h-9 text-sm">
+   610→                  <SelectValue placeholder={t('category.sort', lang)} />
+   611→                </SelectTrigger>
+   612→                <SelectContent>
+   613→                  {SORT_OPTIONS.map((option) => (
+   614→                    <SelectItem key={option.value} value={option.value}>
+   615→                      {option.label}
+   616→                    </SelectItem>
+   617→                  ))}
+   618→                </SelectContent>
+   619→              </Select>
+   620→            </div>
+   621→          </div>
+   622→
+   623→          {/* Active Filter Tags */}
+   624→          {hasActiveFilters && (
+   625→            <div className="flex flex-wrap gap-2 mb-4">
+   626→              {filters.minPrice && (
+   627→                <Badge
+   628→                  variant="secondary"
+   629→                  className="gap-1 cursor-pointer hover:bg-destructive/10"
+   630→                  onClick={() => setFilters((p) => ({ ...p, minPrice: '' }))}
+   631→                >
+   632→                  {t('category.min', lang)}: ${filters.minPrice}
+   633→                  <X className="size-3" />
+   634→                </Badge>
+   635→              )}
+   636→              {filters.maxPrice && (
+   637→                <Badge
+   638→                  variant="secondary"
+   639→                  className="gap-1 cursor-pointer hover:bg-destructive/10"
+   640→                  onClick={() => setFilters((p) => ({ ...p, maxPrice: '' }))}
+   641→                >
+   642→                  {t('category.max', lang)}: ${filters.maxPrice}
+   643→                  <X className="size-3" />
+   644→                </Badge>
+   645→              )}
+   646→              {filters.rating > 0 && (
+   647→                <Badge
+   648→                  variant="secondary"
+   649→                  className="gap-1 cursor-pointer hover:bg-destructive/10"
+   650→                  onClick={() => setFilters((p) => ({ ...p, rating: 0 }))}
+   651→                >
+   652→                  {filters.rating}+ ⭐
+   653→                  <X className="size-3" />
+   654→                </Badge>
+   655→              )}
+   656→              {filters.inStock && (
+   657→                <Badge
+   658→                  variant="secondary"
+   659→                  className="gap-1 cursor-pointer hover:bg-destructive/10"
+   660→                  onClick={() => setFilters((p) => ({ ...p, inStock: false }))}
+   661→                >
+   662→                  {t('category.inStockOnly', lang)}
+   663→                  <X className="size-3" />
+   664→                </Badge>
+   665→              )}
+   666→              <Button
+   667→                variant="ghost"
+   668→                size="sm"
+   669→                onClick={clearFilters}
+   670→                className="h-6 text-xs text-destructive hover:text-destructive"
+   671→              >
+   672→                {t('category.clearAllFilters', lang)}
+   673→              </Button>
+   674→            </div>
+   675→          )}
+   676→
+   677→          {/* Products Grid */}
+   678→          {isLoading ? (
+   679→            <ProductGridSkeleton count={12} />
+   680→          ) : products.length > 0 ? (
+   681→            <>
+   682→              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-5">
+   683→                {products.map((product: any) => (
+   684→                  <ProductCard
+   685→                    key={product.id}
+   686→                    product={{
+   687→                      id: product.id,
+   688→                      name: product.name,
+   689→                      slug: product.slug,
+   690→                      price: product.price,
+   691→                      comparePrice: product.comparePrice,
+   692→                      images: product.images,
+   693→                      rating: product.rating,
+   694→                      reviewCount: product.reviewCount,
+   695→                      seller: product.seller,
+   696→                      category: product.category,
+   697→                      isActive: product.isActive,
+   698→                    }}
+   699→                    onAddToCart={() => handleAddToCart(product)}
+   700→                    onAddToWishlist={() => handleAddToWishlist(product)}
+   701→                  />
+   702→                ))}
+   703→              </div>
+   704→
+   705→              {/* Pagination */}
+   706→              {renderPagination()}
+   707→
+   708→              {/* Results Info */}
+   709→              <p className="text-center text-sm text-muted-foreground mt-4">
+   710→                {t('category.showing', lang)} {(pagination.page - 1) * pagination.limit + 1}-
+   711→                {Math.min(pagination.page * pagination.limit, pagination.total)} {t('category.of', lang)}{' '}
+   712→                {pagination.total} {t('category.products', lang).toLowerCase()}
+   713→              </p>
+   714→            </>
+   715→          ) : (
+   716→            <div className="flex flex-col items-center justify-center py-16 text-center">
+   717→              <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center mb-4">
+   718→                <Package className="size-10 text-muted-foreground/50" />
+   719→              </div>
+   720→              <h3 className="font-semibold text-foreground text-lg mb-1">{t('category.noProductsFound', lang)}</h3>
+   721→              <p className="text-muted-foreground text-sm max-w-sm">
+   722→                {hasActiveFilters
+   723→                  ? t('category.noProductsFilters', lang)
+   724→                  : t('category.noProductsYet', lang)}
+   725→              </p>
+   726→              {hasActiveFilters && (
+   727→                <Button
+   728→                  variant="outline"
+   729→                  onClick={clearFilters}
+   730→                  className="mt-4 border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+   731→                >
+   732→                  {t('category.clearFilters', lang)}
+   733→                </Button>
+   734→              )}
+   735→            </div>
+   736→          )}
+   737→        </div>
+   738→      </div>
+   739→    </div>
+   740→  );
+   741→}
+   742→

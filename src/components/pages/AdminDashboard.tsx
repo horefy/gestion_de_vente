@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from 'sonner';
 import {
   LayoutDashboard,
   Users,
@@ -406,8 +408,13 @@ export default function AdminDashboard() {
       if (res.ok) {
         fetchSellers();
         fetchStats();
+        toast.success(approved ? t('toast.sellerApproved', language) : t('toast.sellerRejected', language));
+      } else {
+        toast.error(t('common.error', language));
       }
-    } catch { /* silent */ }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
     setActionLoading(null);
   };
 
@@ -424,8 +431,13 @@ export default function AdminDashboard() {
       if (res.ok) {
         fetchOrders();
         fetchStats();
+        toast.success(t('toast.statusUpdated', language));
+      } else {
+        toast.error(t('common.error', language));
       }
-    } catch { /* silent */ }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
     setActionLoading(null);
   };
 

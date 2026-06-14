@@ -5,6 +5,7 @@ import { useStore } from '@/store/useStore';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import CartDrawer from '@/components/layout/CartDrawer';
+import SiteBreadcrumb from '@/components/layout/Breadcrumb';
 import HomePage from '@/components/pages/HomePage';
 import CategoryPage from '@/components/pages/CategoryPage';
 import ProductDetailPage from '@/components/pages/ProductDetailPage';
@@ -151,7 +152,10 @@ export default function Home() {
       <Header />
       {/* Cart drawer only for clients */}
       {!isSellerOrAdmin && <CartDrawer />}
-      <main className="flex-1">
+      <main className="flex-1" id="main-content" role="main">
+        <div className="max-w-7xl mx-auto px-4 pt-4">
+          <SiteBreadcrumb />
+        </div>
         <PageRouter />
       </main>
       {/* Full footer only for clients - simplified footer for seller/admin */}

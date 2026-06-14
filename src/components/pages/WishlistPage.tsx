@@ -69,6 +69,7 @@ export function WishlistPage() {
       const data = await res.json();
       if (data.success) {
         setItems(items.filter((item) => item.productId !== productId));
+        toast.success(t('toast.wishlistRemoved', lang));
       }
     } catch (error) {
       console.error('Failed to remove from wishlist:', error);
@@ -78,7 +79,7 @@ export function WishlistPage() {
   const handleAddToCart = async (productId: string) => {
     const success = await addToCart(productId);
     if (success) {
-      toast.success(t('product.addedToCart', lang));
+      toast.success(t('toast.addedToCart', lang));
     }
   };
 

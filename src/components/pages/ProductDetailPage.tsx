@@ -369,9 +369,12 @@ export default function ProductDetailPage() {
       const success = await addToCart(product.id, selectedVariant?.id, quantity);
       if (success) {
         toast.success(t('product.addedToCart', lang));
+      } else {
+        toast.error(t('common.error', lang));
       }
     } catch (err) {
       console.error('Add to cart error:', err);
+      toast.error(t('auth.networkError', lang));
     }
     setIsAddingToCart(false);
   };
@@ -843,6 +846,7 @@ export default function ProductDetailPage() {
               className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 h-12 text-base shadow-md shadow-emerald-200"
               onClick={handleAddToCart}
               disabled={stockStatus === 'out_of_stock' || isAddingToCart}
+              aria-label={t('product.addToCart', lang)}
             >
               <ShoppingCart className="size-5" />
               {isAddingToCart ? t('product.adding', lang) : t('product.addToCart', lang)}
@@ -853,6 +857,7 @@ export default function ProductDetailPage() {
               className="flex-1 border-emerald-600 text-emerald-600 hover:bg-emerald-50 font-semibold gap-2 h-12 text-base"
               onClick={handleBuyNow}
               disabled={stockStatus === 'out_of_stock'}
+              aria-label={t('product.buyNow', lang)}
             >
               <Zap className="size-5" />
               {t('product.buyNow', lang)}
@@ -1117,7 +1122,7 @@ export default function ProductDetailPage() {
                           {reviewImages.length > 0 && (
                             <div className="flex gap-2 mt-3">
                               {reviewImages.map((img: string, idx: number) => (
-                                <img key={idx} src={img} alt="" className="size-16 rounded-md object-cover" />
+                                <img key={idx} src={img} alt={`${product.name} - ${idx + 1}`} className="size-16 rounded-md object-cover" />
                               ))}
                             </div>
                           )}

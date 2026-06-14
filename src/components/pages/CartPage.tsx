@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import EmptyState from '@/components/shared/EmptyState';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { toast } from 'sonner';
 import {
   ShoppingCart,
@@ -55,6 +56,7 @@ export default function CartPage() {
     freeShipping: boolean;
   } | null>(null);
   const [updatingItems, setUpdatingItems] = useState<Set<string>>(new Set());
+  const [removeConfirm, setRemoveConfirm] = useState<{ open: boolean; itemId: string; itemName: string }>({ open: false, itemId: '', itemName: '' });
 
   const shippingCost = appliedCoupon?.freeShipping
     ? 0
@@ -81,7 +83,8 @@ export default function CartPage() {
 
   const handleRemoveItem = async (cartItemId: string) => {
     await removeCartItem(cartItemId);
-    toast.success(t('cart.itemRemoved', lang));
+    toast.success(t('toast.removedFromCart', lang));
+    setRemoveConfirm({ open: false, itemId: '', itemName: '' });
   };
 
   const handleApplyCoupon = async () => {
@@ -212,8 +215,9 @@ export default function CartPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="text-muted-foreground hover:text-red-500 flex-shrink-0"
-                          onClick={() => handleRemoveItem(item.id)}
+                          className="text-muted-foreground hover:text-red-500 flex-shrink-0 min-h-[44px] min-w-[44px]"
+                          onClick={() => setRemoveConfirm({ open: true, itemId: item.id, itemName: item.product.name })}
+                          aria-label={`${t('cart.removeItem', lang)} - ${item.product.name}`}
                         >
                           <Trash2 className="size-4" />
                         </Button>
@@ -225,9 +229,10 @@ export default function CartPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 rounded-none"
+                            className="h-10 w-10 rounded-none min-h-[44px] min-w-[44px]"
                             onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
                             disabled={item.quantity <= 1 || isUpdating}
+                            aria-label={t('cart.updateQuantity', lang)}
                           >
                             <Minus className="size-3" />
                           </Button>
@@ -237,9 +242,10 @@ export default function CartPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 rounded-none"
+                            className="h-10 w-10 rounded-none min-h-[44px] min-w-[44px]"
                             onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
                             disabled={isUpdating}
+                            aria-label={t('cart.updateQuantity', lang)}
                           >
                             <Plus className="size-3" />
                           </Button>
@@ -382,6 +388,18 @@ export default function CartPage() {
           </Card>
         </div>
       </div>
+
+      {/* Remove Item Confirmation Dialog */}
+      <ConfirmDialog
+        open={removeConfirm.open}
+        onOpenChange={(open) => setRemoveConfirm((prev) => ({ ...prev, open }))}
+        title={t('confirm.removeCartItem', lang)}
+        message={t('confirm.removeCartItemMsg', lang)}
+        confirmLabel={t('cart.removeItem', lang)}
+        cancelLabel={t('common.cancel', lang)}
+        onConfirm={() => handleRemoveItem(removeConfirm.itemId)}
+        variant="danger"
+      />
     </div>
   );
 }

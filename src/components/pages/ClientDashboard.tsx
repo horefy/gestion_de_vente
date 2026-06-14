@@ -4,7 +4,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import InvoiceDownload from '@/components/shared/InvoiceDownload';
+import { toast } from 'sonner';
 import {
   LayoutDashboard,
   Package,
@@ -168,6 +170,7 @@ export default function ClientDashboard() {
     isDefault: false,
   });
   const [savingAddress, setSavingAddress] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; addressId: string }>({ open: false, addressId: '' });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Password form
@@ -377,9 +380,12 @@ export default function ClientDashboard() {
         credentials: 'include',
         headers: getAuthHeaders(),
       });
-      if (res.ok) fetchAddresses();
+      if (res.ok) {
+        fetchAddresses();
+        toast.success(t('toast.addressDeleted', language));
+      }
     } catch {
-      /* silent */
+      toast.error(t('auth.networkError', language));
     }
   };
 
@@ -394,9 +400,12 @@ export default function ClientDashboard() {
         credentials: 'include',
         body: JSON.stringify({ productId }),
       });
-      if (res.ok) fetchWishlist();
+      if (res.ok) {
+        fetchWishlist();
+        toast.success(t('toast.wishlistRemoved', language));
+      }
     } catch {
-      /* silent */
+      toast.error(t('auth.networkError', language));
     }
   };
 
@@ -1146,7 +1155,7 @@ export default function ClientDashboard() {
                       variant="outline"
                       size="sm"
                       className="text-red-600 border-red-200 hover:bg-red-50"
-                      onClick={() => deleteAddress(addr.id)}
+                      onClick={() => setDeleteConfirm({ open: true, addressId: addr.id })}
                     >
                       <Trash2 className="size-3 mr-1" /> {t('client.deleteAddress', language)}
                     </Button>
@@ -1489,6 +1498,18 @@ export default function ClientDashboard() {
 
         <div className="p-4 lg:p-6">{renderContent()}</div>
       </main>
+
+      {/* Delete Address Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteConfirm.open}
+        onOpenChange={(open) => setDeleteConfirm((prev) => ({ ...prev, open }))}
+        title={t('confirm.deleteAddress', language)}
+        message={t('confirm.deleteAddressMsg', language)}
+        confirmLabel={t('client.deleteAddress', language)}
+        cancelLabel={t('common.cancel', language)}
+        onConfirm={() => deleteAddress(deleteConfirm.addressId)}
+        variant="danger"
+      />
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
+import { toast } from 'sonner';
 import {
   LayoutDashboard,
   Package,
@@ -650,8 +652,13 @@ export default function SellerDashboard() {
         setProductDialogOpen(false);
         fetchProducts();
         fetchDashboard();
+        toast.success(editingProduct ? t('toast.productUpdated', language) : t('toast.productCreated', language));
+      } else {
+        toast.error(data.error || t('common.error', language));
       }
-    } catch { /* silent */ }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
     setSavingProduct(false);
   };
 
@@ -684,8 +691,13 @@ export default function SellerDashboard() {
       if (res.ok) {
         fetchProducts();
         fetchDashboard();
+        toast.success(t('toast.productDeleted', language));
+      } else {
+        toast.error(t('common.error', language));
       }
-    } catch { /* silent */ }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
     setDeleteDialogOpen(false);
     setDeletingProduct(null);
   };
@@ -705,8 +717,13 @@ export default function SellerDashboard() {
       if (res.ok) {
         fetchSellerOrders();
         fetchDashboard();
+        toast.success(t('toast.statusUpdated', language));
+      } else {
+        toast.error(t('common.error', language));
       }
-    } catch { /* silent */ }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
   };
 
   // Revenue chart data from top products

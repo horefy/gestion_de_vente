@@ -361,21 +361,25 @@ export default function CheckoutPage() {
         {STEPS.map((step, idx) => (
           <div key={step.id} className="flex items-center">
             <div className="flex flex-col items-center">
-              <div
+              <button
+                type="button"
+                onClick={() => { if (currentStep > step.id) setCurrentStep(step.id); }}
+                disabled={currentStep <= step.id}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                   currentStep > step.id
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-emerald-600 text-white cursor-pointer hover:bg-emerald-700'
                     : currentStep === step.id
                       ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
                       : 'bg-muted text-muted-foreground'
                 }`}
+                aria-label={step.label}
               >
                 {currentStep > step.id ? (
                   <CheckCircle2 className="size-5" />
                 ) : (
                   <step.icon className="size-5" />
                 )}
-              </div>
+              </button>
               <span
                 className={`text-xs mt-2 font-medium ${
                   currentStep >= step.id ? 'text-emerald-600' : 'text-muted-foreground'

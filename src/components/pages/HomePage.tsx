@@ -25,7 +25,11 @@ import {
   Store,
   Package,
   ShoppingBag,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
+import { ProductGridSkeleton, CategoryCardSkeleton, ProductCardSkeleton } from '@/components/shared/LoadingSkeleton';
+import { toast } from 'sonner';
 
 // ============================================
 // TYPES
@@ -242,11 +246,12 @@ function HomeProductCard({
           )}
         </div>
 
-        {/* Add to Cart Button */}
+        {/* Add to Cart Button - 44px minimum touch target */}
         <Button
           onClick={handleAddToCartClick}
           disabled={!product.isActive}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-9 text-sm gap-2 mt-1"
+          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11 text-sm gap-2 mt-1"
+          aria-label={`${t('product.addToCart', lang)} - ${product.name}`}
         >
           <ShoppingCart className="size-4" />
           {t('product.addToCart', lang)}
@@ -308,49 +313,7 @@ function HomeCategoryCard({
   );
 }
 
-// ============================================
-// SKELETON COMPONENTS
-// ============================================
-function ProductCardSkeleton() {
-  return (
-    <div className="rounded-xl border bg-card overflow-hidden">
-      <div className="w-full aspect-square bg-muted animate-pulse" />
-      <div className="p-4 space-y-3">
-        <div className="h-3 w-1/3 bg-muted animate-pulse rounded" />
-        <div className="h-4 w-3/4 bg-muted animate-pulse rounded" />
-        <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
-        <div className="flex items-center gap-1">
-          <div className="h-4 w-24 bg-muted animate-pulse rounded" />
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="h-6 w-20 bg-muted animate-pulse rounded" />
-          <div className="h-4 w-14 bg-muted animate-pulse rounded" />
-        </div>
-        <div className="h-9 w-full bg-muted animate-pulse rounded-md" />
-      </div>
-    </div>
-  );
-}
-
-function CategoryCardSkeleton() {
-  return (
-    <div className="rounded-xl border bg-card overflow-hidden aspect-square flex flex-col items-center justify-center p-6">
-      <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-muted animate-pulse mb-3" />
-      <div className="h-4 w-2/3 bg-muted animate-pulse rounded mb-2" />
-      <div className="h-3 w-1/3 bg-muted animate-pulse rounded" />
-    </div>
-  );
-}
-
-function ProductGridSkeleton({ count = 8 }: { count?: number }) {
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
-      {Array.from({ length: count }).map((_, i) => (
-        <ProductCardSkeleton key={i} />
-      ))}
-    </div>
-  );
-}
+// Skeleton components imported from @/components/shared/LoadingSkeleton
 
 // ============================================
 // MAIN HOME PAGE COMPONENT
@@ -566,7 +529,7 @@ export default function HomePage() {
         ) : (
           <div className="text-center py-12 text-muted-foreground">
             <Package className="size-12 mx-auto mb-3 opacity-50" />
-            <p>{t('home.noCategories', lang)}</p>
+            <p className="font-medium">{t('home.noCategories', lang)}</p>
           </div>
         )}
       </section>
@@ -615,7 +578,7 @@ export default function HomePage() {
           ) : (
             <div className="text-center py-12 text-muted-foreground">
               <ShoppingBag className="size-12 mx-auto mb-3 opacity-50" />
-              <p>{t('home.noFeaturedProducts', lang)}</p>
+              <p className="font-medium">{t('home.noFeaturedProducts', lang)}</p>
             </div>
           )}
         </div>
@@ -804,7 +767,7 @@ export default function HomePage() {
         ) : (
           <div className="text-center py-12 text-muted-foreground">
             <ShoppingBag className="size-12 mx-auto mb-3 opacity-50" />
-            <p>{t('home.noNewProducts', lang)}</p>
+            <p className="font-medium">{t('home.noNewProducts', lang)}</p>
           </div>
         )}
       </section>
