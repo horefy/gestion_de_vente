@@ -43,6 +43,7 @@ import {
   ArrowUp,
   ArrowDown,
   PackageCheck,
+  Send,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,7 @@ import {
 // ============================================
 // TYPES
 // ============================================
-type SellerTab = 'overview' | 'products' | 'orders' | 'promotions' | 'settings' | 'notifications';
+type SellerTab = 'overview' | 'products' | 'orders' | 'promotions' | 'coupons' | 'settings' | 'notifications';
 
 interface SellerInfo {
   id: string;
@@ -177,6 +178,28 @@ interface Category {
   id: string;
   name: string;
   slug: string;
+}
+
+interface SellerCoupon {
+  id: string;
+  code: string;
+  description?: string;
+  type: string; // PERCENTAGE, FIXED_AMOUNT, FREE_SHIPPING
+  value: number;
+  minPurchase: number;
+  maxDiscount?: number | null;
+  maxUses?: number | null;
+  usedCount: number;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  scope: string;
+}
+
+interface NewsletterStats {
+  totalSubscribers: number;
+  activeSubscribers: number;
+  recentSubscribers: number;
 }
 
 interface SellerPromotion {
@@ -403,6 +426,33 @@ export default function SellerDashboard() {
     isActive: true,
   });
 
+  // Coupons
+  const [coupons, setCoupons] = useState<SellerCoupon[]>([]);
+  const [couponDialogOpen, setCouponDialogOpen] = useState(false);
+  const [editingCoupon, setEditingCoupon] = useState<SellerCoupon | null>(null);
+  const [savingCoupon, setSavingCoupon] = useState(false);
+  const [couponForm, setCouponForm] = useState({
+    code: '',
+    description: '',
+    type: 'PERCENTAGE',
+    value: '',
+    minPurchase: '',
+    maxDiscount: '',
+    maxUses: '',
+    startDate: '',
+    endDate: '',
+    isActive: true,
+  });
+
+  // Newsletter & Promo Broadcast
+  const [newsletterStats, setNewsletterStats] = useState<NewsletterStats | null>(null);
+  const [promoBroadcastForm, setPromoBroadcastForm] = useState({
+    couponId: '',
+    targetAudience: 'ALL_SUBSCRIBERS',
+    customMessage: '',
+  });
+  const [sendingPromo, setSendingPromo] = useState(false);
+
   // Shorthand
   const fmt = (amount: number) => formatCurrency(amount, language);
   const fmtDate = (dateStr: string) => formatDate(dateStr, language);
@@ -480,6 +530,40 @@ export default function SellerDashboard() {
     } catch { /* silent */ }
   }, []);
 
+  // Fetch coupons
+  const fetchCoupons = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/seller/coupons', {
+        credentials: 'include',
+        headers,
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setCoupons(data.data || []);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  // Fetch newsletter stats
+  const fetchNewsletterStats = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/newsletter/stats', {
+        credentials: 'include',
+        headers,
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setNewsletterStats(data.data);
+      }
+    } catch { /* silent */ }
+  }, []);
+
   // Initial data load
   useEffect(() => {
     let cancelled = false;
@@ -528,6 +612,26 @@ export default function SellerDashboard() {
         const promoData = await promoRes.json();
         if (promoData.success && promoData.data) {
           setPromotions(promoData.data.promotions || []);
+        }
+      } catch { /* silent */ }
+      // Fetch coupons after initial load
+      try {
+        const couponHeaders: Record<string, string> = {};
+        if (authHeaders['x-auth-token']) couponHeaders['x-auth-token'] = authHeaders['x-auth-token'];
+        const couponRes = await fetch('/api/seller/coupons', { credentials: 'include', headers: couponHeaders });
+        const couponData = await couponRes.json();
+        if (couponData.success && couponData.data) {
+          setCoupons(couponData.data || []);
+        }
+      } catch { /* silent */ }
+      // Fetch newsletter stats after initial load
+      try {
+        const nlHeaders: Record<string, string> = {};
+        if (authHeaders['x-auth-token']) nlHeaders['x-auth-token'] = authHeaders['x-auth-token'];
+        const nlRes = await fetch('/api/newsletter/stats', { credentials: 'include', headers: nlHeaders });
+        const nlData = await nlRes.json();
+        if (nlData.success && nlData.data) {
+          setNewsletterStats(nlData.data);
         }
       } catch { /* silent */ }
       setLoading(false);
@@ -818,6 +922,7 @@ export default function SellerDashboard() {
     { key: 'products', icon: <Package className="size-4" />, label: tr('seller.products') },
     { key: 'orders', icon: <ShoppingBag className="size-4" />, label: tr('seller.orders') },
     { key: 'promotions', icon: <Percent className="size-4" />, label: tr('seller.promotions') },
+    { key: 'coupons', icon: <Tag className="size-4" />, label: tr('seller.coupons') },
     { key: 'settings', icon: <Settings className="size-4" />, label: tr('seller.settings') },
     { key: 'notifications', icon: <Bell className="size-4" />, label: tr('notif.title') },
   ];
@@ -853,6 +958,8 @@ export default function SellerDashboard() {
         return renderOrders();
       case 'promotions':
         return renderPromotions();
+      case 'coupons':
+        return renderCoupons();
       case 'settings':
         return renderSettings();
       case 'notifications':
@@ -2148,6 +2255,496 @@ export default function SellerDashboard() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+      </div>
+    );
+  };
+
+  // ============================================
+  // COUPONS
+  // ============================================
+  const renderCoupons = () => {
+    const openAddCoupon = () => {
+      setEditingCoupon(null);
+      setCouponForm({
+        code: '', description: '', type: 'PERCENTAGE', value: '',
+        minPurchase: '', maxDiscount: '', maxUses: '',
+        startDate: '', endDate: '', isActive: true,
+      });
+      setCouponDialogOpen(true);
+    };
+
+    const openEditCoupon = (coupon: SellerCoupon) => {
+      setEditingCoupon(coupon);
+      setCouponForm({
+        code: coupon.code,
+        description: coupon.description || '',
+        type: coupon.type,
+        value: String(coupon.value),
+        minPurchase: coupon.minPurchase ? String(coupon.minPurchase) : '',
+        maxDiscount: coupon.maxDiscount ? String(coupon.maxDiscount) : '',
+        maxUses: coupon.maxUses ? String(coupon.maxUses) : '',
+        startDate: coupon.startDate ? coupon.startDate.substring(0, 10) : '',
+        endDate: coupon.endDate ? coupon.endDate.substring(0, 10) : '',
+        isActive: coupon.isActive,
+      });
+      setCouponDialogOpen(true);
+    };
+
+    const saveCoupon = async () => {
+      setSavingCoupon(true);
+      try {
+        const payload: Record<string, unknown> = {
+          code: couponForm.code.trim().toUpperCase(),
+          description: couponForm.description || undefined,
+          type: couponForm.type,
+          value: couponForm.type === 'FREE_SHIPPING' ? 0 : couponForm.value,
+          minPurchase: couponForm.minPurchase || 0,
+          maxDiscount: couponForm.maxDiscount || undefined,
+          maxUses: couponForm.maxUses || undefined,
+          startDate: couponForm.startDate,
+          endDate: couponForm.endDate,
+          isActive: couponForm.isActive,
+        };
+
+        const url = editingCoupon ? `/api/seller/coupons/${editingCoupon.id}` : '/api/seller/coupons';
+        const method = editingCoupon ? 'PUT' : 'POST';
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch(url, { method, headers, credentials: 'include', body: JSON.stringify(payload) });
+        const data = await res.json();
+        if (data.success) {
+          setCouponDialogOpen(false);
+          fetchCoupons();
+          toast.success(editingCoupon ? tr('seller.couponUpdated') : tr('seller.couponCreated'));
+        } else {
+          toast.error(data.error || tr('common.error'));
+        }
+      } catch {
+        toast.error(tr('auth.networkError'));
+      }
+      setSavingCoupon(false);
+    };
+
+    const deleteCoupon = async (coupon: SellerCoupon) => {
+      try {
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = {};
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch(`/api/seller/coupons/${coupon.id}`, {
+          method: 'DELETE', headers, credentials: 'include',
+        });
+        const data = await res.json();
+        if (data.success) {
+          if (data.data?.deactivated) {
+            toast.error(tr('seller.couponDeleteUsed'));
+          } else {
+            toast.success(tr('seller.couponDeleted'));
+          }
+          fetchCoupons();
+        } else {
+          toast.error(data.error || tr('common.error'));
+        }
+      } catch {
+        toast.error(tr('auth.networkError'));
+      }
+    };
+
+    const toggleCouponActive = async (coupon: SellerCoupon) => {
+      try {
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch(`/api/seller/coupons/${coupon.id}`, {
+          method: 'PUT', headers, credentials: 'include',
+          body: JSON.stringify({ isActive: !coupon.isActive }),
+        });
+        if (res.ok) fetchCoupons();
+      } catch { /* silent */ }
+    };
+
+    const getCouponValueDisplay = (coupon: SellerCoupon) => {
+      if (coupon.type === 'PERCENTAGE') return `${coupon.value}%`;
+      if (coupon.type === 'FIXED_AMOUNT') return fmt(coupon.value);
+      if (coupon.type === 'FREE_SHIPPING') return tr('promo.type.FREE_SHIPPING');
+      return String(coupon.value);
+    };
+
+    const sendPromoBroadcast = async () => {
+      if (!promoBroadcastForm.couponId) {
+        toast.error(tr('seller.selectCoupon'));
+        return;
+      }
+      setSendingPromo(true);
+      try {
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers['x-auth-token'] = token;
+        const res = await fetch('/api/newsletter/send-promo', {
+          method: 'POST', headers, credentials: 'include',
+          body: JSON.stringify(promoBroadcastForm),
+        });
+        const data = await res.json();
+        if (data.success) {
+          const count = data.data?.sentCount || 0;
+          toast.success(tr('seller.promoSent').replace('{count}', String(count)));
+          setPromoBroadcastForm(f => ({ ...f, couponId: '', customMessage: '' }));
+        } else {
+          toast.error(data.error || tr('common.error'));
+        }
+      } catch {
+        toast.error(tr('auth.networkError'));
+      }
+      setSendingPromo(false);
+    };
+
+    const audienceOptions = [
+      { value: 'ALL_SUBSCRIBERS', label: tr('seller.audience.ALL_SUBSCRIBERS') },
+      { value: 'TOP_BUYERS', label: tr('seller.audience.TOP_BUYERS') },
+      { value: 'RECENT_SUBSCRIBERS', label: tr('seller.audience.RECENT_SUBSCRIBERS') },
+      { value: 'INACTIVE_BUYERS', label: tr('seller.audience.INACTIVE_BUYERS') },
+    ];
+
+    return (
+      <div className="space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold">{tr('seller.coupons')}</h2>
+            <p className="text-muted-foreground">{coupons.length} {tr('seller.couponsListed')}</p>
+          </div>
+          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddCoupon}>
+            <Plus className="size-4 mr-2" /> {tr('seller.addCoupon')}
+          </Button>
+        </div>
+
+        {/* Coupon Table */}
+        {coupons.length === 0 ? (
+          <EmptyState
+            icon={<Tag className="size-16" strokeWidth={1} />}
+            title={tr('seller.noCoupons')}
+            description={tr('seller.noCouponsDesc')}
+            actionLabel={tr('seller.addCoupon')}
+            onAction={openAddCoupon}
+          />
+        ) : (
+          <Card>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{tr('seller.couponCode')}</TableHead>
+                      <TableHead>{tr('seller.couponType')}</TableHead>
+                      <TableHead>{tr('seller.couponValue')}</TableHead>
+                      <TableHead>{tr('seller.couponMinPurchase')}</TableHead>
+                      <TableHead>{tr('seller.couponUsage')}</TableHead>
+                      <TableHead>{tr('seller.couponDates')}</TableHead>
+                      <TableHead>{tr('seller.couponStatus')}</TableHead>
+                      <TableHead className="text-right">{tr('seller.actions')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {coupons.map((coupon) => {
+                      const now = new Date();
+                      const start = new Date(coupon.startDate);
+                      const end = new Date(coupon.endDate);
+                      const isCurrentlyRunning = coupon.isActive && start <= now && end >= now;
+                      const isExpired = end < now;
+                      return (
+                        <TableRow key={coupon.id}>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Tag className="size-3.5 text-emerald-600" />
+                              <span className="font-mono font-semibold text-sm">{coupon.code}</span>
+                            </div>
+                            {coupon.description && (
+                              <p className="text-xs text-muted-foreground mt-0.5 truncate max-w-[160px]">{coupon.description}</p>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary" className="text-xs">
+                              {tr(`promo.type.${coupon.type}`) || coupon.type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-semibold text-emerald-700">
+                            {getCouponValueDisplay(coupon)}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            {coupon.minPurchase > 0 ? fmt(coupon.minPurchase) : '—'}
+                          </TableCell>
+                          <TableCell className="text-sm">
+                            <span className="font-medium">{coupon.usedCount}</span>
+                            <span className="text-muted-foreground"> / {coupon.maxUses || '∞'}</span>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-xs space-y-0.5">
+                              <div className="flex items-center gap-1">
+                                <Calendar className="size-3 text-emerald-500" />
+                                <span>{fmtDate(coupon.startDate)}</span>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Calendar className="size-3 text-red-400" />
+                                <span>{fmtDate(coupon.endDate)}</span>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge className={`border text-xs ${
+                              isCurrentlyRunning ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+                              isExpired ? 'bg-gray-100 text-gray-500 border-gray-200' :
+                              !coupon.isActive ? 'bg-gray-100 text-gray-600 border-gray-200' :
+                              'bg-yellow-100 text-yellow-700 border-yellow-200'
+                            }`}>
+                              {isCurrentlyRunning ? tr('common.active') :
+                               isExpired ? (language === 'fr' ? 'Expiré' : 'Expired') :
+                               !coupon.isActive ? tr('common.inactive') :
+                               (language === 'fr' ? 'Planifié' : 'Scheduled')}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost" size="icon" className="size-8"
+                                onClick={() => toggleCouponActive(coupon)}
+                                title={coupon.isActive ? tr('common.inactive') : tr('common.active')}
+                              >
+                                {coupon.isActive ? (
+                                  <ToggleRight className="size-4 text-emerald-500" />
+                                ) : (
+                                  <ToggleLeft className="size-4 text-muted-foreground" />
+                                )}
+                              </Button>
+                              <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditCoupon(coupon)} title={tr('common.edit')}>
+                                <Pencil className="size-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" className="size-8"
+                                onClick={() => deleteCoupon(coupon)}
+                                title={tr('common.delete')}
+                              >
+                                <Trash2 className="size-4 text-red-500" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Coupon Form Dialog */}
+        <Dialog open={couponDialogOpen} onOpenChange={setCouponDialogOpen}>
+          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Tag className="size-5 text-emerald-600" />
+                {editingCoupon ? tr('seller.editCoupon') : tr('seller.addCoupon')}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <Label>{tr('seller.couponCode')} *</Label>
+                  <Input
+                    value={couponForm.code}
+                    onChange={(e) => setCouponForm(f => ({ ...f, code: e.target.value.toUpperCase() }))}
+                    placeholder={tr('seller.couponCodePlaceholder')}
+                    disabled={!!editingCoupon}
+                    className={editingCoupon ? 'bg-muted' : ''}
+                  />
+                  {editingCoupon && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {language === 'fr' ? 'Le code ne peut pas être modifié' : 'Code cannot be changed'}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <Label>{tr('seller.couponType')} *</Label>
+                  <Select value={couponForm.type} onValueChange={(v) => {
+                    if (v === 'FREE_SHIPPING') {
+                      setCouponForm(f => ({ ...f, type: v, value: '0' }));
+                    } else {
+                      setCouponForm(f => ({ ...f, type: v }));
+                    }
+                  }}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PERCENTAGE">{tr('promo.type.PERCENTAGE')}</SelectItem>
+                      <SelectItem value="FIXED_AMOUNT">{tr('promo.type.FIXED_AMOUNT')}</SelectItem>
+                      <SelectItem value="FREE_SHIPPING">{tr('promo.type.FREE_SHIPPING')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="sm:col-span-2">
+                  <Label>{tr('seller.couponDescription')}</Label>
+                  <Textarea
+                    value={couponForm.description}
+                    onChange={(e) => setCouponForm(f => ({ ...f, description: e.target.value }))}
+                    placeholder={tr('seller.couponDescription')}
+                    rows={2}
+                  />
+                </div>
+                {couponForm.type !== 'FREE_SHIPPING' && (
+                  <div>
+                    <Label>{tr('seller.couponValue')} *</Label>
+                    <Input
+                      type="number" step="0.01" min="0"
+                      value={couponForm.value}
+                      onChange={(e) => setCouponForm(f => ({ ...f, value: e.target.value }))}
+                      placeholder={couponForm.type === 'PERCENTAGE' ? '0-100' : '0.00'}
+                    />
+                  </div>
+                )}
+                {couponForm.type === 'FREE_SHIPPING' && (
+                  <div>
+                    <Label>{tr('seller.couponValue')}</Label>
+                    <Input
+                      type="text"
+                      value={language === 'fr' ? 'Livraison gratuite' : 'Free shipping'}
+                      disabled
+                      className="bg-muted"
+                    />
+                  </div>
+                )}
+                <div>
+                  <Label>{tr('seller.couponMinPurchase')}</Label>
+                  <Input
+                    type="number" step="0.01" min="0"
+                    value={couponForm.minPurchase}
+                    onChange={(e) => setCouponForm(f => ({ ...f, minPurchase: e.target.value }))}
+                    placeholder="0.00"
+                  />
+                </div>
+                {couponForm.type === 'PERCENTAGE' && (
+                  <div>
+                    <Label>{tr('seller.couponMaxDiscount')}</Label>
+                    <Input
+                      type="number" step="0.01" min="0"
+                      value={couponForm.maxDiscount}
+                      onChange={(e) => setCouponForm(f => ({ ...f, maxDiscount: e.target.value }))}
+                      placeholder="0.00"
+                    />
+                  </div>
+                )}
+                <div>
+                  <Label>{tr('seller.couponMaxUses')}</Label>
+                  <Input
+                    type="number" min="1"
+                    value={couponForm.maxUses}
+                    onChange={(e) => setCouponForm(f => ({ ...f, maxUses: e.target.value }))}
+                    placeholder={language === 'fr' ? 'Illimité' : 'Unlimited'}
+                  />
+                </div>
+                <div>
+                  <Label>{tr('seller.couponStartDate')} *</Label>
+                  <Input type="date" value={couponForm.startDate} onChange={(e) => setCouponForm(f => ({ ...f, startDate: e.target.value }))} />
+                </div>
+                <div>
+                  <Label>{tr('seller.couponEndDate')} *</Label>
+                  <Input type="date" value={couponForm.endDate} onChange={(e) => setCouponForm(f => ({ ...f, endDate: e.target.value }))} />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={couponForm.isActive} onChange={(e) => setCouponForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                    <span className="text-sm">{tr('seller.activeLabel')}</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCouponDialogOpen(false)}>{tr('common.cancel')}</Button>
+              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveCoupon} disabled={savingCoupon}>
+                {savingCoupon ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
+                {editingCoupon ? tr('seller.saveChanges') : tr('seller.addCoupon')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Promo Broadcast Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Bell className="size-5 text-purple-600" />
+              {tr('seller.sendPromoCodes')}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">{tr('seller.sendPromoCodesDesc')}</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Newsletter Stats */}
+            {newsletterStats && (
+              <div className="grid grid-cols-3 gap-3 mb-4">
+                <div className="text-center p-3 bg-muted/50 rounded-lg">
+                  <p className="text-2xl font-bold text-emerald-600">{newsletterStats.totalSubscribers}</p>
+                  <p className="text-xs text-muted-foreground">{tr('seller.totalSubscribers')}</p>
+                </div>
+                <div className="text-center p-3 bg-muted/50 rounded-lg">
+                  <p className="text-2xl font-bold text-teal-600">{newsletterStats.activeSubscribers}</p>
+                  <p className="text-xs text-muted-foreground">{tr('seller.activeSubscribers')}</p>
+                </div>
+                <div className="text-center p-3 bg-muted/50 rounded-lg">
+                  <p className="text-2xl font-bold text-purple-600">{newsletterStats.recentSubscribers}</p>
+                  <p className="text-xs text-muted-foreground">{tr('seller.recentSubscribers')}</p>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <Label>{tr('seller.selectCoupon')} *</Label>
+                <Select value={promoBroadcastForm.couponId} onValueChange={(v) => setPromoBroadcastForm(f => ({ ...f, couponId: v }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={tr('seller.selectCoupon')} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {coupons.filter(c => c.isActive).map((coupon) => (
+                      <SelectItem key={coupon.id} value={coupon.id}>
+                        <span className="font-mono">{coupon.code}</span>
+                        <span className="text-muted-foreground ml-2">({getCouponValueDisplay(coupon)})</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>{tr('seller.targetAudience')} *</Label>
+                <Select value={promoBroadcastForm.targetAudience} onValueChange={(v) => setPromoBroadcastForm(f => ({ ...f, targetAudience: v }))}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {audienceOptions.map(opt => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="sm:col-span-2">
+                <Label>{tr('seller.customMessage')}</Label>
+                <Textarea
+                  value={promoBroadcastForm.customMessage}
+                  onChange={(e) => setPromoBroadcastForm(f => ({ ...f, customMessage: e.target.value }))}
+                  placeholder={tr('seller.customMessagePlaceholder')}
+                  rows={3}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                className="bg-purple-600 hover:bg-purple-700 text-white"
+                onClick={sendPromoBroadcast}
+                disabled={sendingPromo || !promoBroadcastForm.couponId}
+              >
+                {sendingPromo ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Send className="size-4 mr-2" />}
+                {sendingPromo ? tr('seller.sending') : tr('seller.sendBtn')}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   };

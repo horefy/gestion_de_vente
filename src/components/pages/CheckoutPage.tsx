@@ -36,6 +36,8 @@ import {
   Check,
   Clock,
   AlertCircle,
+  Tag,
+  X,
 } from 'lucide-react';
 import InvoiceDownload from '@/components/shared/InvoiceDownload';
 import { CartItemType } from '@/store/useStore';
@@ -125,6 +127,17 @@ export default function CheckoutPage() {
   // Step 3 - Review
   const [placingOrder, setPlacingOrder] = useState(false);
 
+  // Coupon
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    type: string;
+    value: number;
+    discountAmount: number;
+    freeShipping: boolean;
+  } | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+
   // Step 4 - Confirmation
   const [orderNumber, setOrderNumber] = useState('');
   const [estimatedDelivery, setEstimatedDelivery] = useState('');
@@ -134,7 +147,7 @@ export default function CheckoutPage() {
   const [confirmedCartItems, setConfirmedCartItems] = useState<CartItemType[]>([]);
   const [confirmedSubtotal, setConfirmedSubtotal] = useState(0);
   const [confirmedShippingCost, setConfirmedShippingCost] = useState(0);
-  const [confirmedTaxAmount, setConfirmedTaxAmount] = useState(0);
+  const [confirmedDiscountAmount, setConfirmedDiscountAmount] = useState(0);
   const [copied, setCopied] = useState(false);
 
   // Default payment number for Mvola/Orange
@@ -206,9 +219,45 @@ export default function CheckoutPage() {
 
   // Computed values
   const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShippingMethodId);
-  const shippingCost = selectedShippingMethod?.price || 0;
-  const taxAmount = cartTotal * 0.2;
-  const totalAmount = cartTotal + shippingCost + taxAmount;
+  const shippingCost = appliedCoupon?.freeShipping
+    ? 0
+    : (selectedShippingMethod?.price || 0);
+  const discountAmount = appliedCoupon?.discountAmount || 0;
+  const totalAmount = cartTotal - discountAmount + shippingCost;
+
+  // Coupon handlers
+  const handleApplyCoupon = async () => {
+    if (!couponCode.trim()) return;
+    setCouponLoading(true);
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/coupons/validate', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ code: couponCode, cartTotal }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setAppliedCoupon(data.data);
+        toast.success(t('cart.couponApplied', lang), { description: `${t('cart.youSaved', lang)} ${formatPrice(data.data.discountAmount)}` });
+      } else {
+        toast.error(t('cart.invalidCoupon', lang), { description: data.error });
+      }
+    } catch {
+      toast.error(t('cart.failedValidate', lang));
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode('');
+    toast.success(t('cart.couponRemoved', lang));
+  };
 
   // Validation
   const validateAddress = () => {
@@ -311,6 +360,7 @@ export default function CheckoutPage() {
           shippingMethodId: selectedShippingMethodId,
           paymentMethod: paymentMethod,
           mobileNumber: paymentMethod !== 'card' ? mobileNumber : undefined,
+          couponCode: appliedCoupon?.code || undefined,
         }),
       });
       const data = await res.json();
@@ -325,7 +375,7 @@ export default function CheckoutPage() {
         setConfirmedCartItems([...cartItems]);
         setConfirmedSubtotal(cartTotal);
         setConfirmedShippingCost(shippingCost);
-        setConfirmedTaxAmount(taxAmount);
+        setConfirmedDiscountAmount(discountAmount);
         clearCart();
         setCurrentStep(4);
         toast.success(t('checkout.orderSuccess', lang));
@@ -439,14 +489,55 @@ export default function CheckoutPage() {
             <span className="text-muted-foreground">{t('cart.subtotal', lang)}</span>
             <span>{formatPrice(cartTotal)}</span>
           </div>
+          {discountAmount > 0 && (
+            <div className="flex justify-between">
+              <span className="text-emerald-600">{t('cart.discount', lang)}</span>
+              <span className="text-emerald-600">-{formatPrice(discountAmount)}</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
             <span>{shippingCost === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">{t('cart.tax', lang)}</span>
-            <span>{formatPrice(taxAmount)}</span>
-          </div>
+        </div>
+        <Separator />
+        {/* Coupon Code */}
+        <div className="space-y-2">
+          {appliedCoupon ? (
+            <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Tag className="size-4 text-emerald-600" />
+                <span className="text-sm font-medium text-emerald-700">{appliedCoupon.code}</span>
+              </div>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-emerald-600 hover:text-red-500"
+                onClick={handleRemoveCoupon}
+              >
+                <X className="size-3" />
+              </Button>
+            </div>
+          ) : (
+            <div className="flex gap-2">
+              <Input
+                placeholder={t('cart.couponCode', lang)}
+                value={couponCode}
+                onChange={(e) => setCouponCode(e.target.value)}
+                className="text-sm"
+                onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleApplyCoupon}
+                disabled={couponLoading || !couponCode.trim()}
+                className="border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+              >
+                {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
+              </Button>
+            </div>
+          )}
         </div>
         <Separator />
         <div className="flex justify-between font-bold text-lg">
@@ -456,6 +547,7 @@ export default function CheckoutPage() {
       </CardContent>
     </Card>
   );
+
 
   // ====== STEP 1: SHIPPING ======
   const StepShipping = () => (
@@ -1017,14 +1109,59 @@ export default function CheckoutPage() {
               <span className="text-muted-foreground">{t('cart.subtotal', lang)}</span>
               <span>{formatPrice(cartTotal)}</span>
             </div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-emerald-600">{t('cart.discount', lang)}</span>
+                <span className="text-emerald-600">-{formatPrice(discountAmount)}</span>
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
               <span>{shippingCost === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{t('cart.tax', lang)}</span>
-              <span>{formatPrice(taxAmount)}</span>
-            </div>
+
+            {/* Coupon Code in Review */}
+            {!appliedCoupon && (
+              <>
+                <Separator className="my-2" />
+                <div className="flex gap-2">
+                  <Input
+                    placeholder={t('cart.couponCode', lang)}
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                    className="text-sm h-9"
+                    onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleApplyCoupon}
+                    disabled={couponLoading || !couponCode.trim()}
+                    className="border-emerald-200 text-emerald-600 hover:bg-emerald-50 h-9"
+                  >
+                    {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
+                  </Button>
+                </div>
+              </>
+            )}
+            {appliedCoupon && (
+              <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                <div className="flex items-center gap-2">
+                  <Tag className="size-4 text-emerald-600" />
+                  <span className="text-sm font-medium text-emerald-700">{appliedCoupon.code}</span>
+                  <span className="text-xs text-emerald-600">(-{formatPrice(discountAmount)})</span>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-emerald-600 hover:text-red-500"
+                  onClick={handleRemoveCoupon}
+                >
+                  <X className="size-3" />
+                </Button>
+              </div>
+            )}
+
             <Separator />
             <div className="flex justify-between font-bold text-lg pt-1">
               <span>{t('cart.total', lang)}</span>
@@ -1311,8 +1448,8 @@ export default function CheckoutPage() {
               })),
               subtotal: confirmedSubtotal,
               shippingCost: confirmedShippingCost,
-              taxAmount: confirmedTaxAmount,
-              discountAmount: 0,
+              taxAmount: 0,
+              discountAmount: confirmedDiscountAmount,
               totalAmount: confirmedTotalAmount,
               paymentMethod: paymentMethodName,
               shippingAddress: selectedAddress ? JSON.stringify(selectedAddress) : undefined,

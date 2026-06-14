@@ -250,3 +250,175 @@ Stage Summary:
 - Added prominent "Select images from PC" button for better UX
 - Stock management verified working: creation form, edit dialog, API endpoints
 - All code changes compile and pass lint
+
+---
+Task ID: remove-tva-7
+Agent: Main Agent
+Task: Remove all TVA/tax from MarketZone e-commerce application (Madagascar marketplace doesn't charge TVA)
+
+Work Log:
+- Modified backend: `/src/app/api/orders/route.ts`
+  - Removed `taxRate = 0.2` and `taxAmount` calculation lines
+  - Changed `totalAmount = subtotal - discountAmount + shippingCost` (no + taxAmount)
+  - Set `taxAmount: 0` in order creation data
+- Modified frontend: `/src/components/pages/CartPage.tsx`
+  - Removed `taxableAmount`, `taxAmount` variables and tax from total
+  - Changed `totalAmount = cartTotal - discountAmount + shippingCost` (no tax)
+  - Removed "TVA estimée" display line from order summary
+- Modified frontend: `/src/components/pages/CheckoutPage.tsx`
+  - Removed `confirmedTaxAmount` state
+  - Removed `taxAmount` calculation and from total: `totalAmount = cartTotal + shippingCost`
+  - Removed `setConfirmedTaxAmount(taxAmount)` call
+  - Removed tax display in step summary (step 3)
+  - Removed tax display in review step (step 4)
+  - Set `taxAmount: 0` in invoice data
+- Modified frontend: `/src/components/pages/ClientDashboard.tsx`
+  - Changed `taxAmount: number` to `taxAmount?: number` in Order type
+  - Removed tax display (label + value) from order detail
+  - Set `taxAmount: 0` in invoice data
+- Modified frontend: `/src/components/pages/OrderDetailPage.tsx`
+  - Changed `taxAmount: number` to `taxAmount?: number` in OrderDetail type
+  - Changed `taxAmount: order.taxAmount` to `taxAmount: 0` in invoice data
+  - Removed tax display line from order summary card
+- Modified frontend: `/src/components/shared/InvoiceDownload.tsx`
+  - Changed `taxAmount: number` to `taxAmount?: number` in InvoiceData type
+  - Removed tax line from PDF rendering HTML template
+- Modified i18n: `/src/lib/i18n.ts`
+  - Set `cart.tax` to `''` (both FR and EN)
+  - Set `client.taxAmount` to `''` (both FR and EN)
+  - Set `cart.estimatedTax` to `''` (both FR and EN)
+  - Set `invoice.tax` to `''` (both FR and EN)
+- Ran ESLint: clean pass with zero errors
+- Kept `taxAmount` field in Prisma schema (with default 0) for DB compatibility
+
+Stage Summary:
+- All TVA/tax removed from 7 files across backend and frontend
+- Total calculations corrected: subtotal - discount + shipping (no tax)
+- Tax display removed from Cart, Checkout (2 locations), Client Dashboard, Order Detail, and Invoice PDF
+- i18n keys set to empty strings (not deleted) to prevent runtime errors
+- Prisma schema unchanged (taxAmount field kept with default 0 for DB compatibility)
+- ESLint passes cleanly
+
+---
+Task ID: newsletter-coupon-7
+Agent: Main Agent
+Task: Make Newsletter Subscription functional and Add Coupon Codes to Checkout
+
+Work Log:
+- Added NewsletterSubscriber model to prisma/schema.prisma with fields: id, email (unique), name, source (WEBSITE/CHECKOUT/SELLER), isActive, timestamps; mapped to newsletter_subscribers table
+- Ran `bun run db:push` successfully to sync the new model
+- Created `/src/app/api/newsletter/route.ts`:
+  - POST: validates email format, checks existing subscribers, creates new or reactivates inactive subscribers, returns appropriate messages
+  - GET: requires admin/seller auth, returns paginated subscriber list with search filter and page/limit params
+- Created `/src/app/api/newsletter/unsubscribe/route.ts`:
+  - POST: accepts email, sets isActive=false, handles already-unsubscribed case
+- Updated HomePage.tsx newsletter:
+  - Added `newsletterLoading` state
+  - Replaced fake `handleNewsletterSubmit` with real API call to POST /api/newsletter
+  - Added loading spinner (Loader2 icon) on subscribe button during submission
+  - Added toast.success on success, toast.error on failure
+  - Added Loader2 to lucide-react imports
+- Updated Footer.tsx newsletter:
+  - Added `footerEmail`, `footerNewsletterLoading`, `footerNewsletterSuccess` states
+  - Added `handleFooterNewsletter` async function calling POST /api/newsletter
+  - Wrapped input+button in `<form>` element with onSubmit handler
+  - Added success state with CheckCircle2 icon display
+  - Added loading spinner (Loader2) on subscribe button
+  - Added toast feedback for success/error
+  - Added Loader2, CheckCircle2 icons and toast import
+- Added coupon code functionality to CheckoutPage.tsx:
+  - Added state: `couponCode`, `appliedCoupon`, `couponLoading`
+  - Updated total calculation: `totalAmount = cartTotal - discountAmount + shippingCost`
+  - Updated `shippingCost` to be 0 when coupon has `freeShipping` type
+  - Added `handleApplyCoupon` function (same pattern as CartPage: validates via /api/coupons/validate)
+  - Added `handleRemoveCoupon` function
+  - Added coupon input UI in OrderSummarySidebar (sidebar shown on all steps)
+  - Added coupon input UI in StepReview (Review step order summary)
+  - Both coupon sections show: input+apply button when no coupon, badge+remove when applied
+  - Added discount line display when discountAmount > 0
+  - Passed `couponCode` in order payload (`couponCode: appliedCoupon?.code || undefined`)
+  - Added `confirmedDiscountAmount` state, set on order placement
+  - Updated InvoiceDownload data to use `confirmedDiscountAmount` instead of hardcoded 0
+  - Added Tag, X icons to lucide-react imports
+
+Stage Summary:
+- Newsletter subscription fully functional: HomePage + Footer both call real API
+- Newsletter API supports subscribe (with reactivate), unsubscribe, and admin list
+- Coupon codes functional in checkout: apply, remove, discount display, passed to backend
+- Backend already supported couponCode in order creation - now frontend sends it
+- All changes pass ESLint cleanly
+
+## [2026-03-05] Coupon Management & Promo Email Broadcast System
+
+### PART 1: Coupon Management UI for Seller Dashboard
+
+**API Routes Created:**
+
+1. `/src/app/api/seller/coupons/route.ts`
+   - **GET**: List seller's coupons (auth required, SELLER role, finds seller profile, returns coupons with usedCount)
+   - **POST**: Create new coupon (auth required, SELLER must be approved, validates code uniqueness/type/value, auto-sets scope=SELLER and sellerId)
+
+2. `/src/app/api/seller/coupons/[id]/route.ts`
+   - **PUT**: Update coupon (auth required, verifies ownership, can update description/type/value/minPurchase/maxDiscount/maxUses/startDate/endDate/isActive, cannot change code/sellerId/scope)
+   - **DELETE**: Delete coupon (auth required, verifies ownership, only allows deletion if usedCount===0, otherwise deactivates)
+
+**SellerDashboard.tsx Changes:**
+
+- Added `'coupons'` to `SellerTab` type
+- Added `SellerCoupon` and `NewsletterStats` interfaces
+- Added state variables: `coupons`, `couponDialogOpen`, `editingCoupon`, `savingCoupon`, `couponForm`, `newsletterStats`, `promoBroadcastForm`, `sendingPromo`
+- Added `fetchCoupons()` and `fetchNewsletterStats()` callback functions
+- Added coupons and newsletter stats fetching in initial `useEffect`
+- Added sidebar nav item for Coupons (with Tag icon)
+- Added `renderCoupons()` function with:
+  - Coupon table (Code, Type, Value, Min Purchase, Usage, Dates, Status, Actions)
+  - Create/Edit coupon dialog (type selector, conditional value/maxDiscount fields, date pickers, active toggle)
+  - Coupon toggle active, edit, and delete actions
+  - Promo broadcast section with newsletter stats, coupon selector, target audience selector, custom message, send button
+
+### PART 2: Promo Code Email Broadcast System
+
+**API Routes Created:**
+
+3. `/src/app/api/newsletter/stats/route.ts`
+   - **GET**: Returns total subscribers, active subscribers, recent subscribers (30 days)
+   - For SELLER: also returns topBuyers and inactiveBuyers userId arrays
+   - For ADMIN: returns global top buyers and inactive buyers
+
+4. `/src/app/api/newsletter/send-promo/route.ts`
+   - **POST**: Sends promo code to target audience via in-app notifications
+   - Target audiences: ALL_SUBSCRIBERS, TOP_BUYERS, RECENT_SUBSCRIBERS, INACTIVE_BUYERS
+   - Verifies coupon ownership for sellers
+   - Creates Notification records for each recipient with PROMO type
+   - Returns sentCount and targetCount
+
+**i18n Keys Added (both fr and en):**
+
+- Coupon-related: seller.coupons, seller.addCoupon, seller.editCoupon, seller.couponCode, seller.couponDescription, seller.couponType, seller.couponValue, seller.couponMinPurchase, seller.couponMaxDiscount, seller.couponMaxUses, seller.couponUsage, seller.couponStartDate, seller.couponEndDate, seller.couponStatus, seller.couponDates, seller.noCoupons, seller.noCouponsDesc, seller.couponsListed, seller.couponCodePlaceholder, seller.couponDeleteUsed, seller.couponDeleted, seller.couponDeactivated, seller.couponCreated, seller.couponUpdated, seller.couponCodeRequired, seller.couponInvalidType, seller.couponInvalidValue, seller.couponCodeExists
+- Promo broadcast: seller.sendPromoCodes, seller.sendPromoCodesDesc, seller.selectCoupon, seller.targetAudience, seller.customMessage, seller.customMessagePlaceholder, seller.sendBtn, seller.sending, seller.promoSent, seller.audience.ALL_SUBSCRIBERS, seller.audience.TOP_BUYERS, seller.audience.RECENT_SUBSCRIBERS, seller.audience.INACTIVE_BUYERS, seller.newsletterStats, seller.totalSubscribers, seller.activeSubscribers, seller.recentSubscribers
+
+**Lint**: All files pass ESLint with no errors.
+
+---
+Task ID: feature-consolidation
+Agent: Main Agent
+Task: Remove TVA, functional coupons, newsletter, promo broadcast system
+
+Work Log:
+- Removed TVA/tax (20%) from all pricing: orders API, CartPage, CheckoutPage, ClientDashboard, OrderDetailPage, InvoiceDownload, i18n keys
+- Made coupon codes functional in checkout: added coupon input, validate, apply/remove in CheckoutPage; passes couponCode to backend
+- Added seller coupon management API: GET/POST /api/seller/coupons, PUT/DELETE /api/seller/coupons/[id]
+- Added Coupons tab in SellerDashboard with full CRUD UI and promo broadcast form
+- Added NewsletterSubscriber Prisma model + db:push
+- Created functional newsletter APIs: POST/GET /api/newsletter, POST /api/newsletter/unsubscribe, GET /api/newsletter/stats, POST /api/newsletter/send-promo
+- Made HomePage and Footer newsletter subscriptions functional (real API calls with toast feedback)
+- Added promo code broadcast system with target audiences: ALL_SUBSCRIBERS, TOP_BUYERS, RECENT_SUBSCRIBERS, INACTIVE_BUYERS
+- Added 30+ i18n keys for coupon and promo features (FR + EN)
+
+Stage Summary:
+- TVA completely removed from all pricing (taxAmount set to 0 everywhere)
+- Coupon codes work end-to-end: seller creates → client applies at checkout → backend validates
+- Newsletter subscription is real (DB persistence, API, toast feedback)
+- Promo broadcast sends notifications to targeted subscriber segments
+- All APIs tested and working: newsletter, coupons, stats, send-promo
+- ESLint passes with zero errors

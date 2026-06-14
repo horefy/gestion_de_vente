@@ -27,6 +27,7 @@ import {
   ShoppingBag,
   ChevronDown,
   ChevronUp,
+  Loader2,
 } from 'lucide-react';
 import { ProductGridSkeleton, CategoryCardSkeleton, ProductCardSkeleton } from '@/components/shared/LoadingSkeleton';
 import { toast } from 'sonner';
@@ -329,6 +330,7 @@ export default function HomePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [newsletterLoading, setNewsletterLoading] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -359,12 +361,29 @@ export default function HomePage() {
     }
   };
 
-  const handleNewsletterSubmit = (e: React.FormEvent) => {
+  const handleNewsletterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (email.trim()) {
-      setIsSubscribed(true);
-      setEmail('');
-      setTimeout(() => setIsSubscribed(false), 3000);
+    if (!email.trim()) return;
+    setNewsletterLoading(true);
+    try {
+      const res = await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, source: 'WEBSITE' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setIsSubscribed(true);
+        setEmail('');
+        toast.success(data.message || t('home.newsletterSubscribed', lang));
+        setTimeout(() => setIsSubscribed(false), 5000);
+      } else {
+        toast.error(data.error || 'Subscription failed');
+      }
+    } catch {
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setNewsletterLoading(false);
     }
   };
 
@@ -879,9 +898,10 @@ export default function HomePage() {
                 />
                 <Button
                   type="submit"
+                  disabled={newsletterLoading}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 shrink-0"
                 >
-                  {t('home.newsletterSubscribe', lang)}
+                  {newsletterLoading ? <Loader2 className="size-4 animate-spin" /> : t('home.newsletterSubscribe', lang)}
                 </Button>
               </form>
             )}

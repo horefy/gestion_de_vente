@@ -85,7 +85,7 @@ interface Order {
   status: string;
   subtotal: number;
   shippingCost: number;
-  taxAmount: number;
+  taxAmount?: number;
   discountAmount: number;
   totalAmount: number;
   shippingAddress: string;
@@ -815,10 +815,6 @@ export default function ClientDashboard() {
                       <p className="font-medium">{formatCurrency(order.shippingCost)}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">{t('client.taxAmount', language)}</p>
-                      <p className="font-medium">{formatCurrency(order.taxAmount)}</p>
-                    </div>
-                    <div>
                       <p className="text-muted-foreground">{t('client.totalAmount', language)}</p>
                       <p className="font-bold text-emerald-700">
                         {formatCurrency(order.totalAmount)}
@@ -939,7 +935,7 @@ export default function ClientDashboard() {
                         })),
                         subtotal: order.subtotal,
                         shippingCost: order.shippingCost,
-                        taxAmount: order.taxAmount,
+                        taxAmount: 0,
                         discountAmount: order.discountAmount,
                         totalAmount: order.totalAmount,
                         paymentMethod: order.payment ? order.payment.method : '',

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import { Separator } from '@/components/ui/separator';
@@ -14,11 +14,43 @@ import {
   MapPin,
   Phone,
   Globe,
+  Loader2,
+  CheckCircle2,
 } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function Footer() {
   const { navigate, language, setLanguage } = useStore();
   const lang = language;
+  const [footerEmail, setFooterEmail] = useState('');
+  const [footerNewsletterLoading, setFooterNewsletterLoading] = useState(false);
+  const [footerNewsletterSuccess, setFooterNewsletterSuccess] = useState(false);
+
+  const handleFooterNewsletter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!footerEmail.trim()) return;
+    setFooterNewsletterLoading(true);
+    try {
+      const res = await fetch('/api/newsletter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: footerEmail, source: 'WEBSITE' }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setFooterEmail('');
+        setFooterNewsletterSuccess(true);
+        toast.success(data.message || t('home.newsletterSubscribed', lang));
+        setTimeout(() => setFooterNewsletterSuccess(false), 5000);
+      } else {
+        toast.error(data.error || 'Subscription failed');
+      }
+    } catch {
+      toast.error('Something went wrong. Please try again.');
+    } finally {
+      setFooterNewsletterLoading(false);
+    }
+  };
 
   const handleNav = (page: string, params?: Record<string, string>) => {
     navigate(page as any, params);
@@ -60,16 +92,32 @@ export default function Footer() {
               <p className="text-emerald-100 text-xs">{t('footer.newsletterDesc', lang)}</p>
             </div>
           </div>
-          <div className="flex w-full sm:w-auto gap-2">
-            <input
-              type="email"
-              placeholder={t('footer.emailPlaceholder', lang)}
-              className="h-10 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-emerald-200 text-sm focus:outline-none focus:ring-2 focus:ring-white/30 flex-1 sm:w-64"
-            />
-            <button className="h-10 px-5 bg-white text-emerald-700 font-semibold text-sm rounded-lg hover:bg-gray-100 transition-colors shrink-0">
-              {t('footer.subscribe', lang)}
-            </button>
-          </div>
+          <form onSubmit={handleFooterNewsletter} className="flex w-full sm:w-auto gap-2">
+            {footerNewsletterSuccess ? (
+              <div className="flex items-center gap-2 text-white bg-white/10 rounded-lg px-4 py-2 text-sm">
+                <CheckCircle2 className="size-4 shrink-0" />
+                <span>{t('home.newsletterSubscribed', lang)}</span>
+              </div>
+            ) : (
+              <>
+                <input
+                  type="email"
+                  placeholder={t('footer.emailPlaceholder', lang)}
+                  value={footerEmail}
+                  onChange={(e) => setFooterEmail(e.target.value)}
+                  required
+                  className="h-10 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-emerald-200 text-sm focus:outline-none focus:ring-2 focus:ring-white/30 flex-1 sm:w-64"
+                />
+                <button
+                  type="submit"
+                  disabled={footerNewsletterLoading}
+                  className="h-10 px-5 bg-white text-emerald-700 font-semibold text-sm rounded-lg hover:bg-gray-100 transition-colors shrink-0 disabled:opacity-60"
+                >
+                  {footerNewsletterLoading ? <Loader2 className="size-4 animate-spin" /> : t('footer.subscribe', lang)}
+                </button>
+              </>
+            )}
+          </form>
         </div>
       </div>
 

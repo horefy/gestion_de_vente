@@ -16,7 +16,7 @@ interface OrderDetail {
   status: string;
   subtotal: number;
   shippingCost: number;
-  taxAmount: number;
+  taxAmount?: number;
   discountAmount: number;
   totalAmount: number;
   shippingAddress: string;
@@ -158,7 +158,7 @@ export function OrderDetailPage() {
             })),
             subtotal: order.subtotal,
             shippingCost: order.shippingCost,
-            taxAmount: order.taxAmount,
+            taxAmount: 0,
             discountAmount: order.discountAmount,
             totalAmount: order.totalAmount,
             paymentMethod: order.payment ? getPaymentMethodName(order.payment.method) : '',
@@ -259,10 +259,6 @@ export function OrderDetailPage() {
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('invoice.shipping', lang)}</span>
                 <span>{order.shippingCost === 0 ? <span className="text-emerald-600">{t('invoice.free', lang)}</span> : formatPrice(order.shippingCost)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">{t('invoice.tax', lang)}</span>
-                <span>{formatPrice(order.taxAmount)}</span>
               </div>
               {order.discountAmount > 0 && (
                 <div className="flex justify-between text-emerald-600">

@@ -162,9 +162,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const taxRate = 0.2; // 20% tax
-    const taxAmount = (subtotal - discountAmount) * taxRate;
-    const totalAmount = subtotal - discountAmount + shippingCost + taxAmount;
+    const totalAmount = subtotal - discountAmount + shippingCost;
     const commissionTotal = orderItemsData.reduce((sum, item) => sum + item.commission, 0);
 
     // Generate order number
@@ -189,7 +187,7 @@ export async function POST(request: Request) {
         status: 'PENDING',
         subtotal,
         shippingCost,
-        taxAmount: Math.round(taxAmount * 100) / 100,
+        taxAmount: 0,
         discountAmount: Math.round(discountAmount * 100) / 100,
         totalAmount: Math.round(totalAmount * 100) / 100,
         commissionTotal: Math.round(commissionTotal * 100) / 100,

@@ -66,9 +66,7 @@ export default function CartPage() {
         ? 25000
         : 0;
   const discountAmount = appliedCoupon?.discountAmount || 0;
-  const taxableAmount = cartTotal - discountAmount;
-  const taxAmount = taxableAmount * 0.2;
-  const totalAmount = taxableAmount + shippingCost + taxAmount;
+  const totalAmount = cartTotal - discountAmount + shippingCost;
 
   const handleQuantityChange = async (cartItemId: string, newQty: number) => {
     if (newQty < 1) return;
@@ -293,11 +291,6 @@ export default function CartPage() {
                     {t('product.freeShippingOver', lang).replace('{amount}', formatPrice(250000))}
                   </p>
                 )}
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">{t('cart.estimatedTax', lang)}</span>
-                  <span className="font-medium">{formatPrice(taxAmount)}</span>
-                </div>
-
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-emerald-600">{t('cart.discount', lang)}</span>

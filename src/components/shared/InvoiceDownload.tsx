@@ -23,7 +23,7 @@ export interface InvoiceData {
   items: InvoiceItem[];
   subtotal: number;
   shippingCost: number;
-  taxAmount: number;
+  taxAmount?: number;
   discountAmount: number;
   totalAmount: number;
   paymentMethod: string;
@@ -303,10 +303,6 @@ export default function InvoiceDownload({
       <div class="summary-row">
         <span>${t('invoice.shipping', lang)}</span>
         <span class="value">${order.shippingCost === 0 ? t('invoice.free', lang) : formatPrice(order.shippingCost)}</span>
-      </div>
-      <div class="summary-row">
-        <span>${t('invoice.tax', lang)}</span>
-        <span class="value">${formatPrice(order.taxAmount)}</span>
       </div>
       ${order.discountAmount > 0 ? `
       <div class="summary-row discount">
