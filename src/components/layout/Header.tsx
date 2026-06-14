@@ -110,8 +110,6 @@ export default function Header() {
   };
 
   const getLogoNavigateRoute = () => {
-    if (isSeller) return 'seller-dashboard';
-    if (isAdmin) return 'admin-dashboard';
     return 'home';
   };
 

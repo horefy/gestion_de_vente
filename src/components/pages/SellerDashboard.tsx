@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import EmptyState from '@/components/shared/EmptyState';
@@ -362,6 +362,7 @@ export default function SellerDashboard() {
   // Image upload states
   const [uploadingImages, setUploadingImages] = useState(false);
   const [imageUrlInput, setImageUrlInput] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Stock edit dialog
   const [stockDialogOpen, setStockDialogOpen] = useState(false);
@@ -1239,30 +1240,59 @@ export default function SellerDashboard() {
                       </div>
                     </div>
                   ))}
-                  {/* Add Image Button */}
-                  <label className="aspect-square w-24 h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex flex-col items-center justify-center cursor-pointer transition-colors">
+                  {/* Add Image Button - uses ref to trigger hidden file input */}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingImages}
+                    className="aspect-square w-24 h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex flex-col items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
                     {uploadingImages ? (
                       <Loader2 className="size-6 text-emerald-600 animate-spin" />
                     ) : (
-                      <ImagePlus className="size-6 text-muted-foreground group-hover:text-emerald-600" />
+                      <ImagePlus className="size-6 text-muted-foreground" />
                     )}
                     <span className="text-[10px] text-muted-foreground mt-1">
                       {uploadingImages
                         ? (language === 'fr' ? 'Envoi...' : 'Uploading...')
                         : (language === 'fr' ? 'Ajouter' : 'Add Image')}
                     </span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      multiple
-                      className="hidden"
-                      onChange={(e) => e.target.files && handleImageUpload(e.target.files)}
-                      disabled={uploadingImages}
-                    />
-                  </label>
+                  </button>
+                  {/* Hidden file input - triggered by ref */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files.length > 0) {
+                        handleImageUpload(e.target.files);
+                      }
+                      // Reset the input so the same file can be re-selected
+                      e.target.value = '';
+                    }}
+                    disabled={uploadingImages}
+                  />
                 </div>
-                {/* URL Input */}
-                <div className="space-y-2">
+                {/* Upload from PC button + URL Input */}
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-dashed border-emerald-300 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploadingImages}
+                  >
+                    {uploadingImages ? (
+                      <Loader2 className="size-4 mr-2 animate-spin" />
+                    ) : (
+                      <Upload className="size-4 mr-2" />
+                    )}
+                    {uploadingImages
+                      ? (language === 'fr' ? 'Envoi en cours...' : 'Uploading...')
+                      : (language === 'fr' ? 'Sélectionner des images depuis le PC' : 'Select images from PC')}
+                  </Button>
                   <p className="text-xs text-muted-foreground">
                     {language === 'fr' ? 'Ou ajouter par URL :' : 'Or add by URL:'}
                   </p>
