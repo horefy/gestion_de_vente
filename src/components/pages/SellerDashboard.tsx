@@ -42,6 +42,7 @@ import {
   Link,
   ArrowUp,
   ArrowDown,
+  PackageCheck,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -351,6 +352,8 @@ export default function SellerDashboard() {
     images: [] as string[],
     tags: '',
     sku: '',
+    stock: '0',
+    lowStockThreshold: '5',
     isFeatured: false,
     isDigital: false,
     isActive: true,
@@ -359,6 +362,13 @@ export default function SellerDashboard() {
   // Image upload states
   const [uploadingImages, setUploadingImages] = useState(false);
   const [imageUrlInput, setImageUrlInput] = useState('');
+
+  // Stock edit dialog
+  const [stockDialogOpen, setStockDialogOpen] = useState(false);
+  const [stockEditProduct, setStockEditProduct] = useState<SellerProduct | null>(null);
+  const [stockEditValue, setStockEditValue] = useState('0');
+  const [stockEditThreshold, setStockEditThreshold] = useState('5');
+  const [stockEditSaving, setStockEditSaving] = useState(false);
 
   // Delete confirmation
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -531,6 +541,7 @@ export default function SellerDashboard() {
     setProductForm({
       name: '', description: '', shortDesc: '', price: '', comparePrice: '',
       categoryId: '', brandId: '', images: [], tags: '', sku: '',
+      stock: '0', lowStockThreshold: '5',
       isFeatured: false, isDigital: false, isActive: true,
     });
     setImageUrlInput('');
@@ -541,6 +552,8 @@ export default function SellerDashboard() {
     setEditingProduct(product);
     const imgs = parseImages(product.images);
     const tagsArr = parseTags(product.tags);
+    const stock = product.inventory?.[0]?.quantity ?? 0;
+    const threshold = product.inventory?.[0]?.lowStockThreshold ?? 5;
     setProductForm({
       name: product.name,
       description: product.description || '',
@@ -552,6 +565,8 @@ export default function SellerDashboard() {
       images: imgs,
       tags: tagsArr.join(', '),
       sku: product.sku || '',
+      stock: String(stock),
+      lowStockThreshold: String(threshold),
       isFeatured: product.isFeatured,
       isDigital: product.isDigital,
       isActive: product.isActive,
@@ -566,6 +581,7 @@ export default function SellerDashboard() {
     setUploadingImages(true);
     const token = localStorage.getItem('marketzone_auth_token');
     const newUrls: string[] = [];
+    let errorCount = 0;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -583,12 +599,30 @@ export default function SellerDashboard() {
         const data = await res.json();
         if (data.success && data.data?.url) {
           newUrls.push(data.data.url);
+        } else {
+          errorCount++;
+          console.error('Upload failed for', file.name, data.error);
         }
-      } catch { /* silent */ }
+      } catch (err) {
+        errorCount++;
+        console.error('Upload error for', file.name, err);
+      }
     }
 
     if (newUrls.length > 0) {
       setProductForm(f => ({ ...f, images: [...f.images, ...newUrls] }));
+      toast.success(
+        language === 'fr'
+          ? `${newUrls.length} image(s) ajoutée(s)`
+          : `${newUrls.length} image(s) added`
+      );
+    }
+    if (errorCount > 0) {
+      toast.error(
+        language === 'fr'
+          ? `${errorCount} image(s) non envoyée(s). Vérifiez le format (JPG, PNG, WebP, GIF) et la taille (< 5Mo)`
+          : `${errorCount} image(s) failed to upload. Check format (JPG, PNG, WebP, GIF) and size (< 5MB)`
+      );
     }
     setUploadingImages(false);
   };
@@ -631,6 +665,8 @@ export default function SellerDashboard() {
         images: productForm.images,
         tags: tagsArr,
         sku: productForm.sku || undefined,
+        stock: parseInt(productForm.stock, 10) || 0,
+        lowStockThreshold: parseInt(productForm.lowStockThreshold, 10) || 5,
         isFeatured: productForm.isFeatured,
         isDigital: productForm.isDigital,
         isActive: productForm.isActive,
@@ -675,6 +711,48 @@ export default function SellerDashboard() {
       });
       if (res.ok) fetchProducts();
     } catch { /* silent */ }
+  };
+
+  // Open stock edit dialog for a product
+  const openStockEdit = (product: SellerProduct) => {
+    const currentStock = product.inventory?.[0]?.quantity ?? 0;
+    const currentThreshold = product.inventory?.[0]?.lowStockThreshold ?? 5;
+    setStockEditProduct(product);
+    setStockEditValue(String(currentStock));
+    setStockEditThreshold(String(currentThreshold));
+    setStockDialogOpen(true);
+  };
+
+  // Save stock update via inventory API
+  const saveStockEdit = async () => {
+    if (!stockEditProduct) return;
+    setStockEditSaving(true);
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/inventory', {
+        method: 'PUT',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          productId: stockEditProduct.id,
+          quantity: parseInt(stockEditValue, 10) || 0,
+          lowStockThreshold: parseInt(stockEditThreshold, 10) || 5,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(language === 'fr' ? 'Stock mis à jour' : 'Stock updated');
+        setStockDialogOpen(false);
+        fetchProducts();
+      } else {
+        toast.error(data.error || t('common.error', language));
+      }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
+    setStockEditSaving(false);
   };
 
   const deleteProduct = async () => {
@@ -1012,9 +1090,16 @@ export default function SellerDashboard() {
                           </div>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-xs">
-                            {stock}
-                          </Badge>
+                          <button
+                            onClick={() => openStockEdit(product)}
+                            className="group/badge inline-flex items-center gap-1"
+                            title={language === 'fr' ? 'Cliquer pour modifier le stock' : 'Click to edit stock'}
+                          >
+                            <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-xs group-hover/badge:ring-2 group-hover/badge:ring-emerald-400 transition-all cursor-pointer">
+                              {stock}
+                            </Badge>
+                            <Pencil className="size-3 text-muted-foreground opacity-0 group-hover/badge:opacity-100 transition-opacity" />
+                          </button>
                         </TableCell>
                         <TableCell>
                           <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
@@ -1099,6 +1184,20 @@ export default function SellerDashboard() {
               <div>
                 <Label>SKU</Label>
                 <Input value={productForm.sku} onChange={(e) => setProductForm(f => ({ ...f, sku: e.target.value }))} placeholder="SKU-XXXX" />
+              </div>
+              <div>
+                <Label className="flex items-center gap-1.5">
+                  <PackageCheck className="size-4" />
+                  {language === 'fr' ? 'Stock initial' : 'Initial Stock'}
+                </Label>
+                <Input type="number" min="0" value={productForm.stock} onChange={(e) => setProductForm(f => ({ ...f, stock: e.target.value }))} placeholder="0" />
+              </div>
+              <div>
+                <Label>{language === 'fr' ? 'Seuil alerte stock bas' : 'Low Stock Threshold'}</Label>
+                <Input type="number" min="0" value={productForm.lowStockThreshold} onChange={(e) => setProductForm(f => ({ ...f, lowStockThreshold: e.target.value }))} placeholder="5" />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {language === 'fr' ? 'Alerte quand le stock est en dessous de cette valeur' : 'Alert when stock falls below this value'}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <Label className="flex items-center gap-2 mb-2"><ImageIcon className="size-4" /> {language === 'fr' ? 'Images du produit' : 'Product Images'} *</Label>
@@ -1427,6 +1526,89 @@ export default function SellerDashboard() {
               </div>
             );
           })()}
+        </DialogContent>
+      </Dialog>
+
+      {/* Stock Edit Dialog */}
+      <Dialog open={stockDialogOpen} onOpenChange={setStockDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <PackageCheck className="size-5 text-emerald-600" />
+              {language === 'fr' ? 'Modifier le stock' : 'Edit Stock'} — {stockEditProduct?.name}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <Label className="flex items-center gap-1.5 mb-1.5">
+                <PackageCheck className="size-4" />
+                {language === 'fr' ? 'Quantité en stock' : 'Stock Quantity'}
+              </Label>
+              <Input
+                type="number"
+                min="0"
+                value={stockEditValue}
+                onChange={(e) => setStockEditValue(e.target.value)}
+                placeholder="0"
+                className="text-lg font-semibold"
+              />
+            </div>
+            <div>
+              <Label className="mb-1.5 block">
+                {language === 'fr' ? 'Seuil d\'alerte (stock bas)' : 'Low Stock Alert Threshold'}
+              </Label>
+              <Input
+                type="number"
+                min="0"
+                value={stockEditThreshold}
+                onChange={(e) => setStockEditThreshold(e.target.value)}
+                placeholder="5"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {language === 'fr'
+                  ? 'Une alerte s\'affichera quand le stock sera en dessous de cette valeur'
+                  : 'An alert will show when stock falls below this value'}
+              </p>
+            </div>
+            {stockEditProduct && (() => {
+              const currentStock = parseInt(stockEditValue, 10) || 0;
+              const threshold = parseInt(stockEditThreshold, 10) || 5;
+              if (currentStock === 0) {
+                return (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-800">
+                    <AlertTriangle className="size-5 text-red-500 shrink-0" />
+                    <p className="text-sm text-red-700 dark:text-red-400">
+                      {language === 'fr' ? 'Stock épuisé — ce produit ne pourra pas être commandé' : 'Out of stock — this product cannot be ordered'}
+                    </p>
+                  </div>
+                );
+              } else if (currentStock <= threshold) {
+                return (
+                  <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800">
+                    <AlertTriangle className="size-5 text-amber-500 shrink-0" />
+                    <p className="text-sm text-amber-700 dark:text-amber-400">
+                      {language === 'fr' ? 'Stock bas — pensez à réapprovisionner' : 'Low stock — consider restocking'}
+                    </p>
+                  </div>
+                );
+              }
+              return (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800">
+                  <CheckCircle className="size-5 text-emerald-500 shrink-0" />
+                  <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                    {language === 'fr' ? 'Stock suffisant' : 'Stock sufficient'}
+                  </p>
+                </div>
+              );
+            })()}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStockDialogOpen(false)}>{tr('common.cancel')}</Button>
+            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveStockEdit} disabled={stockEditSaving}>
+              {stockEditSaving ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
+              {language === 'fr' ? 'Enregistrer' : 'Save'}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

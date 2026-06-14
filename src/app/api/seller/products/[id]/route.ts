@@ -67,6 +67,26 @@ export async function PUT(
     if (body.metaTitle !== undefined) updateData.metaTitle = body.metaTitle;
     if (body.metaDesc !== undefined) updateData.metaDesc = body.metaDesc;
 
+    // Handle stock/inventory update
+    if (body.stock !== undefined || body.lowStockThreshold !== undefined) {
+      const existingInventory = await db.inventory.findFirst({ where: { productId: id } });
+      const invData: any = {};
+      if (body.stock !== undefined) invData.quantity = parseInt(String(body.stock), 10) || 0;
+      if (body.lowStockThreshold !== undefined) invData.lowStockThreshold = parseInt(String(body.lowStockThreshold), 10) || 5;
+
+      if (existingInventory) {
+        await db.inventory.update({ where: { id: existingInventory.id }, data: invData });
+      } else {
+        await db.inventory.create({
+          data: {
+            productId: id,
+            quantity: parseInt(String(body.stock || 0), 10) || 0,
+            lowStockThreshold: parseInt(String(body.lowStockThreshold || 5), 10) || 5,
+          },
+        });
+      }
+    }
+
     const updatedProduct = await db.product.update({
       where: { id },
       data: updateData,

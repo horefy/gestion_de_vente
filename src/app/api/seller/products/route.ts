@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       name, description, shortDesc, price, comparePrice,
       categoryId, subCategoryId, brandId,
       images, tags, sku, isFeatured, isDigital,
-      weight, dimensions,
+      weight, dimensions, stock, lowStockThreshold,
     } = body;
 
     if (!name || !description || !price || !categoryId) {
@@ -120,7 +120,8 @@ export async function POST(request: Request) {
     await db.inventory.create({
       data: {
         productId: product.id,
-        quantity: 0,
+        quantity: parseInt(String(stock || 0), 10) || 0,
+        lowStockThreshold: parseInt(String(lowStockThreshold || 5), 10) || 5,
       },
     });
 

@@ -1,0 +1,2002 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import EmptyState from '@/components/shared/EmptyState';
+     7→import ConfirmDialog from '@/components/ui/ConfirmDialog';
+     8→import { toast } from 'sonner';
+     9→import {
+    10→  LayoutDashboard,
+    11→  Package,
+    12→  ShoppingBag,
+    13→  Settings,
+    14→  ChevronRight,
+    15→  Menu,
+    16→  X,
+    17→  DollarSign,
+    18→  Clock,
+    19→  TrendingUp,
+    20→  BarChart3,
+    21→  Plus,
+    22→  Pencil,
+    23→  Trash2,
+    24→  Eye,
+    25→  Loader2,
+    26→  Store,
+    27→  Image as ImageIcon,
+    28→  Tag,
+    29→  Star,
+    30→  ChevronLeft,
+    31→  Info,
+    32→  Percent,
+    33→  Calendar,
+    34→  ToggleLeft,
+    35→  ToggleRight,
+    36→  Bell,
+    37→  AlertTriangle,
+    38→  CheckCircle,
+    39→  XCircle,
+    40→  ImagePlus,
+    41→  Upload,
+    42→  Link,
+    43→  ArrowUp,
+    44→  ArrowDown,
+    45→} from 'lucide-react';
+    46→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+    47→import { Button } from '@/components/ui/button';
+    48→import { Badge } from '@/components/ui/badge';
+    49→import { Input } from '@/components/ui/input';
+    50→import { Label } from '@/components/ui/label';
+    51→import { Textarea } from '@/components/ui/textarea';
+    52→import {
+    53→  Table,
+    54→  TableBody,
+    55→  TableCell,
+    56→  TableHead,
+    57→  TableHeader,
+    58→  TableRow,
+    59→} from '@/components/ui/table';
+    60→import {
+    61→  Dialog,
+    62→  DialogContent,
+    63→  DialogHeader,
+    64→  DialogTitle,
+    65→  DialogFooter,
+    66→} from '@/components/ui/dialog';
+    67→import {
+    68→  Select,
+    69→  SelectContent,
+    70→  SelectItem,
+    71→  SelectTrigger,
+    72→  SelectValue,
+    73→} from '@/components/ui/select';
+    74→import {
+    75→  BarChart,
+    76→  Bar,
+    77→  XAxis,
+    78→  YAxis,
+    79→  CartesianGrid,
+    80→  Tooltip,
+    81→  ResponsiveContainer,
+    82→} from 'recharts';
+    83→
+    84→// ============================================
+    85→// TYPES
+    86→// ============================================
+    87→type SellerTab = 'overview' | 'products' | 'orders' | 'promotions' | 'settings' | 'notifications';
+    88→
+    89→interface SellerInfo {
+    90→  id: string;
+    91→  shopName: string;
+    92→  description?: string;
+    93→  logo?: string;
+    94→  rating: number;
+    95→  totalSales: number;
+    96→  isApproved: boolean;
+    97→}
+    98→
+    99→interface SellerStats {
+   100→  totalProducts: number;
+   101→  activeProducts: number;
+   102→  totalOrders: number;
+   103→  pendingOrders: number;
+   104→  totalRevenue: number;
+   105→}
+   106→
+   107→interface RecentOrderItem {
+   108→  id: string;
+   109→  productName: string;
+   110→  quantity: number;
+   111→  unitPrice: number;
+   112→  totalPrice: number;
+   113→  status: string;
+   114→  createdAt: string;
+   115→  order?: {
+   116→    id: string;
+   117→    orderNumber: string;
+   118→    user?: { id: string; name: string };
+   119→  };
+   120→  product?: { id: string; name: string; images: string };
+   121→}
+   122→
+   123→interface TopProduct {
+   124→  id: string;
+   125→  name: string;
+   126→  images: string;
+   127→  price: number;
+   128→  totalQuantity: number | null;
+   129→  totalRevenue: number | null;
+   130→}
+   131→
+   132→interface SellerProduct {
+   133→  id: string;
+   134→  name: string;
+   135→  slug: string;
+   136→  description?: string;
+   137→  shortDesc?: string;
+   138→  price: number;
+   139→  comparePrice?: number;
+   140→  images: string;
+   141→  isActive: boolean;
+   142→  isFeatured: boolean;
+   143→  isDigital: boolean;
+   144→  sku: string;
+   145→  tags: string;
+   146→  rating: number;
+   147→  reviewCount: number;
+   148→  category?: { id: string; name: string; slug: string };
+   149→  _count?: { orderItems: number };
+   150→  inventory?: { quantity: number }[];
+   151→  variants?: { id: string; name: string; price: number }[];
+   152→}
+   153→
+   154→interface SellerOrderItem {
+   155→  id: string;
+   156→  productName: string;
+   157→  variantName?: string;
+   158→  quantity: number;
+   159→  unitPrice: number;
+   160→  totalPrice: number;
+   161→  status: string;
+   162→  createdAt: string;
+   163→  order?: {
+   164→    id: string;
+   165→    orderNumber: string;
+   166→    status: string;
+   167→    createdAt: string;
+   168→    user?: { id: string; name: string; email: string };
+   169→    payment?: { status: string; method: string };
+   170→  };
+   171→  product?: { id: string; name: string; slug: string; images: string };
+   172→  variant?: { id: string; name: string; attributes: string };
+   173→}
+   174→
+   175→interface Category {
+   176→  id: string;
+   177→  name: string;
+   178→  slug: string;
+   179→}
+   180→
+   181→interface SellerPromotion {
+   182→  id: string;
+   183→  name: string;
+   184→  description?: string;
+   185→  type: string; // PERCENTAGE, FIXED_AMOUNT, FREE_SHIPPING
+   186→  value: number;
+   187→  minPurchase: number;
+   188→  maxDiscount?: number | null;
+   189→  startDate: string;
+   190→  endDate: string;
+   191→  isActive: boolean;
+   192→  scope: string; // GLOBAL, CATEGORY, PRODUCT, SELLER
+   193→  categoryId?: string | null;
+   194→  category?: { id: string; name: string; slug: string } | null;
+   195→  products?: { id: string; name: string; slug: string }[];
+   196→  seller?: { id: string; shopName: string; shopSlug: string } | null;
+   197→}
+   198→
+   199→// ============================================
+   200→// HELPERS
+   201→// ============================================
+   202→function formatCurrency(amount: number, lang: 'fr' | 'en') {
+   203→  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+   204→    minimumFractionDigits: 0,
+   205→    maximumFractionDigits: 0,
+   206→  }).format(amount);
+   207→  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+   208→}
+   209→
+   210→function formatDate(dateStr: string, lang: 'fr' | 'en') {
+   211→  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+   212→  return new Date(dateStr).toLocaleDateString(locale, {
+   213→    year: 'numeric',
+   214→    month: 'short',
+   215→    day: 'numeric',
+   216→  });
+   217→}
+   218→
+   219→function getStatusColor(status: string) {
+   220→  switch (status) {
+   221→    case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+   222→    case 'CONFIRMED': return 'bg-teal-100 text-teal-800 border-teal-200';
+   223→    case 'PROCESSING': return 'bg-purple-100 text-purple-800 border-purple-200';
+   224→    case 'SHIPPED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+   225→    case 'DELIVERED': return 'bg-green-100 text-green-800 border-green-200';
+   226→    case 'CANCELLED': return 'bg-red-100 text-red-800 border-red-200';
+   227→    case 'REFUNDED': return 'bg-orange-100 text-orange-800 border-orange-200';
+   228→    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+   229→  }
+   230→}
+   231→
+   232→function parseImages(images: string): string[] {
+   233→  try {
+   234→    const parsed = JSON.parse(images);
+   235→    return Array.isArray(parsed) ? parsed : [];
+   236→  } catch {
+   237→    return [];
+   238→  }
+   239→}
+   240→
+   241→function parseTags(tags: string): string[] {
+   242→  try {
+   243→    const parsed = JSON.parse(tags);
+   244→    return Array.isArray(parsed) ? parsed : [];
+   245→  } catch {
+   246→    return [];
+   247→  }
+   248→}
+   249→
+   250→// ============================================
+   251→// NAV ITEM
+   252→// ============================================
+   253→function NavItem({
+   254→  icon,
+   255→  label,
+   256→  active,
+   257→  onClick,
+   258→}: {
+   259→  icon: React.ReactNode;
+   260→  label: string;
+   261→  active: boolean;
+   262→  onClick: () => void;
+   263→}) {
+   264→  return (
+   265→    <button
+   266→      onClick={onClick}
+   267→      className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+   268→        active
+   269→          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+   270→          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+   271→      }`}
+   272→    >
+   273→      {icon}
+   274→      <span>{label}</span>
+   275→      {active && <ChevronRight className="ml-auto size-4" />}
+   276→    </button>
+   277→  );
+   278→}
+   279→
+   280→// ============================================
+   281→// STAT CARD
+   282→// ============================================
+   283→function StatCard({
+   284→  icon,
+   285→  label,
+   286→  value,
+   287→  subtitle,
+   288→  color = 'emerald',
+   289→}: {
+   290→  icon: React.ReactNode;
+   291→  label: string;
+   292→  value: string | number;
+   293→  subtitle?: string;
+   294→  color?: string;
+   295→}) {
+   296→  const colorMap: Record<string, string> = {
+   297→    emerald: 'bg-emerald-50 text-emerald-600',
+   298→    teal: 'bg-teal-50 text-teal-600',
+   299→    purple: 'bg-purple-50 text-purple-600',
+   300→    orange: 'bg-orange-50 text-orange-600',
+   301→    green: 'bg-green-50 text-green-600',
+   302→    yellow: 'bg-yellow-50 text-yellow-600',
+   303→  };
+   304→  return (
+   305→    <Card className="hover:shadow-md transition-shadow">
+   306→      <CardContent className="p-5">
+   307→        <div className="flex items-center gap-4">
+   308→          <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.emerald}`}>
+   309→            {icon}
+   310→          </div>
+   311→          <div className="min-w-0">
+   312→            <p className="text-sm text-muted-foreground truncate">{label}</p>
+   313→            <p className="text-2xl font-bold">{value}</p>
+   314→            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+   315→          </div>
+   316→        </div>
+   317→      </CardContent>
+   318→    </Card>
+   319→  );
+   320→}
+   321→
+   322→// ============================================
+   323→// MAIN COMPONENT
+   324→// ============================================
+   325→export default function SellerDashboard() {
+   326→  const { user, navigate, language, notifications, loadNotifications } = useStore();
+   327→  const [activeTab, setActiveTab] = useState<SellerTab>('overview');
+   328→
+   329→  // Data states
+   330→  const [seller, setSeller] = useState<SellerInfo | null>(null);
+   331→  const [stats, setStats] = useState<SellerStats | null>(null);
+   332→  const [recentOrders, setRecentOrders] = useState<RecentOrderItem[]>([]);
+   333→  const [topProducts, setTopProducts] = useState<TopProduct[]>([]);
+   334→  const [products, setProducts] = useState<SellerProduct[]>([]);
+   335→  const [sellerOrders, setSellerOrders] = useState<SellerOrderItem[]>([]);
+   336→  const [categories, setCategories] = useState<Category[]>([]);
+   337→  const [loading, setLoading] = useState(true);
+   338→
+   339→  // Product form
+   340→  const [productDialogOpen, setProductDialogOpen] = useState(false);
+   341→  const [editingProduct, setEditingProduct] = useState<SellerProduct | null>(null);
+   342→  const [savingProduct, setSavingProduct] = useState(false);
+   343→  const [productForm, setProductForm] = useState({
+   344→    name: '',
+   345→    description: '',
+   346→    shortDesc: '',
+   347→    price: '',
+   348→    comparePrice: '',
+   349→    categoryId: '',
+   350→    brandId: '',
+   351→    images: [] as string[],
+   352→    tags: '',
+   353→    sku: '',
+   354→    isFeatured: false,
+   355→    isDigital: false,
+   356→    isActive: true,
+   357→  });
+   358→
+   359→  // Image upload states
+   360→  const [uploadingImages, setUploadingImages] = useState(false);
+   361→  const [imageUrlInput, setImageUrlInput] = useState('');
+   362→
+   363→  // Delete confirmation
+   364→  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+   365→  const [deletingProduct, setDeletingProduct] = useState<SellerProduct | null>(null);
+   366→
+   367→  // Product detail dialog
+   368→  const [productDetailDialogOpen, setProductDetailDialogOpen] = useState(false);
+   369→  const [viewingProduct, setViewingProduct] = useState<SellerProduct | null>(null);
+   370→  const [detailImageIndex, setDetailImageIndex] = useState(0);
+   371→  const [sidebarOpen, setSidebarOpen] = useState(false);
+   372→
+   373→  // Promotions
+   374→  const [promotions, setPromotions] = useState<SellerPromotion[]>([]);
+   375→  const [promotionDialogOpen, setPromotionDialogOpen] = useState(false);
+   376→  const [editingPromotion, setEditingPromotion] = useState<SellerPromotion | null>(null);
+   377→  const [savingPromotion, setSavingPromotion] = useState(false);
+   378→  const [deletingPromotionId, setDeletingPromotionId] = useState<string | null>(null);
+   379→  const [promoDeleteDialogOpen, setPromoDeleteDialogOpen] = useState(false);
+   380→  const [promotionForm, setPromotionForm] = useState({
+   381→    name: '',
+   382→    description: '',
+   383→    type: 'PERCENTAGE',
+   384→    value: '',
+   385→    minPurchase: '',
+   386→    maxDiscount: '',
+   387→    startDate: '',
+   388→    endDate: '',
+   389→    scope: 'GLOBAL',
+   390→    categoryId: '',
+   391→    productIds: [] as string[],
+   392→    isActive: true,
+   393→  });
+   394→
+   395→  // Shorthand
+   396→  const fmt = (amount: number) => formatCurrency(amount, language);
+   397→  const fmtDate = (dateStr: string) => formatDate(dateStr, language);
+   398→  const tr = (key: string) => t(key, language);
+   399→
+   400→  // Fetch dashboard data
+   401→  const fetchDashboard = useCallback(async () => {
+   402→    try {
+   403→      const token = localStorage.getItem('marketzone_auth_token');
+   404→      const headers: Record<string, string> = {};
+   405→      if (token) headers['x-auth-token'] = token;
+   406→      const res = await fetch('/api/seller/dashboard', {
+   407→        credentials: 'include',
+   408→        headers,
+   409→      });
+   410→      const data = await res.json();
+   411→      if (data.success && data.data) {
+   412→        setSeller(data.data.seller);
+   413→        setStats(data.data.stats);
+   414→        setRecentOrders(data.data.recentOrders || []);
+   415→        setTopProducts(data.data.topProducts || []);
+   416→      }
+   417→    } catch { /* silent */ }
+   418→  }, []);
+   419→
+   420→  // Fetch products
+   421→  const fetchProducts = useCallback(async () => {
+   422→    try {
+   423→      const token = localStorage.getItem('marketzone_auth_token');
+   424→      const headers: Record<string, string> = {};
+   425→      if (token) headers['x-auth-token'] = token;
+   426→      const res = await fetch('/api/seller/products', {
+   427→        credentials: 'include',
+   428→        headers,
+   429→      });
+   430→      const data = await res.json();
+   431→      if (data.success && data.data) {
+   432→        setProducts(data.data.products || []);
+   433→        if (data.data.seller) setSeller(data.data.seller);
+   434→      }
+   435→    } catch { /* silent */ }
+   436→  }, []);
+   437→
+   438→  // Fetch seller orders
+   439→  const fetchSellerOrders = useCallback(async () => {
+   440→    try {
+   441→      const token = localStorage.getItem('marketzone_auth_token');
+   442→      const headers: Record<string, string> = {};
+   443→      if (token) headers['x-auth-token'] = token;
+   444→      const res = await fetch('/api/seller/orders', {
+   445→        credentials: 'include',
+   446→        headers,
+   447→      });
+   448→      const data = await res.json();
+   449→      if (data.success) {
+   450→        setSellerOrders(data.data || []);
+   451→      }
+   452→    } catch { /* silent */ }
+   453→  }, []);
+   454→
+   455→  // Fetch promotions
+   456→  const fetchPromotions = useCallback(async () => {
+   457→    try {
+   458→      const token = localStorage.getItem('marketzone_auth_token');
+   459→      const headers: Record<string, string> = {};
+   460→      if (token) headers['x-auth-token'] = token;
+   461→      const res = await fetch('/api/promotions', {
+   462→        credentials: 'include',
+   463→        headers,
+   464→      });
+   465→      const data = await res.json();
+   466→      if (data.success && data.data) {
+   467→        setPromotions(data.data.promotions || []);
+   468→      }
+   469→    } catch { /* silent */ }
+   470→  }, []);
+   471→
+   472→  // Initial data load
+   473→  useEffect(() => {
+   474→    let cancelled = false;
+   475→    async function loadAll() {
+   476→      const token = localStorage.getItem('marketzone_auth_token');
+   477→      const authHeaders: Record<string, string> = {};
+   478→      if (token) authHeaders['x-auth-token'] = token;
+   479→      const [dashboardRes, productsRes, ordersRes, categoriesRes] = await Promise.all([
+   480→        fetch('/api/seller/dashboard', { credentials: 'include', headers: authHeaders }),
+   481→        fetch('/api/seller/products', { credentials: 'include', headers: authHeaders }),
+   482→        fetch('/api/seller/orders', { credentials: 'include', headers: authHeaders }),
+   483→        fetch('/api/categories', { credentials: 'include' }),
+   484→      ]);
+   485→      if (cancelled) return;
+   486→      try {
+   487→        const dashData = await dashboardRes.json();
+   488→        if (dashData.success && dashData.data) {
+   489→          setSeller(dashData.data.seller);
+   490→          setStats(dashData.data.stats);
+   491→          setRecentOrders(dashData.data.recentOrders || []);
+   492→          setTopProducts(dashData.data.topProducts || []);
+   493→        }
+   494→      } catch { /* silent */ }
+   495→      try {
+   496→        const prodData = await productsRes.json();
+   497→        if (prodData.success && prodData.data) {
+   498→          setProducts(prodData.data.products || []);
+   499→          if (prodData.data.seller) setSeller(prodData.data.seller);
+   500→        }
+   501→      } catch { /* silent */ }
+   502→      try {
+   503→        const ordData = await ordersRes.json();
+   504→        if (ordData.success) setSellerOrders(ordData.data || []);
+   505→      } catch { /* silent */ }
+   506→      try {
+   507→        const catData = await categoriesRes.json();
+   508→        if (catData.success && catData.data) {
+   509→          setCategories(catData.data.map((c: Category) => ({ id: c.id, name: c.name, slug: c.slug })));
+   510→        }
+   511→      } catch { /* silent */ }
+   512→      // Fetch promotions after initial load
+   513→      try {
+   514→        const promoHeaders: Record<string, string> = {};
+   515→        if (authHeaders['x-auth-token']) promoHeaders['x-auth-token'] = authHeaders['x-auth-token'];
+   516→        const promoRes = await fetch('/api/promotions', { credentials: 'include', headers: promoHeaders });
+   517→        const promoData = await promoRes.json();
+   518→        if (promoData.success && promoData.data) {
+   519→          setPromotions(promoData.data.promotions || []);
+   520→        }
+   521→      } catch { /* silent */ }
+   522→      setLoading(false);
+   523→    }
+   524→    loadAll();
+   525→    return () => { cancelled = true; };
+   526→  }, []);
+   527→
+   528→  // Product handlers
+   529→  const openAddProduct = () => {
+   530→    setEditingProduct(null);
+   531→    setProductForm({
+   532→      name: '', description: '', shortDesc: '', price: '', comparePrice: '',
+   533→      categoryId: '', brandId: '', images: [], tags: '', sku: '',
+   534→      isFeatured: false, isDigital: false, isActive: true,
+   535→    });
+   536→    setImageUrlInput('');
+   537→    setProductDialogOpen(true);
+   538→  };
+   539→
+   540→  const openEditProduct = (product: SellerProduct) => {
+   541→    setEditingProduct(product);
+   542→    const imgs = parseImages(product.images);
+   543→    const tagsArr = parseTags(product.tags);
+   544→    setProductForm({
+   545→      name: product.name,
+   546→      description: product.description || '',
+   547→      shortDesc: product.shortDesc || '',
+   548→      price: String(product.price),
+   549→      comparePrice: product.comparePrice ? String(product.comparePrice) : '',
+   550→      categoryId: product.category?.id || '',
+   551→      brandId: '',
+   552→      images: imgs,
+   553→      tags: tagsArr.join(', '),
+   554→      sku: product.sku || '',
+   555→      isFeatured: product.isFeatured,
+   556→      isDigital: product.isDigital,
+   557→      isActive: product.isActive,
+   558→    });
+   559→    setImageUrlInput('');
+   560→    setProductDialogOpen(true);
+   561→  };
+   562→
+   563→  // Image upload handler
+   564→  const handleImageUpload = async (files: FileList) => {
+   565→    if (!files || files.length === 0) return;
+   566→    setUploadingImages(true);
+   567→    const token = localStorage.getItem('marketzone_auth_token');
+   568→    const newUrls: string[] = [];
+   569→
+   570→    for (let i = 0; i < files.length; i++) {
+   571→      const file = files[i];
+   572→      const formData = new FormData();
+   573→      formData.append('file', file);
+   574→
+   575→      try {
+   576→        const headers: Record<string, string> = {};
+   577→        if (token) headers['x-auth-token'] = token;
+   578→        const res = await fetch('/api/upload', {
+   579→          method: 'POST',
+   580→          headers,
+   581→          body: formData,
+   582→        });
+   583→        const data = await res.json();
+   584→        if (data.success && data.data?.url) {
+   585→          newUrls.push(data.data.url);
+   586→        }
+   587→      } catch { /* silent */ }
+   588→    }
+   589→
+   590→    if (newUrls.length > 0) {
+   591→      setProductForm(f => ({ ...f, images: [...f.images, ...newUrls] }));
+   592→    }
+   593→    setUploadingImages(false);
+   594→  };
+   595→
+   596→  const addImageByUrl = () => {
+   597→    const url = imageUrlInput.trim();
+   598→    if (!url) return;
+   599→    setProductForm(f => ({ ...f, images: [...f.images, url] }));
+   600→    setImageUrlInput('');
+   601→  };
+   602→
+   603→  const removeImage = (index: number) => {
+   604→    setProductForm(f => ({
+   605→      ...f,
+   606→      images: f.images.filter((_, i) => i !== index),
+   607→    }));
+   608→  };
+   609→
+   610→  const moveImage = (index: number, direction: 'up' | 'down') => {
+   611→    const newImages = [...productForm.images];
+   612→    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+   613→    if (targetIndex < 0 || targetIndex >= newImages.length) return;
+   614→    [newImages[index], newImages[targetIndex]] = [newImages[targetIndex], newImages[index]];
+   615→    setProductForm(f => ({ ...f, images: newImages }));
+   616→  };
+   617→
+   618→  const saveProduct = async () => {
+   619→    setSavingProduct(true);
+   620→    try {
+   621→      const tagsArr = productForm.tags.split(',').map(s => s.trim()).filter(Boolean);
+   622→
+   623→      const payload = {
+   624→        name: productForm.name,
+   625→        description: productForm.description,
+   626→        shortDesc: productForm.shortDesc || undefined,
+   627→        price: productForm.price,
+   628→        comparePrice: productForm.comparePrice || undefined,
+   629→        categoryId: productForm.categoryId,
+   630→        brandId: productForm.brandId || undefined,
+   631→        images: productForm.images,
+   632→        tags: tagsArr,
+   633→        sku: productForm.sku || undefined,
+   634→        isFeatured: productForm.isFeatured,
+   635→        isDigital: productForm.isDigital,
+   636→        isActive: productForm.isActive,
+   637→      };
+   638→
+   639→      const url = editingProduct ? `/api/seller/products/${editingProduct.id}` : '/api/seller/products';
+   640→      const method = editingProduct ? 'PUT' : 'POST';
+   641→      const token = localStorage.getItem('marketzone_auth_token');
+   642→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   643→      if (token) headers['x-auth-token'] = token;
+   644→      const res = await fetch(url, {
+   645→        method,
+   646→        headers,
+   647→        credentials: 'include',
+   648→        body: JSON.stringify(payload),
+   649→      });
+   650→      const data = await res.json();
+   651→      if (data.success) {
+   652→        setProductDialogOpen(false);
+   653→        fetchProducts();
+   654→        fetchDashboard();
+   655→        toast.success(editingProduct ? t('toast.productUpdated', language) : t('toast.productCreated', language));
+   656→      } else {
+   657→        toast.error(data.error || t('common.error', language));
+   658→      }
+   659→    } catch {
+   660→      toast.error(t('auth.networkError', language));
+   661→    }
+   662→    setSavingProduct(false);
+   663→  };
+   664→
+   665→  const toggleProductStatus = async (product: SellerProduct) => {
+   666→    try {
+   667→      const token = localStorage.getItem('marketzone_auth_token');
+   668→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   669→      if (token) headers['x-auth-token'] = token;
+   670→      const res = await fetch(`/api/seller/products/${product.id}`, {
+   671→        method: 'PUT',
+   672→        headers,
+   673→        credentials: 'include',
+   674→        body: JSON.stringify({ isActive: !product.isActive }),
+   675→      });
+   676→      if (res.ok) fetchProducts();
+   677→    } catch { /* silent */ }
+   678→  };
+   679→
+   680→  const deleteProduct = async () => {
+   681→    if (!deletingProduct) return;
+   682→    try {
+   683→      const token = localStorage.getItem('marketzone_auth_token');
+   684→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   685→      if (token) headers['x-auth-token'] = token;
+   686→      const res = await fetch(`/api/seller/products/${deletingProduct.id}`, {
+   687→        method: 'DELETE',
+   688→        headers,
+   689→        credentials: 'include',
+   690→      });
+   691→      if (res.ok) {
+   692→        fetchProducts();
+   693→        fetchDashboard();
+   694→        toast.success(t('toast.productDeleted', language));
+   695→      } else {
+   696→        toast.error(t('common.error', language));
+   697→      }
+   698→    } catch {
+   699→      toast.error(t('auth.networkError', language));
+   700→    }
+   701→    setDeleteDialogOpen(false);
+   702→    setDeletingProduct(null);
+   703→  };
+   704→
+   705→  // Order status update
+   706→  const updateOrderItemStatus = async (orderId: string, status: string) => {
+   707→    try {
+   708→      const token = localStorage.getItem('marketzone_auth_token');
+   709→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   710→      if (token) headers['x-auth-token'] = token;
+   711→      const res = await fetch(`/api/orders/${orderId}/status`, {
+   712→        method: 'PUT',
+   713→        headers,
+   714→        credentials: 'include',
+   715→        body: JSON.stringify({ status }),
+   716→      });
+   717→      if (res.ok) {
+   718→        fetchSellerOrders();
+   719→        fetchDashboard();
+   720→        toast.success(t('toast.statusUpdated', language));
+   721→      } else {
+   722→        toast.error(t('common.error', language));
+   723→      }
+   724→    } catch {
+   725→      toast.error(t('auth.networkError', language));
+   726→    }
+   727→  };
+   728→
+   729→  // Revenue chart data from top products
+   730→  const revenueChartData = topProducts.map((p) => ({
+   731→    name: p.name.length > 15 ? p.name.substring(0, 15) + '...' : p.name,
+   732→    revenue: p.totalRevenue || 0,
+   733→    quantity: p.totalQuantity || 0,
+   734→  }));
+   735→
+   736→  // Nav items
+   737→  const navItems: { key: SellerTab; icon: React.ReactNode; label: string }[] = [
+   738→    { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: tr('seller.overview') },
+   739→    { key: 'products', icon: <Package className="size-4" />, label: tr('seller.products') },
+   740→    { key: 'orders', icon: <ShoppingBag className="size-4" />, label: tr('seller.orders') },
+   741→    { key: 'promotions', icon: <Percent className="size-4" />, label: tr('seller.promotions') },
+   742→    { key: 'settings', icon: <Settings className="size-4" />, label: tr('seller.settings') },
+   743→    { key: 'notifications', icon: <Bell className="size-4" />, label: tr('notif.title') },
+   744→  ];
+   745→
+   746→  // Status options for dropdown
+   747→  const statusOptions = [
+   748→    { value: 'PENDING', label: tr('status.PENDING') },
+   749→    { value: 'CONFIRMED', label: tr('status.CONFIRMED') },
+   750→    { value: 'PROCESSING', label: tr('status.PROCESSING') },
+   751→    { value: 'SHIPPED', label: tr('status.SHIPPED') },
+   752→    { value: 'DELIVERED', label: tr('status.DELIVERED') },
+   753→    { value: 'CANCELLED', label: tr('status.CANCELLED') },
+   754→  ];
+   755→
+   756→  // ============================================
+   757→  // RENDER CONTENT
+   758→  // ============================================
+   759→  const renderContent = () => {
+   760→    if (loading) {
+   761→      return (
+   762→        <div className="flex items-center justify-center py-32">
+   763→          <Loader2 className="size-8 animate-spin text-emerald-600" />
+   764→        </div>
+   765→      );
+   766→    }
+   767→
+   768→    switch (activeTab) {
+   769→      case 'overview':
+   770→        return renderOverview();
+   771→      case 'products':
+   772→        return renderProducts();
+   773→      case 'orders':
+   774→        return renderOrders();
+   775→      case 'promotions':
+   776→        return renderPromotions();
+   777→      case 'settings':
+   778→        return renderSettings();
+   779→      case 'notifications':
+   780→        return renderNotifications();
+   781→    }
+   782→  };
+   783→
+   784→  // ============================================
+   785→  // OVERVIEW
+   786→  // ============================================
+   787→  const renderOverview = () => (
+   788→    <div className="space-y-6">
+   789→      {/* Welcome */}
+   790→      <div>
+   791→        <h2 className="text-2xl font-bold">
+   792→          {tr('seller.welcome')}, <span className="text-emerald-600">{seller?.shopName || tr('seller.yourShop')}</span> !
+   793→        </h2>
+   794→        <p className="text-muted-foreground mt-1">{tr('seller.overviewDesc')}</p>
+   795→        {seller && !seller.isApproved && (
+   796→          <div className="mt-3 bg-yellow-50 border border-yellow-200 rounded-lg p-3 text-sm text-yellow-800 flex items-center gap-2">
+   797→            <Clock className="size-4" /> {tr('seller.pendingApprovalMsg')}
+   798→          </div>
+   799→        )}
+   800→      </div>
+   801→
+   802→      {/* Stats */}
+   803→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+   804→        <StatCard
+   805→          icon={<DollarSign className="size-5" />}
+   806→          label={tr('seller.totalRevenue')}
+   807→          value={fmt(stats?.totalRevenue || 0)}
+   808→          color="emerald"
+   809→        />
+   810→        <StatCard
+   811→          icon={<ShoppingBag className="size-5" />}
+   812→          label={tr('seller.totalOrders')}
+   813→          value={stats?.totalOrders || 0}
+   814→          color="teal"
+   815→        />
+   816→        <StatCard
+   817→          icon={<Package className="size-5" />}
+   818→          label={tr('seller.totalProducts')}
+   819→          value={stats?.totalProducts || 0}
+   820→          subtitle={`${stats?.activeProducts || 0} ${tr('seller.activeCount')}`}
+   821→          color="purple"
+   822→        />
+   823→        <StatCard
+   824→          icon={<Clock className="size-5" />}
+   825→          label={tr('seller.pendingOrders')}
+   826→          value={stats?.pendingOrders || 0}
+   827→          color="orange"
+   828→        />
+   829→      </div>
+   830→
+   831→      {/* Revenue Chart */}
+   832→      {revenueChartData.length > 0 && (
+   833→        <Card>
+   834→          <CardHeader className="pb-2">
+   835→            <CardTitle className="text-lg flex items-center gap-2">
+   836→              <BarChart3 className="size-5 text-emerald-600" /> {tr('seller.revenueByProduct')}
+   837→            </CardTitle>
+   838→          </CardHeader>
+   839→          <CardContent>
+   840→            <div className="h-72">
+   841→              <ResponsiveContainer width="100%" height="100%">
+   842→                <BarChart data={revenueChartData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
+   843→                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   844→                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+   845→                  <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v} Ar` : `${v} MGA`} />
+   846→                  <Tooltip formatter={(value: number) => fmt(value)} />
+   847→                  <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} />
+   848→                </BarChart>
+   849→              </ResponsiveContainer>
+   850→            </div>
+   851→          </CardContent>
+   852→        </Card>
+   853→      )}
+   854→
+   855→      {/* Recent Orders */}
+   856→      <Card>
+   857→        <CardHeader className="pb-3">
+   858→          <div className="flex items-center justify-between">
+   859→            <CardTitle className="text-lg">{tr('seller.recentOrders')}</CardTitle>
+   860→            <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('orders')}>
+   861→              {tr('seller.viewAll')} <ChevronRight className="size-4 ml-1" />
+   862→            </Button>
+   863→          </div>
+   864→        </CardHeader>
+   865→        <CardContent>
+   866→          {recentOrders.length === 0 ? (
+   867→            <EmptyState
+   868→              icon={<ShoppingBag className="size-12" strokeWidth={1} />}
+   869→              title={tr('seller.noOrders')}
+   870→              description={tr('seller.noOrdersDesc')}
+   871→            />
+   872→          ) : (
+   873→            <div className="overflow-x-auto">
+   874→              <Table>
+   875→                <TableHeader>
+   876→                  <TableRow>
+   877→                    <TableHead>{tr('seller.product')}</TableHead>
+   878→                    <TableHead>{tr('seller.customer')}</TableHead>
+   879→                    <TableHead>{tr('seller.qty')}</TableHead>
+   880→                    <TableHead>{tr('seller.total')}</TableHead>
+   881→                    <TableHead>{tr('seller.status')}</TableHead>
+   882→                  </TableRow>
+   883→                </TableHeader>
+   884→                <TableBody>
+   885→                  {recentOrders.map((item) => (
+   886→                    <TableRow key={item.id}>
+   887→                      <TableCell className="font-medium max-w-[200px] truncate">{item.productName}</TableCell>
+   888→                      <TableCell className="text-muted-foreground">{item.order?.user?.name || '—'}</TableCell>
+   889→                      <TableCell>{item.quantity}</TableCell>
+   890→                      <TableCell className="font-medium">{fmt(item.totalPrice)}</TableCell>
+   891→                      <TableCell>
+   892→                        <Badge className={`${getStatusColor(item.status)} border text-xs`}>
+   893→                          {tr(`status.${item.status}`)}
+   894→                        </Badge>
+   895→                      </TableCell>
+   896→                    </TableRow>
+   897→                  ))}
+   898→                </TableBody>
+   899→              </Table>
+   900→            </div>
+   901→          )}
+   902→        </CardContent>
+   903→      </Card>
+   904→
+   905→      {/* Top Products */}
+   906→      {topProducts.length > 0 && (
+   907→        <Card>
+   908→          <CardHeader className="pb-3">
+   909→            <CardTitle className="text-lg flex items-center gap-2">
+   910→              <TrendingUp className="size-5 text-emerald-600" /> {tr('seller.topProducts')}
+   911→            </CardTitle>
+   912→          </CardHeader>
+   913→          <CardContent>
+   914→            <div className="space-y-3">
+   915→              {topProducts.map((product, idx) => {
+   916→                const imgs = parseImages(product.images);
+   917→                return (
+   918→                  <div key={product.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
+   919→                    <span className="text-sm font-bold text-emerald-600 w-6 text-center">#{idx + 1}</span>
+   920→                    <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden shrink-0">
+   921→                      {imgs[0] ? (
+   922→                        <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" />
+   923→                      ) : (
+   924→                        <div className="w-full h-full flex items-center justify-center">
+   925→                          <Package className="size-4 text-muted-foreground" />
+   926→                        </div>
+   927→                      )}
+   928→                    </div>
+   929→                    <div className="flex-1 min-w-0">
+   930→                      <p className="font-medium text-sm truncate">{product.name}</p>
+   931→                      <p className="text-xs text-muted-foreground">{product.totalQuantity || 0} {tr('seller.sold')}</p>
+   932→                    </div>
+   933→                    <span className="font-semibold text-sm text-emerald-700">{fmt(product.totalRevenue || 0)}</span>
+   934→                  </div>
+   935→                );
+   936→              })}
+   937→            </div>
+   938→          </CardContent>
+   939→        </Card>
+   940→      )}
+   941→    </div>
+   942→  );
+   943→
+   944→  // ============================================
+   945→  // PRODUCTS
+   946→  // ============================================
+   947→  const renderProducts = () => (
+   948→    <div className="space-y-6">
+   949→      <div className="flex items-center justify-between">
+   950→        <div>
+   951→          <h2 className="text-2xl font-bold">{tr('seller.products')}</h2>
+   952→          <p className="text-muted-foreground">{products.length} {tr('seller.productsListed')}</p>
+   953→        </div>
+   954→        <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddProduct}>
+   955→          <Plus className="size-4 mr-2" /> {tr('seller.addProduct')}
+   956→        </Button>
+   957→      </div>
+   958→
+   959→      {products.length === 0 ? (
+   960→        <EmptyState
+   961→          icon={<Package className="size-16" strokeWidth={1} />}
+   962→          title={tr('seller.noProducts')}
+   963→          description={tr('seller.noProductsDesc')}
+   964→          actionLabel={tr('seller.addProduct')}
+   965→          onAction={openAddProduct}
+   966→        />
+   967→      ) : (
+   968→        <Card>
+   969→          <CardContent className="p-0">
+   970→            <div className="overflow-x-auto">
+   971→              <Table>
+   972→                <TableHeader>
+   973→                  <TableRow>
+   974→                    <TableHead>{tr('seller.product')}</TableHead>
+   975→                    <TableHead>{tr('seller.category')}</TableHead>
+   976→                    <TableHead>{tr('seller.price')}</TableHead>
+   977→                    <TableHead>{tr('seller.stock')}</TableHead>
+   978→                    <TableHead>{tr('seller.status')}</TableHead>
+   979→                    <TableHead className="text-right">{tr('seller.actions')}</TableHead>
+   980→                  </TableRow>
+   981→                </TableHeader>
+   982→                <TableBody>
+   983→                  {products.map((product) => {
+   984→                    const imgs = parseImages(product.images);
+   985→                    const stock = product.inventory?.[0]?.quantity ?? 0;
+   986→                    return (
+   987→                      <TableRow key={product.id}>
+   988→                        <TableCell>
+   989→                          <div className="flex items-center gap-3">
+   990→                            <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden shrink-0">
+   991→                              {imgs[0] ? (
+   992→                                <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" />
+   993→                              ) : (
+   994→                                <div className="w-full h-full flex items-center justify-center">
+   995→                                  <Package className="size-4 text-muted-foreground" />
+   996→                                </div>
+   997→                              )}
+   998→                            </div>
+   999→                            <div className="min-w-0">
+  1000→                              <p className="font-medium text-sm truncate max-w-[200px]">{product.name}</p>
+  1001→                              <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+  1002→                            </div>
+  1003→                          </div>
+  1004→                        </TableCell>
+  1005→                        <TableCell className="text-muted-foreground">{product.category?.name || '—'}</TableCell>
+  1006→                        <TableCell>
+  1007→                          <div>
+  1008→                            <span className="font-medium">{fmt(product.price)}</span>
+  1009→                            {product.comparePrice && product.comparePrice > product.price && (
+  1010→                              <span className="text-xs text-muted-foreground line-through ml-1">{fmt(product.comparePrice)}</span>
+  1011→                            )}
+  1012→                          </div>
+  1013→                        </TableCell>
+  1014→                        <TableCell>
+  1015→                          <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-xs">
+  1016→                            {stock}
+  1017→                          </Badge>
+  1018→                        </TableCell>
+  1019→                        <TableCell>
+  1020→                          <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
+  1021→                            {product.isActive ? tr('common.active') : tr('common.inactive')}
+  1022→                          </Badge>
+  1023→                        </TableCell>
+  1024→                        <TableCell className="text-right">
+  1025→                          <div className="flex items-center justify-end gap-1">
+  1026→                            <Button variant="ghost" size="icon" className="size-8" onClick={() => { setViewingProduct(product); setDetailImageIndex(0); setProductDetailDialogOpen(true); }} title={tr('common.view')}>
+  1027→                              <Eye className="size-4" />
+  1028→                            </Button>
+  1029→                            <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditProduct(product)} title={tr('common.edit')}>
+  1030→                              <Pencil className="size-4" />
+  1031→                            </Button>
+  1032→                            <Button
+  1033→                              variant="ghost"
+  1034→                              size="icon"
+  1035→                              className="size-8"
+  1036→                              onClick={() => {
+  1037→                                if (product.isActive) {
+  1038→                                  setDeletingProduct(product);
+  1039→                                  setDeleteDialogOpen(true);
+  1040→                                } else {
+  1041→                                  toggleProductStatus(product);
+  1042→                                }
+  1043→                              }}
+  1044→                              title={product.isActive ? tr('common.delete') : tr('seller.activeLabel')}
+  1045→                            >
+  1046→                              {product.isActive ? <Trash2 className="size-4 text-red-500" /> : <Plus className="size-4 text-emerald-500" />}
+  1047→                            </Button>
+  1048→                          </div>
+  1049→                        </TableCell>
+  1050→                      </TableRow>
+  1051→                    );
+  1052→                  })}
+  1053→                </TableBody>
+  1054→              </Table>
+  1055→            </div>
+  1056→          </CardContent>
+  1057→        </Card>
+  1058→      )}
+  1059→
+  1060→      {/* Product Form Dialog */}
+  1061→      <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
+  1062→        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+  1063→          <DialogHeader>
+  1064→            <DialogTitle>{editingProduct ? tr('seller.editProduct') : tr('seller.addNewProduct')}</DialogTitle>
+  1065→          </DialogHeader>
+  1066→          <div className="space-y-4 py-2">
+  1067→            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1068→              <div className="sm:col-span-2">
+  1069→                <Label>{tr('seller.productName')} *</Label>
+  1070→                <Input value={productForm.name} onChange={(e) => setProductForm(f => ({ ...f, name: e.target.value }))} placeholder={tr('seller.productName')} />
+  1071→              </div>
+  1072→              <div className="sm:col-span-2">
+  1073→                <Label>{tr('product.description')} *</Label>
+  1074→                <Textarea value={productForm.description} onChange={(e) => setProductForm(f => ({ ...f, description: e.target.value }))} placeholder={tr('seller.productDescription')} rows={3} />
+  1075→              </div>
+  1076→              <div className="sm:col-span-2">
+  1077→                <Label>{tr('seller.shortDescription')}</Label>
+  1078→                <Input value={productForm.shortDesc} onChange={(e) => setProductForm(f => ({ ...f, shortDesc: e.target.value }))} placeholder={tr('seller.briefSummary')} />
+  1079→              </div>
+  1080→              <div>
+  1081→                <Label>{tr('seller.price')} *</Label>
+  1082→                <Input type="number" step="0.01" value={productForm.price} onChange={(e) => setProductForm(f => ({ ...f, price: e.target.value }))} placeholder="0.00" />
+  1083→              </div>
+  1084→              <div>
+  1085→                <Label>{tr('seller.comparePrice')}</Label>
+  1086→                <Input type="number" step="0.01" value={productForm.comparePrice} onChange={(e) => setProductForm(f => ({ ...f, comparePrice: e.target.value }))} placeholder="0.00" />
+  1087→              </div>
+  1088→              <div>
+  1089→                <Label>{tr('seller.category')} *</Label>
+  1090→                <Select value={productForm.categoryId} onValueChange={(v) => setProductForm(f => ({ ...f, categoryId: v }))}>
+  1091→                  <SelectTrigger><SelectValue placeholder={tr('seller.selectCategory')} /></SelectTrigger>
+  1092→                  <SelectContent>
+  1093→                    {categories.map((cat) => (
+  1094→                      <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+  1095→                    ))}
+  1096→                  </SelectContent>
+  1097→                </Select>
+  1098→              </div>
+  1099→              <div>
+  1100→                <Label>SKU</Label>
+  1101→                <Input value={productForm.sku} onChange={(e) => setProductForm(f => ({ ...f, sku: e.target.value }))} placeholder="SKU-XXXX" />
+  1102→              </div>
+  1103→              <div className="sm:col-span-2">
+  1104→                <Label className="flex items-center gap-2 mb-2"><ImageIcon className="size-4" /> {language === 'fr' ? 'Images du produit' : 'Product Images'} *</Label>
+  1105→                {/* Image Preview Grid */}
+  1106→                <div className="flex flex-wrap gap-3 mb-3">
+  1107→                  {productForm.images.map((imgUrl, idx) => (
+  1108→                    <div key={idx} className="relative group aspect-square w-24 h-24 rounded-lg overflow-hidden border border-border bg-muted">
+  1109→                      <img src={imgUrl} alt={`Product image ${idx + 1}`} className="w-full h-full object-cover" />
+  1110→                      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors" />
+  1111→                      <div className="absolute top-1 right-1 flex flex-col gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+  1112→                        <button
+  1113→                          type="button"
+  1114→                          onClick={() => removeImage(idx)}
+  1115→                          className="size-5 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-colors"
+  1116→                        >
+  1117→                          <X className="size-3" />
+  1118→                        </button>
+  1119→                      </div>
+  1120→                      <div className="absolute bottom-1 left-1 right-1 flex items-center justify-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+  1121→                        <button
+  1122→                          type="button"
+  1123→                          onClick={() => moveImage(idx, 'up')}
+  1124→                          disabled={idx === 0}
+  1125→                          className="size-5 rounded bg-black/50 text-white flex items-center justify-center hover:bg-black/70 disabled:opacity-30 transition-colors"
+  1126→                        >
+  1127→                          <ArrowUp className="size-3" />
+  1128→                        </button>
+  1129→                        <button
+  1130→                          type="button"
+  1131→                          onClick={() => moveImage(idx, 'down')}
+  1132→                          disabled={idx === productForm.images.length - 1}
+  1133→                          className="size-5 rounded bg-black/50 text-white flex items-center justify-center hover:bg-black/70 disabled:opacity-30 transition-colors"
+  1134→                        >
+  1135→                          <ArrowDown className="size-3" />
+  1136→                        </button>
+  1137→                      </div>
+  1138→                      <div className="absolute top-1 left-1 bg-black/50 text-white text-[10px] px-1 rounded">
+  1139→                        {idx + 1}
+  1140→                      </div>
+  1141→                    </div>
+  1142→                  ))}
+  1143→                  {/* Add Image Button */}
+  1144→                  <label className="aspect-square w-24 h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex flex-col items-center justify-center cursor-pointer transition-colors">
+  1145→                    {uploadingImages ? (
+  1146→                      <Loader2 className="size-6 text-emerald-600 animate-spin" />
+  1147→                    ) : (
+  1148→                      <ImagePlus className="size-6 text-muted-foreground group-hover:text-emerald-600" />
+  1149→                    )}
+  1150→                    <span className="text-[10px] text-muted-foreground mt-1">
+  1151→                      {uploadingImages
+  1152→                        ? (language === 'fr' ? 'Envoi...' : 'Uploading...')
+  1153→                        : (language === 'fr' ? 'Ajouter' : 'Add Image')}
+  1154→                    </span>
+  1155→                    <input
+  1156→                      type="file"
+  1157→                      accept="image/jpeg,image/png,image/webp,image/gif"
+  1158→                      multiple
+  1159→                      className="hidden"
+  1160→                      onChange={(e) => e.target.files && handleImageUpload(e.target.files)}
+  1161→                      disabled={uploadingImages}
+  1162→                    />
+  1163→                  </label>
+  1164→                </div>
+  1165→                {/* URL Input */}
+  1166→                <div className="space-y-2">
+  1167→                  <p className="text-xs text-muted-foreground">
+  1168→                    {language === 'fr' ? 'Ou ajouter par URL :' : 'Or add by URL:'}
+  1169→                  </p>
+  1170→                  <div className="flex gap-2">
+  1171→                    <div className="relative flex-1">
+  1172→                      <Link className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+  1173→                      <Input
+  1174→                        value={imageUrlInput}
+  1175→                        onChange={(e) => setImageUrlInput(e.target.value)}
+  1176→                        placeholder="https://example.com/image.jpg"
+  1177→                        className="pl-8"
+  1178→                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addImageByUrl(); } }}
+  1179→                      />
+  1180→                    </div>
+  1181→                    <Button
+  1182→                      type="button"
+  1183→                      variant="outline"
+  1184→                      size="sm"
+  1185→                      onClick={addImageByUrl}
+  1186→                      disabled={!imageUrlInput.trim()}
+  1187→                      className="shrink-0"
+  1188→                    >
+  1189→                      {language === 'fr' ? 'Ajouter' : 'Add'}
+  1190→                    </Button>
+  1191→                  </div>
+  1192→                </div>
+  1193→                <p className="text-xs text-muted-foreground mt-2">
+  1194→                  {language === 'fr'
+  1195→                    ? 'Formats : JPG, PNG, WebP, GIF (max 5Mo par image)'
+  1196→                    : 'Formats: JPG, PNG, WebP, GIF (max 5MB per image)'}
+  1197→                </p>
+  1198→              </div>
+  1199→              <div className="sm:col-span-2">
+  1200→                <Label className="flex items-center gap-2"><Tag className="size-4" /> {tr('seller.tagsLabel')}</Label>
+  1201→                <Input value={productForm.tags} onChange={(e) => setProductForm(f => ({ ...f, tags: e.target.value }))} placeholder="electronics, gadget, wireless" />
+  1202→              </div>
+  1203→              <div className="flex items-center gap-6 sm:col-span-2 flex-wrap">
+  1204→                <label className="flex items-center gap-2 cursor-pointer">
+  1205→                  <input type="checkbox" checked={productForm.isFeatured} onChange={(e) => setProductForm(f => ({ ...f, isFeatured: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+  1206→                  <span className="text-sm">{tr('seller.featured')}</span>
+  1207→                </label>
+  1208→                <label className="flex items-center gap-2 cursor-pointer">
+  1209→                  <input type="checkbox" checked={productForm.isDigital} onChange={(e) => setProductForm(f => ({ ...f, isDigital: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+  1210→                  <span className="text-sm">{tr('seller.digitalProduct')}</span>
+  1211→                </label>
+  1212→                <label className="flex items-center gap-2 cursor-pointer">
+  1213→                  <input type="checkbox" checked={productForm.isActive} onChange={(e) => setProductForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+  1214→                  <span className="text-sm">{tr('seller.activeLabel')}</span>
+  1215→                </label>
+  1216→              </div>
+  1217→            </div>
+  1218→          </div>
+  1219→          <DialogFooter>
+  1220→            <Button variant="outline" onClick={() => setProductDialogOpen(false)}>{tr('common.cancel')}</Button>
+  1221→            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveProduct} disabled={savingProduct}>
+  1222→              {savingProduct ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
+  1223→              {editingProduct ? tr('seller.saveChanges') : tr('seller.addProduct')}
+  1224→            </Button>
+  1225→          </DialogFooter>
+  1226→        </DialogContent>
+  1227→      </Dialog>
+  1228→
+  1229→      {/* Product Detail Dialog */}
+  1230→      <Dialog open={productDetailDialogOpen} onOpenChange={setProductDetailDialogOpen}>
+  1231→        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+  1232→          <DialogHeader>
+  1233→            <DialogTitle className="flex items-center gap-2">
+  1234→              <Eye className="size-5 text-emerald-600" />
+  1235→              {tr('common.view')} — {viewingProduct?.name}
+  1236→            </DialogTitle>
+  1237→          </DialogHeader>
+  1238→          {viewingProduct && (() => {
+  1239→            const imgs = parseImages(viewingProduct.images);
+  1240→            const tagsArr = parseTags(viewingProduct.tags);
+  1241→            const stock = viewingProduct.inventory?.[0]?.quantity ?? 0;
+  1242→            const salesCount = viewingProduct._count?.orderItems ?? 0;
+  1243→            return (
+  1244→              <div className="space-y-6 py-2">
+  1245→                {/* Image Gallery */}
+  1246→                {imgs.length > 0 && (
+  1247→                  <div className="space-y-2">
+  1248→                    <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-muted">
+  1249→                      <img src={imgs[detailImageIndex]} alt={viewingProduct.name} className="w-full h-full object-cover" />
+  1250→                      {imgs.length > 1 && (
+  1251→                        <>
+  1252→                          <Button
+  1253→                            variant="ghost"
+  1254→                            size="icon"
+  1255→                            className="absolute left-2 top-1/2 -translate-y-1/2 size-8 rounded-full bg-black/40 text-white hover:bg-black/60"
+  1256→                            onClick={() => setDetailImageIndex(i => (i - 1 + imgs.length) % imgs.length)}
+  1257→                          >
+  1258→                            <ChevronLeft className="size-4" />
+  1259→                          </Button>
+  1260→                          <Button
+  1261→                            variant="ghost"
+  1262→                            size="icon"
+  1263→                            className="absolute right-2 top-1/2 -translate-y-1/2 size-8 rounded-full bg-black/40 text-white hover:bg-black/60"
+  1264→                            onClick={() => setDetailImageIndex(i => (i + 1) % imgs.length)}
+  1265→                          >
+  1266→                            <ChevronRight className="size-4" />
+  1267→                          </Button>
+  1268→                        </>
+  1269→                      )}
+  1270→                    </div>
+  1271→                    {imgs.length > 1 && (
+  1272→                      <div className="flex gap-2 overflow-x-auto pb-1">
+  1273→                        {imgs.map((img, idx) => (
+  1274→                          <button
+  1275→                            key={idx}
+  1276→                            onClick={() => setDetailImageIndex(idx)}
+  1277→                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-emerald-500' : 'border-transparent'}`}
+  1278→                          >
+  1279→                            <img src={img} alt={`${viewingProduct.name} ${idx + 1}`} className="w-full h-full object-cover" />
+  1280→                          </button>
+  1281→                        ))}
+  1282→                      </div>
+  1283→                    )}
+  1284→                  </div>
+  1285→                )}
+  1286→
+  1287→                {/* Product Info Grid */}
+  1288→                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1289→                  {/* Name & Description */}
+  1290→                  <div className="sm:col-span-2">
+  1291→                    <h3 className="text-xl font-bold">{viewingProduct.name}</h3>
+  1292→                    {viewingProduct.shortDesc && (
+  1293→                      <p className="text-muted-foreground mt-1">{viewingProduct.shortDesc}</p>
+  1294→                    )}
+  1295→                  </div>
+  1296→
+  1297→                  {/* Price */}
+  1298→                  <div className="space-y-1">
+  1299→                    <p className="text-sm text-muted-foreground">{tr('seller.price')}</p>
+  1300→                    <div className="flex items-baseline gap-2">
+  1301→                      <span className="text-2xl font-bold text-emerald-700">{fmt(viewingProduct.price)}</span>
+  1302→                      {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
+  1303→                        <span className="text-sm text-muted-foreground line-through">{fmt(viewingProduct.comparePrice)}</span>
+  1304→                      )}
+  1305→                    </div>
+  1306→                    {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
+  1307→                      <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">
+  1308→                        -{Math.round((1 - viewingProduct.price / viewingProduct.comparePrice) * 100)}%
+  1309→                      </Badge>
+  1310→                    )}
+  1311→                  </div>
+  1312→
+  1313→                  {/* Category & SKU */}
+  1314→                  <div className="space-y-3">
+  1315→                    <div>
+  1316→                      <p className="text-sm text-muted-foreground">{tr('seller.category')}</p>
+  1317→                      <p className="font-medium">{viewingProduct.category?.name || '—'}</p>
+  1318→                    </div>
+  1319→                    <div>
+  1320→                      <p className="text-sm text-muted-foreground">SKU</p>
+  1321→                      <p className="font-medium font-mono text-sm">{viewingProduct.sku || '—'}</p>
+  1322→                    </div>
+  1323→                  </div>
+  1324→
+  1325→                  {/* Stock */}
+  1326→                  <div className="space-y-1">
+  1327→                    <p className="text-sm text-muted-foreground">{tr('seller.stock')}</p>
+  1328→                    <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-sm px-3 py-1">
+  1329→                      {stock} {language === 'fr' ? 'en stock' : 'in stock'}
+  1330→                    </Badge>
+  1331→                  </div>
+  1332→
+  1333→                  {/* Rating */}
+  1334→                  <div className="space-y-1">
+  1335→                    <p className="text-sm text-muted-foreground">{tr('admin.rating', language)}</p>
+  1336→                    <div className="flex items-center gap-1">
+  1337→                      <Star className="size-5 text-yellow-500 fill-yellow-500" />
+  1338→                      <span className="font-bold">{viewingProduct.rating?.toFixed(1) || '0.0'}</span>
+  1339→                      <span className="text-sm text-muted-foreground">({viewingProduct.reviewCount} {language === 'fr' ? 'avis' : 'reviews'})</span>
+  1340→                    </div>
+  1341→                  </div>
+  1342→
+  1343→                  {/* Sales count */}
+  1344→                  <div className="space-y-1">
+  1345→                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Ventes' : 'Sales'}</p>
+  1346→                    <p className="font-medium">{salesCount}</p>
+  1347→                  </div>
+  1348→
+  1349→                  {/* Status */}
+  1350→                  <div className="space-y-1">
+  1351→                    <p className="text-sm text-muted-foreground">{tr('seller.status')}</p>
+  1352→                    <Badge className={`${viewingProduct.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border`}>
+  1353→                      {viewingProduct.isActive ? tr('common.active') : tr('common.inactive')}
+  1354→                    </Badge>
+  1355→                  </div>
+  1356→
+  1357→                  {/* Flags */}
+  1358→                  <div className="space-y-1">
+  1359→                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Options' : 'Options'}</p>
+  1360→                    <div className="flex flex-wrap gap-2">
+  1361→                      {viewingProduct.isFeatured && (
+  1362→                        <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 text-xs">{tr('seller.featured')}</Badge>
+  1363→                      )}
+  1364→                      {viewingProduct.isDigital && (
+  1365→                        <Badge className="bg-purple-100 text-purple-700 border-purple-200 text-xs">{tr('seller.digitalProduct')}</Badge>
+  1366→                      )}
+  1367→                    </div>
+  1368→                  </div>
+  1369→                </div>
+  1370→
+  1371→                {/* Tags */}
+  1372→                {tagsArr.length > 0 && (
+  1373→                  <div className="space-y-2">
+  1374→                    <p className="text-sm text-muted-foreground flex items-center gap-1"><Tag className="size-3.5" /> {tr('seller.tagsLabel')}</p>
+  1375→                    <div className="flex flex-wrap gap-1.5">
+  1376→                      {tagsArr.map((tag, idx) => (
+  1377→                        <Badge key={idx} variant="outline" className="text-xs">{tag}</Badge>
+  1378→                      ))}
+  1379→                    </div>
+  1380→                  </div>
+  1381→                )}
+  1382→
+  1383→                {/* Variants */}
+  1384→                {viewingProduct.variants && viewingProduct.variants.length > 0 && (
+  1385→                  <div className="space-y-2">
+  1386→                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Variantes' : 'Variants'}</p>
+  1387→                    <div className="flex flex-wrap gap-2">
+  1388→                      {viewingProduct.variants.map((variant) => (
+  1389→                        <Badge key={variant.id} className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+  1390→                          {variant.name} — {fmt(variant.price)}
+  1391→                        </Badge>
+  1392→                      ))}
+  1393→                    </div>
+  1394→                  </div>
+  1395→                )}
+  1396→
+  1397→                {/* Description */}
+  1398→                {viewingProduct.description && (
+  1399→                  <div className="space-y-2">
+  1400→                    <p className="text-sm text-muted-foreground">{tr('product.description')}</p>
+  1401→                    <div className="text-sm leading-relaxed bg-muted/50 rounded-lg p-4 whitespace-pre-wrap">{viewingProduct.description}</div>
+  1402→                  </div>
+  1403→                )}
+  1404→
+  1405→                {/* Action Buttons */}
+  1406→                <div className="flex gap-3 pt-2">
+  1407→                  <Button
+  1408→                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+  1409→                    onClick={() => {
+  1410→                      setProductDetailDialogOpen(false);
+  1411→                      openEditProduct(viewingProduct);
+  1412→                    }}
+  1413→                  >
+  1414→                    <Pencil className="size-4 mr-2" />
+  1415→                    {tr('common.edit')}
+  1416→                  </Button>
+  1417→                  <Button
+  1418→                    variant="outline"
+  1419→                    onClick={() => {
+  1420→                      toggleProductStatus(viewingProduct);
+  1421→                      setProductDetailDialogOpen(false);
+  1422→                    }}
+  1423→                  >
+  1424→                    {viewingProduct.isActive ? tr('common.inactive') : tr('common.active')}
+  1425→                  </Button>
+  1426→                </div>
+  1427→              </div>
+  1428→            );
+  1429→          })()}
+  1430→        </DialogContent>
+  1431→      </Dialog>
+  1432→
+  1433→      {/* Delete Confirmation Dialog */}
+  1434→      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+  1435→        <DialogContent className="sm:max-w-md">
+  1436→          <DialogHeader>
+  1437→            <DialogTitle>{tr('common.delete')}</DialogTitle>
+  1438→          </DialogHeader>
+  1439→          <p className="text-muted-foreground">
+  1440→            {language === 'fr'
+  1441→              ? `Voulez-vous vraiment désactiver "${deletingProduct?.name || ''}" ?`
+  1442→              : `Are you sure you want to deactivate "${deletingProduct?.name || ''}"?`
+  1443→            }
+  1444→          </p>
+  1445→          <DialogFooter>
+  1446→            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>{tr('common.cancel')}</Button>
+  1447→            <Button variant="destructive" onClick={deleteProduct}>{tr('common.confirm')}</Button>
+  1448→          </DialogFooter>
+  1449→        </DialogContent>
+  1450→      </Dialog>
+  1451→    </div>
+  1452→  );
+  1453→
+  1454→  // ============================================
+  1455→  // ORDERS
+  1456→  // ============================================
+  1457→  const renderOrders = () => (
+  1458→    <div className="space-y-6">
+  1459→      <div>
+  1460→        <h2 className="text-2xl font-bold">{tr('seller.orders')}</h2>
+  1461→        <p className="text-muted-foreground">{sellerOrders.length} {tr('seller.orderItems')}</p>
+  1462→      </div>
+  1463→
+  1464→      {sellerOrders.length === 0 ? (
+  1465→        <EmptyState
+  1466→          icon={<ShoppingBag className="size-16" strokeWidth={1} />}
+  1467→          title={tr('seller.noOrders')}
+  1468→          description={tr('seller.noOrdersDesc')}
+  1469→        />
+  1470→      ) : (
+  1471→        <Card>
+  1472→          <CardContent className="p-0">
+  1473→            <div className="overflow-x-auto">
+  1474→              <Table>
+  1475→                <TableHeader>
+  1476→                  <TableRow>
+  1477→                    <TableHead>{tr('seller.order')}</TableHead>
+  1478→                    <TableHead>{tr('seller.product')}</TableHead>
+  1479→                    <TableHead>{tr('seller.customer')}</TableHead>
+  1480→                    <TableHead>{tr('seller.qty')}</TableHead>
+  1481→                    <TableHead>{tr('seller.total')}</TableHead>
+  1482→                    <TableHead>{tr('seller.orderStatus')}</TableHead>
+  1483→                    <TableHead>{tr('seller.itemStatus')}</TableHead>
+  1484→                  </TableRow>
+  1485→                </TableHeader>
+  1486→                <TableBody>
+  1487→                  {sellerOrders.map((item) => (
+  1488→                    <TableRow key={item.id}>
+  1489→                      <TableCell>
+  1490→                        <div>
+  1491→                          <p className="font-medium text-sm text-emerald-700">{item.order?.orderNumber || '—'}</p>
+  1492→                          <p className="text-xs text-muted-foreground">{fmtDate(item.createdAt)}</p>
+  1493→                        </div>
+  1494→                      </TableCell>
+  1495→                      <TableCell>
+  1496→                        <p className="font-medium text-sm truncate max-w-[180px]">{item.productName}</p>
+  1497→                        {item.variantName && <p className="text-xs text-muted-foreground">{item.variantName}</p>}
+  1498→                      </TableCell>
+  1499→                      <TableCell className="text-muted-foreground text-sm">{item.order?.user?.name || '—'}</TableCell>
+  1500→                      <TableCell>{item.quantity}</TableCell>
+  1501→                      <TableCell className="font-medium">{fmt(item.totalPrice)}</TableCell>
+  1502→                      <TableCell>
+  1503→                        <Badge className={`${getStatusColor(item.order?.status || 'PENDING')} border text-xs`}>
+  1504→                          {tr(`status.${item.order?.status || 'PENDING'}`)}
+  1505→                        </Badge>
+  1506→                      </TableCell>
+  1507→                      <TableCell>
+  1508→                        <Select
+  1509→                          value={item.status}
+  1510→                          onValueChange={(value) => {
+  1511→                            if (item.order?.id) updateOrderItemStatus(item.order.id, value);
+  1512→                          }}
+  1513→                        >
+  1514→                          <SelectTrigger className="w-36 h-8 text-xs">
+  1515→                            <SelectValue />
+  1516→                          </SelectTrigger>
+  1517→                          <SelectContent>
+  1518→                            {statusOptions.map((opt) => (
+  1519→                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+  1520→                            ))}
+  1521→                          </SelectContent>
+  1522→                        </Select>
+  1523→                      </TableCell>
+  1524→                    </TableRow>
+  1525→                  ))}
+  1526→                </TableBody>
+  1527→              </Table>
+  1528→            </div>
+  1529→          </CardContent>
+  1530→        </Card>
+  1531→      )}
+  1532→    </div>
+  1533→  );
+  1534→
+  1535→  // ============================================
+  1536→  // PROMOTIONS
+  1537→  // ============================================
+  1538→  const renderPromotions = () => {
+  1539→    const openAddPromotion = () => {
+  1540→      setEditingPromotion(null);
+  1541→      setPromotionForm({
+  1542→        name: '', description: '', type: 'PERCENTAGE', value: '',
+  1543→        minPurchase: '', maxDiscount: '', startDate: '', endDate: '',
+  1544→        scope: 'GLOBAL', categoryId: '', productIds: [], isActive: true,
+  1545→      });
+  1546→      setPromotionDialogOpen(true);
+  1547→    };
+  1548→
+  1549→    const openEditPromotion = (promo: SellerPromotion) => {
+  1550→      setEditingPromotion(promo);
+  1551→      setPromotionForm({
+  1552→        name: promo.name,
+  1553→        description: promo.description || '',
+  1554→        type: promo.type,
+  1555→        value: String(promo.value),
+  1556→        minPurchase: promo.minPurchase ? String(promo.minPurchase) : '',
+  1557→        maxDiscount: promo.maxDiscount ? String(promo.maxDiscount) : '',
+  1558→        startDate: promo.startDate ? promo.startDate.substring(0, 10) : '',
+  1559→        endDate: promo.endDate ? promo.endDate.substring(0, 10) : '',
+  1560→        scope: promo.scope,
+  1561→        categoryId: promo.categoryId || '',
+  1562→        productIds: promo.products?.map((p) => p.id) || [],
+  1563→        isActive: promo.isActive,
+  1564→      });
+  1565→      setPromotionDialogOpen(true);
+  1566→    };
+  1567→
+  1568→    const savePromotion = async () => {
+  1569→      setSavingPromotion(true);
+  1570→      try {
+  1571→        const payload: Record<string, unknown> = {
+  1572→          name: promotionForm.name,
+  1573→          description: promotionForm.description || undefined,
+  1574→          type: promotionForm.type,
+  1575→          value: promotionForm.type === 'FREE_SHIPPING' ? 0 : promotionForm.value,
+  1576→          minPurchase: promotionForm.minPurchase || 0,
+  1577→          maxDiscount: promotionForm.maxDiscount || undefined,
+  1578→          startDate: promotionForm.startDate,
+  1579→          endDate: promotionForm.endDate,
+  1580→          scope: promotionForm.scope,
+  1581→          categoryId: promotionForm.scope === 'CATEGORY' ? promotionForm.categoryId || undefined : undefined,
+  1582→          productIds: promotionForm.scope === 'PRODUCT' ? promotionForm.productIds : undefined,
+  1583→          isActive: promotionForm.isActive,
+  1584→        };
+  1585→
+  1586→        const url = editingPromotion ? `/api/promotions/${editingPromotion.id}` : '/api/promotions';
+  1587→        const method = editingPromotion ? 'PUT' : 'POST';
+  1588→        const token = localStorage.getItem('marketzone_auth_token');
+  1589→        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  1590→        if (token) headers['x-auth-token'] = token;
+  1591→        const res = await fetch(url, { method, headers, credentials: 'include', body: JSON.stringify(payload) });
+  1592→        const data = await res.json();
+  1593→        if (data.success) {
+  1594→          setPromotionDialogOpen(false);
+  1595→          fetchPromotions();
+  1596→        }
+  1597→      } catch { /* silent */ }
+  1598→      setSavingPromotion(false);
+  1599→    };
+  1600→
+  1601→    const togglePromotionActive = async (promo: SellerPromotion) => {
+  1602→      try {
+  1603→        const token = localStorage.getItem('marketzone_auth_token');
+  1604→        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  1605→        if (token) headers['x-auth-token'] = token;
+  1606→        const res = await fetch(`/api/promotions/${promo.id}`, {
+  1607→          method: 'PUT', headers, credentials: 'include',
+  1608→          body: JSON.stringify({ isActive: !promo.isActive }),
+  1609→        });
+  1610→        if (res.ok) fetchPromotions();
+  1611→      } catch { /* silent */ }
+  1612→    };
+  1613→
+  1614→    const deletePromotion = async () => {
+  1615→      if (!deletingPromotionId) return;
+  1616→      try {
+  1617→        const token = localStorage.getItem('marketzone_auth_token');
+  1618→        const headers: Record<string, string> = {};
+  1619→        if (token) headers['x-auth-token'] = token;
+  1620→        const res = await fetch(`/api/promotions/${deletingPromotionId}`, {
+  1621→          method: 'DELETE', headers, credentials: 'include',
+  1622→        });
+  1623→        if (res.ok) fetchPromotions();
+  1624→      } catch { /* silent */ }
+  1625→      setPromoDeleteDialogOpen(false);
+  1626→      setDeletingPromotionId(null);
+  1627→    };
+  1628→
+  1629→    const getPromoTypeLabel = (type: string) => tr(`promo.type.${type}`) || type;
+  1630→    const getPromoScopeLabel = (scope: string) => tr(`promo.scope.${scope}`) || scope;
+  1631→
+  1632→    const getPromoValueDisplay = (promo: SellerPromotion) => {
+  1633→      if (promo.type === 'PERCENTAGE') return `${promo.value}%`;
+  1634→      if (promo.type === 'FIXED_AMOUNT') return fmt(promo.value);
+  1635→      if (promo.type === 'FREE_SHIPPING') return tr('promo.freeShipping');
+  1636→      return String(promo.value);
+  1637→    };
+  1638→
+  1639→    return (
+  1640→      <div className="space-y-6">
+  1641→        <div className="flex items-center justify-between">
+  1642→          <div>
+  1643→            <h2 className="text-2xl font-bold">{tr('seller.promotions')}</h2>
+  1644→            <p className="text-muted-foreground">{promotions.length} {tr('seller.promotionsListed')}</p>
+  1645→          </div>
+  1646→          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddPromotion}>
+  1647→            <Plus className="size-4 mr-2" /> {tr('seller.addPromotion')}
+  1648→          </Button>
+  1649→        </div>
+  1650→
+  1651→        {promotions.length === 0 ? (
+  1652→          <EmptyState
+  1653→            icon={<Percent className="size-16" strokeWidth={1} />}
+  1654→            title={tr('seller.noPromotions')}
+  1655→            description={tr('seller.noPromotionsDesc')}
+  1656→            actionLabel={tr('seller.addPromotion')}
+  1657→            onAction={openAddPromotion}
+  1658→          />
+  1659→        ) : (
+  1660→          <Card>
+  1661→            <CardContent className="p-0">
+  1662→              <div className="overflow-x-auto">
+  1663→                <Table>
+  1664→                  <TableHeader>
+  1665→                    <TableRow>
+  1666→                      <TableHead>{tr('seller.promotionName')}</TableHead>
+  1667→                      <TableHead>{tr('seller.promotionType')}</TableHead>
+  1668→                      <TableHead>{tr('seller.promotionValue')}</TableHead>
+  1669→                      <TableHead>{tr('seller.promotionScope')}</TableHead>
+  1670→                      <TableHead>{tr('seller.promotionStartDate')} / {tr('seller.promotionEndDate')}</TableHead>
+  1671→                      <TableHead>{tr('seller.status')}</TableHead>
+  1672→                      <TableHead className="text-right">{tr('seller.actions')}</TableHead>
+  1673→                    </TableRow>
+  1674→                  </TableHeader>
+  1675→                  <TableBody>
+  1676→                    {promotions.map((promo) => {
+  1677→                      const now = new Date();
+  1678→                      const start = new Date(promo.startDate);
+  1679→                      const end = new Date(promo.endDate);
+  1680→                      const isCurrentlyRunning = promo.isActive && start <= now && end >= now;
+  1681→                      const isExpired = end < now;
+  1682→                      return (
+  1683→                        <TableRow key={promo.id}>
+  1684→                          <TableCell>
+  1685→                            <div className="min-w-0">
+  1686→                              <p className="font-medium text-sm truncate max-w-[180px]">{promo.name}</p>
+  1687→                              {promo.description && (
+  1688→                                <p className="text-xs text-muted-foreground truncate max-w-[180px]">{promo.description}</p>
+  1689→                              )}
+  1690→                            </div>
+  1691→                          </TableCell>
+  1692→                          <TableCell>
+  1693→                            <Badge variant="secondary" className="text-xs">
+  1694→                              {getPromoTypeLabel(promo.type)}
+  1695→                            </Badge>
+  1696→                          </TableCell>
+  1697→                          <TableCell className="font-semibold text-emerald-700">
+  1698→                            {getPromoValueDisplay(promo)}
+  1699→                          </TableCell>
+  1700→                          <TableCell>
+  1701→                            <div>
+  1702→                              <Badge variant="outline" className="text-xs">
+  1703→                                {getPromoScopeLabel(promo.scope)}
+  1704→                              </Badge>
+  1705→                              {promo.scope === 'CATEGORY' && promo.category && (
+  1706→                                <p className="text-xs text-muted-foreground mt-0.5">{promo.category.name}</p>
+  1707→                              )}
+  1708→                              {promo.scope === 'PRODUCT' && promo.products && promo.products.length > 0 && (
+  1709→                                <p className="text-xs text-muted-foreground mt-0.5">
+  1710→                                  {promo.products.length} {language === 'fr' ? 'produit(s)' : 'product(s)'}
+  1711→                                </p>
+  1712→                              )}
+  1713→                            </div>
+  1714→                          </TableCell>
+  1715→                          <TableCell>
+  1716→                            <div className="text-xs space-y-0.5">
+  1717→                              <div className="flex items-center gap-1">
+  1718→                                <Calendar className="size-3 text-emerald-500" />
+  1719→                                <span>{fmtDate(promo.startDate)}</span>
+  1720→                              </div>
+  1721→                              <div className="flex items-center gap-1">
+  1722→                                <Calendar className="size-3 text-red-400" />
+  1723→                                <span>{fmtDate(promo.endDate)}</span>
+  1724→                              </div>
+  1725→                            </div>
+  1726→                          </TableCell>
+  1727→                          <TableCell>
+  1728→                            <Badge className={`border text-xs ${
+  1729→                              isCurrentlyRunning ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+  1730→                              isExpired ? 'bg-gray-100 text-gray-500 border-gray-200' :
+  1731→                              !promo.isActive ? 'bg-gray-100 text-gray-600 border-gray-200' :
+  1732→                              'bg-yellow-100 text-yellow-700 border-yellow-200'
+  1733→                            }`}>
+  1734→                              {isCurrentlyRunning ? tr('common.active') :
+  1735→                               isExpired ? (language === 'fr' ? 'Expirée' : 'Expired') :
+  1736→                               !promo.isActive ? tr('common.inactive') :
+  1737→                               (language === 'fr' ? 'Planifiée' : 'Scheduled')}
+  1738→                            </Badge>
+  1739→                          </TableCell>
+  1740→                          <TableCell className="text-right">
+  1741→                            <div className="flex items-center justify-end gap-1">
+  1742→                              <Button
+  1743→                                variant="ghost" size="icon" className="size-8"
+  1744→                                onClick={() => togglePromotionActive(promo)}
+  1745→                                title={promo.isActive ? tr('common.inactive') : tr('common.active')}
+  1746→                              >
+  1747→                                {promo.isActive ? (
+  1748→                                  <ToggleRight className="size-4 text-emerald-500" />
+  1749→                                ) : (
+  1750→                                  <ToggleLeft className="size-4 text-muted-foreground" />
+  1751→                                )}
+  1752→                              </Button>
+  1753→                              <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditPromotion(promo)} title={tr('common.edit')}>
+  1754→                                <Pencil className="size-4" />
+  1755→                              </Button>
+  1756→                              <Button variant="ghost" size="icon" className="size-8"
+  1757→                                onClick={() => { setDeletingPromotionId(promo.id); setPromoDeleteDialogOpen(true); }}
+  1758→                                title={tr('common.delete')}
+  1759→                              >
+  1760→                                <Trash2 className="size-4 text-red-500" />
+  1761→                              </Button>
+  1762→                            </div>
+  1763→                          </TableCell>
+  1764→                        </TableRow>
+  1765→                      );
+  1766→                    })}
+  1767→                  </TableBody>
+  1768→                </Table>
+  1769→              </div>
+  1770→            </CardContent>
+  1771→          </Card>
+  1772→        )}
+  1773→
+  1774→        {/* Promotion Form Dialog */}
+  1775→        <Dialog open={promotionDialogOpen} onOpenChange={setPromotionDialogOpen}>
+  1776→          <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+  1777→            <DialogHeader>
+  1778→              <DialogTitle className="flex items-center gap-2">
+  1779→                <Percent className="size-5 text-emerald-600" />
+  1780→                {editingPromotion ? tr('seller.editPromotion') : tr('seller.addPromotion')}
+  1781→              </DialogTitle>
+  1782→            </DialogHeader>
+  1783→            <div className="space-y-4 py-2">
+  1784→              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1785→                <div className="sm:col-span-2">
+  1786→                  <Label>{tr('seller.promotionName')} *</Label>
+  1787→                  <Input value={promotionForm.name} onChange={(e) => setPromotionForm(f => ({ ...f, name: e.target.value }))} placeholder={tr('seller.promotionName')} />
+  1788→                </div>
+  1789→                <div className="sm:col-span-2">
+  1790→                  <Label>{tr('seller.promotionDescription')}</Label>
+  1791→                  <Textarea value={promotionForm.description} onChange={(e) => setPromotionForm(f => ({ ...f, description: e.target.value }))} placeholder={tr('seller.promotionDescription')} rows={2} />
+  1792→                </div>
+  1793→                <div>
+  1794→                  <Label>{tr('seller.promotionType')} *</Label>
+  1795→                  <Select value={promotionForm.type} onValueChange={(v) => {
+  1796→                    if (v === 'FREE_SHIPPING') {
+  1797→                      setPromotionForm(f => ({ ...f, type: v, value: '0' }));
+  1798→                    } else {
+  1799→                      setPromotionForm(f => ({ ...f, type: v }));
+  1800→                    }
+  1801→                  }}>
+  1802→                    <SelectTrigger><SelectValue /></SelectTrigger>
+  1803→                    <SelectContent>
+  1804→                      <SelectItem value="PERCENTAGE">{tr('promo.type.PERCENTAGE')}</SelectItem>
+  1805→                      <SelectItem value="FIXED_AMOUNT">{tr('promo.type.FIXED_AMOUNT')}</SelectItem>
+  1806→                      <SelectItem value="FREE_SHIPPING">{tr('promo.type.FREE_SHIPPING')}</SelectItem>
+  1807→                    </SelectContent>
+  1808→                  </Select>
+  1809→                </div>
+  1810→                <div>
+  1811→                  <Label>{tr('seller.promotionValue')} {promotionForm.type !== 'FREE_SHIPPING' ? '*' : ''}</Label>
+  1812→                  {promotionForm.type === 'FREE_SHIPPING' ? (
+  1813→                    <Input
+  1814→                      type="text"
+  1815→                      value={language === 'fr' ? 'Livraison gratuite' : 'Free shipping'}
+  1816→                      disabled
+  1817→                      className="bg-muted"
+  1818→                    />
+  1819→                  ) : (
+  1820→                    <Input
+  1821→                      type="number" step="0.01" min="0"
+  1822→                      value={promotionForm.value}
+  1823→                      onChange={(e) => setPromotionForm(f => ({ ...f, value: e.target.value }))}
+  1824→                      placeholder={promotionForm.type === 'PERCENTAGE' ? '0-100' : '0.00'}
+  1825→                    />
+  1826→                  )}
+  1827→                </div>
+  1828→                <div>
+  1829→                  <Label>{tr('seller.promotionScope')} *</Label>
+  1830→                  <Select value={promotionForm.scope} onValueChange={(v) => setPromotionForm(f => ({ ...f, scope: v, categoryId: v !== 'CATEGORY' ? '' : f.categoryId, productIds: v !== 'PRODUCT' ? [] : f.productIds }))}>
+  1831→                    <SelectTrigger><SelectValue /></SelectTrigger>
+  1832→                    <SelectContent>
+  1833→                      <SelectItem value="GLOBAL">{tr('promo.scope.GLOBAL')}</SelectItem>
+  1834→                      <SelectItem value="SELLER">{tr('promo.scope.SELLER')}</SelectItem>
+  1835→                      <SelectItem value="CATEGORY">{tr('promo.scope.CATEGORY')}</SelectItem>
+  1836→                      <SelectItem value="PRODUCT">{tr('promo.scope.PRODUCT')}</SelectItem>
+  1837→                    </SelectContent>
+  1838→                  </Select>
+  1839→                </div>
+  1840→                {promotionForm.scope === 'CATEGORY' && (
+  1841→                  <div>
+  1842→                    <Label>{tr('seller.promotionCategory')} *</Label>
+  1843→                    <Select value={promotionForm.categoryId} onValueChange={(v) => setPromotionForm(f => ({ ...f, categoryId: v }))}>
+  1844→                      <SelectTrigger><SelectValue placeholder={tr('seller.selectCategory')} /></SelectTrigger>
+  1845→                      <SelectContent>
+  1846→                        {categories.map((cat) => (
+  1847→                          <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
+  1848→                        ))}
+  1849→                      </SelectContent>
+  1850→                    </Select>
+  1851→                  </div>
+  1852→                )}
+  1853→                {promotionForm.scope === 'PRODUCT' && (
+  1854→                  <div className="sm:col-span-2">
+  1855→                    <Label>{language === 'fr' ? 'Produits associés' : 'Linked Products'} *</Label>
+  1856→                    <div className="border rounded-lg p-3 max-h-48 overflow-y-auto space-y-2 bg-muted/30">
+  1857→                      {products.length === 0 ? (
+  1858→                        <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Aucun produit disponible' : 'No products available'}</p>
+  1859→                      ) : (
+  1860→                        products.map((product) => (
+  1861→                          <label key={product.id} className="flex items-center gap-2 cursor-pointer py-1 px-2 rounded hover:bg-muted/60">
+  1862→                            <input
+  1863→                              type="checkbox"
+  1864→                              checked={promotionForm.productIds.includes(product.id)}
+  1865→                              onChange={(e) => {
+  1866→                                if (e.target.checked) {
+  1867→                                  setPromotionForm(f => ({ ...f, productIds: [...f.productIds, product.id] }));
+  1868→                                } else {
+  1869→                                  setPromotionForm(f => ({ ...f, productIds: f.productIds.filter(id => id !== product.id) }));
+  1870→                                }
+  1871→                              }}
+  1872→                              className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+  1873→                            />
+  1874→                            <span className="text-sm truncate">{product.name}</span>
+  1875→                            <span className="text-xs text-muted-foreground ml-auto">{fmt(product.price)}</span>
+  1876→                          </label>
+  1877→                        ))
+  1878→                      )}
+  1879→                    </div>
+  1880→                    {promotionForm.productIds.length > 0 && (
+  1881→                      <p className="text-xs text-muted-foreground mt-1">
+  1882→                        {promotionForm.productIds.length} {language === 'fr' ? 'produit(s) sélectionné(s)' : 'product(s) selected'}
+  1883→                      </p>
+  1884→                    )}
+  1885→                  </div>
+  1886→                )}
+  1887→                <div>
+  1888→                  <Label>{tr('seller.promotionMinPurchase')}</Label>
+  1889→                  <Input type="number" step="0.01" min="0" value={promotionForm.minPurchase} onChange={(e) => setPromotionForm(f => ({ ...f, minPurchase: e.target.value }))} placeholder="0.00" />
+  1890→                </div>
+  1891→                <div>
+  1892→                  <Label>{tr('seller.promotionMaxDiscount')}</Label>
+  1893→                  <Input type="number" step="0.01" min="0" value={promotionForm.maxDiscount} onChange={(e) => setPromotionForm(f => ({ ...f, maxDiscount: e.target.value }))} placeholder="0.00" />
+  1894→                </div>
+  1895→                <div>
+  1896→                  <Label>{tr('seller.promotionStartDate')} *</Label>
+  1897→                  <Input type="date" value={promotionForm.startDate} onChange={(e) => setPromotionForm(f => ({ ...f, startDate: e.target.value }))} />
+  1898→                </div>
+  1899→                <div>
+  1900→                  <Label>{tr('seller.promotionEndDate')} *</Label>
+  1901→                  <Input type="date" value={promotionForm.endDate} onChange={(e) => setPromotionForm(f => ({ ...f, endDate: e.target.value }))} />
+  1902→                </div>
+  1903→                <div className="sm:col-span-2">
+  1904→                  <label className="flex items-center gap-2 cursor-pointer">
+  1905→                    <input type="checkbox" checked={promotionForm.isActive} onChange={(e) => setPromotionForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+  1906→                    <span className="text-sm">{tr('seller.activeLabel')}</span>
+  1907→                  </label>
+  1908→                </div>
+  1909→              </div>
+  1910→            </div>
+  1911→            <DialogFooter>
+  1912→              <Button variant="outline" onClick={() => setPromotionDialogOpen(false)}>{tr('common.cancel')}</Button>
+  1913→              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={savePromotion} disabled={savingPromotion}>
+  1914→                {savingPromotion ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
+  1915→                {editingPromotion ? tr('seller.saveChanges') : tr('seller.addPromotion')}
+  1916→              </Button>
+  1917→            </DialogFooter>
+  1918→          </DialogContent>
+  1919→        </Dialog>
+  1920→
+  1921→        {/* Promotion Delete Confirmation Dialog */}
+  1922→        <Dialog open={promoDeleteDialogOpen} onOpenChange={setPromoDeleteDialogOpen}>
+  1923→          <DialogContent className="sm:max-w-md">
+  1924→            <DialogHeader>
+  1925→              <DialogTitle className="flex items-center gap-2">
+  1926→                <Trash2 className="size-5 text-red-500" />
+  1927→                {tr('common.delete')}
+  1928→              </DialogTitle>
+  1929→            </DialogHeader>
+  1930→            <p className="text-muted-foreground text-sm">
+  1931→              {language === 'fr' ? 'Êtes-vous sûr de vouloir supprimer cette promotion ? Cette action est irréversible.' : 'Are you sure you want to delete this promotion? This action cannot be undone.'}
+  1932→            </p>
+  1933→            <DialogFooter>
+  1934→              <Button variant="outline" onClick={() => setPromoDeleteDialogOpen(false)}>{tr('common.cancel')}</Button>
+  1935→              <Button variant="destructive" onClick={deletePromotion}>{tr('common.delete')}</Button>
+  1936→            </DialogFooter>
+  1937→          </DialogContent>
+  1938→        </Dialog>
+  1939→      </div>
+  1940→    );
+  1941→  };
+  1942→
+  1943→  // ============================================
+  1944→  // NOTIFICATIONS
+  1945→  // ============================================
+  1946→  const renderNotifications = () => {
+  1947→    const { unreadCount: storeUnreadCount, markNotificationRead, markAllNotificationsRead, loadNotifications: refreshNotifs } = useStore.getState();
+  1948→
+  1949→    return (
+  1950→      <div className="space-y-6">
+  1951→        <div className="flex items-center justify-between">
+  1952→          <div>
+  1953→            <h2 className="text-2xl font-bold">{tr('notif.title')}</h2>
+  1954→            <p className="text-muted-foreground">
+  1955→              {storeUnreadCount} {tr('notif.unread')}
+  1956→            </p>
+  1957→          </div>
+  1958→          {storeUnreadCount > 0 && (
+  1959→            <Button
+  1960→              variant="outline"
+  1961→              size="sm"
+  1962→              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+  1963→              onClick={() => markAllNotificationsRead()}
+  1964→            >
+  1965→              <CheckCircle className="size-4 mr-1" />
+  1966→              {tr('notif.markAllRead')}
+  1967→            </Button>
+  1968→          )}
+  1969→        </div>
+  1970→
+  1971→        {notifications.length === 0 ? (
+  1972→          <EmptyState
+  1973→            icon={<Bell className="size-16" strokeWidth={1} />}
+  1974→            title={tr('notif.noNotifications')}
+  1975→            description=""
+  1976→          />
+  1977→        ) : (
+  1978→          <div className="space-y-3 max-h-[calc(100vh-350px)] overflow-y-auto pr-1">
+  1979→            {notifications.map((notification) => {
+  1980→              const notifIcon = (() => {
+  1981→                switch (notification.type) {
+  1982→                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+  1983→                  case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
+  1984→                  case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
+  1985→                  case 'ERROR': return <XCircle className="size-5 text-red-600" />;
+  1986→                  case 'PROMO': return <Tag className="size-5 text-purple-600" />;
+  1987→                  default: return <Bell className="size-5 text-gray-600" />;
+  1988→                }
+  1989→              })();
+  1990→
+  1991→              return (
+  1992→                <Card
+  1993→                  key={notification.id}
+  1994→                  className={`cursor-pointer hover:shadow-md transition-all ${
+  1995→                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+  1996→                  }`}
+  1997→                  onClick={async () => {
+  1998→                    if (!notification.isRead) {
+  1999→                      await markNotificationRead(notification.id);
+  2000→                      refreshNotifs();
+
+[showing lines 1-2000 of 2173; use offset=2001 with limit to continue reading]
