@@ -169,3 +169,25 @@ Stage Summary:
 - Dialog with Google + Quick Login verified by VLM
 - 100+ new translation keys added (FR + EN)
 - Breadcrumb navigation, confirmation dialogs, toast feedback all functional
+
+---
+Task ID: cleanup-1
+Agent: Main Agent
+Task: Delete mini-services folder, create .env config, clean up Django/Python remnants
+
+Work Log:
+- Deleted /home/z/my-project/mini-services/ folder entirely (contained old Python/Django api-service)
+- Deleted obsolete Django-related source files: src/lib/api.ts, src/lib/django-api.ts, src/lib/api-interceptor.ts, src/lib/proxy.ts
+- Deleted obsolete shell scripts: start-services.sh, start.sh (both started Python uvicorn)
+- Deleted old screenshots (15 .png files from previous dev iterations)
+- Created comprehensive .env file with DATABASE_URL, GOOGLE_CLIENT_ID placeholder, and NODE_ENV
+- Verified no remaining references to mini-services, XTransformPort, djangoUrl, proxyToPython in codebase
+- Ran ESLint: clean pass
+- Tested app via Agent Browser: homepage loads, auth page works, Google Sign-In button responds (shows info toast when not configured), admin login works correctly
+
+Stage Summary:
+- mini-services folder completely removed
+- All Python/Django backend remnants removed from codebase
+- .env file created with database and Google Sign-In configuration template
+- GOOGLE_CLIENT_ID needs to be set in .env to activate Google Sign-In (instructions in .env comments)
+- Application fully functional with Next.js-only backend (no Python)
