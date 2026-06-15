@@ -1110,24 +1110,28 @@ export default function CheckoutPage() {
       )}
 
       {/* Shipping Method */}
-      {selectedShippingMethod && (
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.shippingMethod', lang)}</p>
-                <p className="font-medium">{selectedShippingMethod.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  {selectedShippingMethod.estimatedDays} {t('checkout.businessDays', lang)} · {selectedShippingMethod.price === 0 ? t('cart.free', lang) : formatPrice(selectedShippingMethod.price)}
-                </p>
-              </div>
-              <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(1)}>
-                {t('common.edit', lang)}
-              </Button>
+      <Card>
+        <CardContent className="p-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.shippingMethod', lang)}</p>
+              <p className="font-medium">
+                {deliveryMode === 'FREE'
+                  ? (lang === 'fr' ? 'Livraison gratuite' : 'Free delivery')
+                  : deliveryMode === 'VILLE'
+                    ? (lang === 'fr' ? 'Livraison en ville' : 'City delivery')
+                    : (lang === 'fr' ? 'Livraison en province' : 'Province delivery')}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {deliveryMode === 'VILLE' ? '3-5' : '5-7'} {t('checkout.businessDays', lang)} · {shippingCost === 0 ? t('cart.free', lang) : formatPrice(shippingCost)}
+              </p>
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(1)}>
+              {t('common.edit', lang)}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Payment Method */}
       <Card>
