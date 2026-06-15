@@ -115,7 +115,7 @@ export default function Home() {
           <div className="border-b">
             <div className="max-w-7xl mx-auto px-4 flex items-center justify-between h-16">
               <div className="flex items-center gap-2">
-                <div className="size-8 bg-emerald-100 rounded animate-pulse" />
+                <div className="size-8 bg-blue-100 rounded animate-pulse" />
                 <div className="h-6 w-28 bg-muted animate-pulse rounded" />
               </div>
               <div className="flex items-center gap-4">
@@ -160,8 +160,8 @@ export default function Home() {
       </main>
       {/* Full footer only for clients - simplified footer for seller/admin */}
       {isSellerOrAdmin ? (
-        <footer className="border-t bg-gray-900 text-gray-400 py-4 px-6 text-center text-sm">
-          <span className="text-emerald-400 font-semibold">MarketZone</span>{' '}
+        <footer className="border-t bg-slate-900 text-slate-400 py-4 px-6 text-center text-sm">
+          <span className="text-blue-400 font-semibold">MarketZone</span>{' '}
           {role === 'SELLER' ? 'Espace Vendeur' : 'Espace Admin'} • © {new Date().getFullYear()}
         </footer>
       ) : (

@@ -417,9 +417,9 @@ export default function CheckoutPage() {
                 disabled={currentStep <= step.id}
                 className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                   currentStep > step.id
-                    ? 'bg-emerald-600 text-white cursor-pointer hover:bg-emerald-700'
+                    ? 'bg-blue-600 text-white cursor-pointer hover:bg-blue-700'
                     : currentStep === step.id
-                      ? 'bg-emerald-600 text-white ring-4 ring-emerald-100'
+                      ? 'bg-blue-600 text-white ring-4 ring-blue-100'
                       : 'bg-muted text-muted-foreground'
                 }`}
                 aria-label={step.label}
@@ -432,7 +432,7 @@ export default function CheckoutPage() {
               </button>
               <span
                 className={`text-xs mt-2 font-medium ${
-                  currentStep >= step.id ? 'text-emerald-600' : 'text-muted-foreground'
+                  currentStep >= step.id ? 'text-blue-600' : 'text-muted-foreground'
                 }`}
               >
                 {step.label}
@@ -441,7 +441,7 @@ export default function CheckoutPage() {
             {idx < STEPS.length - 1 && (
               <div
                 className={`h-0.5 w-12 md:w-24 mx-2 mt-[-1.25rem] ${
-                  currentStep > step.id ? 'bg-emerald-600' : 'bg-muted'
+                  currentStep > step.id ? 'bg-blue-600' : 'bg-muted'
                 }`}
               />
             )}
@@ -470,7 +470,7 @@ export default function CheckoutPage() {
                   ) : (
                     <ShoppingBag className="size-6 text-muted-foreground/30 m-auto" />
                   )}
-                  <Badge className="absolute -top-1 -right-1 size-5 p-0 flex items-center justify-center text-[10px] bg-emerald-600">
+                  <Badge className="absolute -top-1 -right-1 size-5 p-0 flex items-center justify-center text-[10px] bg-blue-600">
                     {item.quantity}
                   </Badge>
                 </div>
@@ -491,28 +491,28 @@ export default function CheckoutPage() {
           </div>
           {discountAmount > 0 && (
             <div className="flex justify-between">
-              <span className="text-emerald-600">{t('cart.discount', lang)}</span>
-              <span className="text-emerald-600">-{formatPrice(discountAmount)}</span>
+              <span className="text-blue-600">{t('cart.discount', lang)}</span>
+              <span className="text-blue-600">-{formatPrice(discountAmount)}</span>
             </div>
           )}
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
-            <span>{shippingCost === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
+            <span>{shippingCost === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
           </div>
         </div>
         <Separator />
         {/* Coupon Code */}
         <div className="space-y-2">
           {appliedCoupon ? (
-            <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+            <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
               <div className="flex items-center gap-2">
-                <Tag className="size-4 text-emerald-600" />
-                <span className="text-sm font-medium text-emerald-700">{appliedCoupon.code}</span>
+                <Tag className="size-4 text-blue-600" />
+                <span className="text-sm font-medium text-blue-700">{appliedCoupon.code}</span>
               </div>
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 text-emerald-600 hover:text-red-500"
+                className="h-6 w-6 text-blue-600 hover:text-red-500"
                 onClick={handleRemoveCoupon}
               >
                 <X className="size-3" />
@@ -532,7 +532,7 @@ export default function CheckoutPage() {
                 size="sm"
                 onClick={handleApplyCoupon}
                 disabled={couponLoading || !couponCode.trim()}
-                className="border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                className="border-blue-200 text-blue-600 hover:bg-blue-50"
               >
                 {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
               </Button>
@@ -557,7 +557,7 @@ export default function CheckoutPage() {
         <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingAddress', lang)}</h3>
         {isLoadingAddresses ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-6 animate-spin text-emerald-600" />
+            <Loader2 className="size-6 animate-spin text-blue-600" />
           </div>
         ) : addresses.length > 0 ? (
           <RadioGroup value={selectedAddressId} onValueChange={setSelectedAddressId} className="space-y-3">
@@ -567,8 +567,8 @@ export default function CheckoutPage() {
                 htmlFor={`addr-${addr.id}`}
                 className={`flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all ${
                   selectedAddressId === addr.id
-                    ? 'border-emerald-600 bg-emerald-50/50'
-                    : 'border-muted hover:border-emerald-200'
+                    ? 'border-blue-600 bg-blue-50/50'
+                    : 'border-muted hover:border-blue-200'
                 }`}
               >
                 <RadioGroupItem value={addr.id} id={`addr-${addr.id}`} className="mt-0.5" />
@@ -576,7 +576,7 @@ export default function CheckoutPage() {
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{addr.firstName} {addr.lastName}</span>
                     {addr.isDefault && (
-                      <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">{t('checkout.default', lang)}</Badge>
+                      <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-700">{t('checkout.default', lang)}</Badge>
                     )}
                     {addr.label && (
                       <Badge variant="outline" className="text-xs">{addr.label}</Badge>
@@ -599,7 +599,7 @@ export default function CheckoutPage() {
       {/* Add New Address */}
       <Collapsible open={showNewAddressForm} onOpenChange={setShowNewAddressForm}>
         <CollapsibleTrigger asChild>
-          <Button variant="outline" className="w-full border-dashed border-emerald-300 text-emerald-600 hover:bg-emerald-50">
+          <Button variant="outline" className="w-full border-dashed border-blue-300 text-blue-600 hover:bg-blue-50">
             <Plus className="size-4 mr-2" />
             {t('checkout.addAddress', lang)}
             {!showNewAddressForm && <ChevronDown className="size-4 ml-2" />}
@@ -699,7 +699,7 @@ export default function CheckoutPage() {
               <Button
                 onClick={handleSaveAddress}
                 disabled={savingAddress}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="bg-blue-600 hover:bg-blue-700 text-white"
               >
                 {savingAddress ? <Loader2 className="size-4 animate-spin mr-2" /> : <Plus className="size-4 mr-2" />}
                 {t('checkout.saveAddress', lang)}
@@ -714,7 +714,7 @@ export default function CheckoutPage() {
         <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingMethod', lang)}</h3>
         {isLoadingShipping ? (
           <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-6 animate-spin text-emerald-600" />
+            <Loader2 className="size-6 animate-spin text-blue-600" />
           </div>
         ) : shippingMethods.length > 0 ? (
           <RadioGroup value={selectedShippingMethodId} onValueChange={setSelectedShippingMethodId} className="space-y-3">
@@ -724,8 +724,8 @@ export default function CheckoutPage() {
                 htmlFor={`ship-${method.id}`}
                 className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
                   selectedShippingMethodId === method.id
-                    ? 'border-emerald-600 bg-emerald-50/50'
-                    : 'border-muted hover:border-emerald-200'
+                    ? 'border-blue-600 bg-blue-50/50'
+                    : 'border-muted hover:border-blue-200'
                 }`}
               >
                 <RadioGroupItem value={method.id} id={`ship-${method.id}`} />
@@ -738,7 +738,7 @@ export default function CheckoutPage() {
                   </p>
                 </div>
                 <span className="font-semibold">
-                  {method.price === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(method.price)}
+                  {method.price === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(method.price)}
                 </span>
               </label>
             ))}
@@ -749,7 +749,7 @@ export default function CheckoutPage() {
       </div>
 
       <div className="flex justify-end">
-        <Button onClick={handleStep1Next} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+        <Button onClick={handleStep1Next} className="bg-blue-600 hover:bg-blue-700 text-white">
           {t('checkout.continueToPayment', lang)}
           <ArrowRight className="size-4 ml-2" />
         </Button>
@@ -771,8 +771,8 @@ export default function CheckoutPage() {
             htmlFor="pay-card"
             className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
               paymentMethod === 'card'
-                ? 'border-emerald-600 bg-emerald-50/50'
-                : 'border-muted hover:border-emerald-200'
+                ? 'border-blue-600 bg-blue-50/50'
+                : 'border-muted hover:border-blue-200'
             }`}
           >
             <RadioGroupItem value="card" id="pay-card" />
@@ -790,16 +790,16 @@ export default function CheckoutPage() {
             htmlFor="pay-mvola"
             className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
               paymentMethod === 'mvola'
-                ? 'border-emerald-600 bg-emerald-50/50'
-                : 'border-muted hover:border-emerald-200'
+                ? 'border-blue-600 bg-blue-50/50'
+                : 'border-muted hover:border-blue-200'
             }`}
           >
             <RadioGroupItem value="mvola" id="pay-mvola" />
-            <div className="flex items-center justify-center size-10 rounded-full bg-emerald-100">
-              <Phone className="size-5 text-emerald-600" />
+            <div className="flex items-center justify-center size-10 rounded-full bg-blue-100">
+              <Phone className="size-5 text-blue-600" />
             </div>
             <div className="flex-1">
-              <p className="font-medium text-emerald-700">{t('checkout.mvola', lang)}</p>
+              <p className="font-medium text-blue-700">{t('checkout.mvola', lang)}</p>
               <p className="text-xs text-muted-foreground">{t('checkout.payWithMvola', lang)}</p>
             </div>
           </label>
@@ -880,7 +880,7 @@ export default function CheckoutPage() {
               {paymentErrors.cardName && <p className="text-xs text-red-500">{paymentErrors.cardName}</p>}
             </div>
             <div className="flex items-center gap-2 pt-2">
-              <Lock className="size-4 text-emerald-600" />
+              <Lock className="size-4 text-blue-600" />
               <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
             </div>
           </CardContent>
@@ -889,27 +889,27 @@ export default function CheckoutPage() {
 
       {/* MVola Form */}
       {paymentMethod === 'mvola' && (
-        <Card className="border-emerald-200">
+        <Card className="border-blue-200">
           <CardContent className="p-6 space-y-4">
             <div className="flex items-center gap-3 mb-2">
-              <div className="flex items-center justify-center size-10 rounded-full bg-emerald-100">
-                <Phone className="size-5 text-emerald-600" />
+              <div className="flex items-center justify-center size-10 rounded-full bg-blue-100">
+                <Phone className="size-5 text-blue-600" />
               </div>
               <div>
-                <p className="font-semibold text-emerald-700">{t('checkout.mvola', lang)}</p>
+                <p className="font-semibold text-blue-700">{t('checkout.mvola', lang)}</p>
                 <p className="text-xs text-muted-foreground">{t('checkout.payWithMvola', lang)}</p>
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="mvola-number">{t('checkout.mobileNumber', lang)}</Label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-emerald-500" />
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-blue-500" />
                 <Input
                   id="mvola-number"
                   placeholder="034 XX XXX XX"
                   value={mobileNumber}
                   onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
-                  className="pl-10 border-emerald-200 focus:border-emerald-500"
+                  className="pl-10 border-blue-200 focus:border-blue-500"
                   maxLength={15}
                 />
               </div>
@@ -922,12 +922,12 @@ export default function CheckoutPage() {
                 <p className="text-xs text-amber-700 mt-0.5">{t('checkout.manualPaymentNoteDesc', lang)}</p>
               </div>
             </div>
-            <div className="flex items-center gap-2 rounded-md bg-emerald-50 p-3">
-              <MessageCircle className="size-4 text-emerald-600 flex-shrink-0" />
-              <span className="text-xs text-emerald-700">{t('checkout.smsConfirmation', lang)}</span>
+            <div className="flex items-center gap-2 rounded-md bg-blue-50 p-3">
+              <MessageCircle className="size-4 text-blue-600 flex-shrink-0" />
+              <span className="text-xs text-blue-700">{t('checkout.smsConfirmation', lang)}</span>
             </div>
             <div className="flex items-center gap-2 pt-1">
-              <Lock className="size-4 text-emerald-600" />
+              <Lock className="size-4 text-blue-600" />
               <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
             </div>
           </CardContent>
@@ -986,7 +986,7 @@ export default function CheckoutPage() {
           <ArrowLeft className="size-4 mr-2" />
           {t('checkout.backToShipping', lang)}
         </Button>
-        <Button onClick={handleStep2Next} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+        <Button onClick={handleStep2Next} className="bg-blue-600 hover:bg-blue-700 text-white">
           {t('checkout.reviewOrder', lang)}
           <ArrowRight className="size-4 ml-2" />
         </Button>
@@ -1012,7 +1012,7 @@ export default function CheckoutPage() {
                 </p>
                 <p className="text-sm text-muted-foreground">{selectedAddress.country}</p>
               </div>
-              <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(1)}>
+              <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(1)}>
                 {t('common.edit', lang)}
               </Button>
             </div>
@@ -1032,7 +1032,7 @@ export default function CheckoutPage() {
                   {selectedShippingMethod.estimatedDays} {t('checkout.businessDays', lang)} · {selectedShippingMethod.price === 0 ? t('cart.free', lang) : formatPrice(selectedShippingMethod.price)}
                 </p>
               </div>
-              <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(1)}>
+              <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(1)}>
                 {t('common.edit', lang)}
               </Button>
             </div>
@@ -1057,7 +1057,7 @@ export default function CheckoutPage() {
                 )}
                 {paymentMethod === 'mvola' && (
                   <span className="flex items-center gap-1">
-                    <Phone className="size-3 text-emerald-600" />
+                    <Phone className="size-3 text-blue-600" />
                     {mobileNumber.slice(0, -3).replace(/\d/g, '•')}{mobileNumber.slice(-3)}
                   </span>
                 )}
@@ -1069,7 +1069,7 @@ export default function CheckoutPage() {
                 )}
               </p>
             </div>
-            <Button variant="ghost" size="sm" className="text-emerald-600" onClick={() => setCurrentStep(2)}>
+            <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(2)}>
               {t('common.edit', lang)}
             </Button>
           </div>
@@ -1111,13 +1111,13 @@ export default function CheckoutPage() {
             </div>
             {discountAmount > 0 && (
               <div className="flex justify-between">
-                <span className="text-emerald-600">{t('cart.discount', lang)}</span>
-                <span className="text-emerald-600">-{formatPrice(discountAmount)}</span>
+                <span className="text-blue-600">{t('cart.discount', lang)}</span>
+                <span className="text-blue-600">-{formatPrice(discountAmount)}</span>
               </div>
             )}
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
-              <span>{shippingCost === 0 ? <span className="text-emerald-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
+              <span>{shippingCost === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
             </div>
 
             {/* Coupon Code in Review */}
@@ -1137,7 +1137,7 @@ export default function CheckoutPage() {
                     size="sm"
                     onClick={handleApplyCoupon}
                     disabled={couponLoading || !couponCode.trim()}
-                    className="border-emerald-200 text-emerald-600 hover:bg-emerald-50 h-9"
+                    className="border-blue-200 text-blue-600 hover:bg-blue-50 h-9"
                   >
                     {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
                   </Button>
@@ -1145,16 +1145,16 @@ export default function CheckoutPage() {
               </>
             )}
             {appliedCoupon && (
-              <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+              <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
                 <div className="flex items-center gap-2">
-                  <Tag className="size-4 text-emerald-600" />
-                  <span className="text-sm font-medium text-emerald-700">{appliedCoupon.code}</span>
-                  <span className="text-xs text-emerald-600">(-{formatPrice(discountAmount)})</span>
+                  <Tag className="size-4 text-blue-600" />
+                  <span className="text-sm font-medium text-blue-700">{appliedCoupon.code}</span>
+                  <span className="text-xs text-blue-600">(-{formatPrice(discountAmount)})</span>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-6 w-6 text-emerald-600 hover:text-red-500"
+                  className="h-6 w-6 text-blue-600 hover:text-red-500"
                   onClick={handleRemoveCoupon}
                 >
                   <X className="size-3" />
@@ -1179,7 +1179,7 @@ export default function CheckoutPage() {
         <Button
           onClick={handlePlaceOrder}
           disabled={placingOrder}
-          className="bg-emerald-600 hover:bg-emerald-700 text-white h-12 px-8 text-base"
+          className="bg-blue-600 hover:bg-blue-700 text-white h-12 px-8 text-base"
         >
           {placingOrder ? (
             <Loader2 className="size-4 animate-spin mr-2" />
@@ -1226,8 +1226,8 @@ export default function CheckoutPage() {
       <div className="py-8 max-w-2xl mx-auto">
         {/* Success Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-emerald-100 mb-6 animate-bounce">
-            <CheckCircle2 className="size-10 text-emerald-600" />
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-blue-100 mb-6 animate-bounce">
+            <CheckCircle2 className="size-10 text-blue-600" />
           </div>
           <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">{t('checkout.orderPlacedSuccess', lang)}</h2>
           <p className="text-muted-foreground">{t('checkout.thankYouPurchase', lang)}</p>
@@ -1238,7 +1238,7 @@ export default function CheckoutPage() {
           <CardContent className="p-6 space-y-3">
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">{t('checkout.orderNumberLabel', lang)}</span>
-              <span className="font-mono font-semibold text-emerald-600">{orderNumber}</span>
+              <span className="font-mono font-semibold text-blue-600">{orderNumber}</span>
             </div>
             <Separator />
             <div className="flex justify-between text-sm">
@@ -1254,14 +1254,14 @@ export default function CheckoutPage() {
                   {t('checkout.awaitingPayment', lang)}
                 </Badge>
               ) : (
-                <Badge className="bg-emerald-100 text-emerald-700">{t('checkout.processing', lang)}</Badge>
+                <Badge className="bg-blue-100 text-blue-700">{t('checkout.processing', lang)}</Badge>
               )}
             </div>
             <Separator />
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">{t('checkout.paymentMethodLabel', lang)}</span>
               <span className="font-medium flex items-center gap-1.5">
-                {confirmedPaymentMethod === 'mvola' && <Phone className="size-3.5 text-emerald-600" />}
+                {confirmedPaymentMethod === 'mvola' && <Phone className="size-3.5 text-blue-600" />}
                 {confirmedPaymentMethod === 'orange' && <Phone className="size-3.5 text-orange-500" />}
                 {confirmedPaymentMethod === 'card' && <CreditCard className="size-3.5" />}
                 {paymentMethodName}
@@ -1279,19 +1279,19 @@ export default function CheckoutPage() {
             <Separator />
             <div className="flex justify-between font-semibold">
               <span>{t('cart.total', lang)}</span>
-              <span className="text-emerald-600 text-lg">{formatPrice(confirmedTotalAmount)}</span>
+              <span className="text-blue-600 text-lg">{formatPrice(confirmedTotalAmount)}</span>
             </div>
           </CardContent>
         </Card>
 
         {/* Mobile Payment Instructions - ONLY for Mvola/Orange */}
         {isMobilePayment && (
-          <Card className={`mb-6 border-2 ${confirmedPaymentMethod === 'mvola' ? 'border-emerald-300 bg-emerald-50/30' : 'border-orange-300 bg-orange-50/30'}`}>
+          <Card className={`mb-6 border-2 ${confirmedPaymentMethod === 'mvola' ? 'border-blue-300 bg-blue-50/30' : 'border-orange-300 bg-orange-50/30'}`}>
             <CardContent className="p-6">
               {/* Header */}
               <div className="flex items-center gap-3 mb-5">
-                <div className={`flex items-center justify-center size-12 rounded-full ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-100' : 'bg-orange-100'}`}>
-                  <AlertCircle className={`size-6 ${confirmedPaymentMethod === 'mvola' ? 'text-emerald-600' : 'text-orange-500'}`} />
+                <div className={`flex items-center justify-center size-12 rounded-full ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-100' : 'bg-orange-100'}`}>
+                  <AlertCircle className={`size-6 ${confirmedPaymentMethod === 'mvola' ? 'text-blue-600' : 'text-orange-500'}`} />
                 </div>
                 <div>
                   <h3 className="font-bold text-lg">{t('checkout.paymentInstructions', lang)}</h3>
@@ -1302,7 +1302,7 @@ export default function CheckoutPage() {
               {/* Step-by-step instructions */}
               <div className="space-y-4 mb-6">
                 <div className="flex gap-3">
-                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}>
+                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 text-white' : 'bg-orange-500 text-white'}`}>
                     1
                   </div>
                   <div>
@@ -1312,29 +1312,29 @@ export default function CheckoutPage() {
                 </div>
 
                 <div className="flex gap-3">
-                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}>
+                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 text-white' : 'bg-orange-500 text-white'}`}>
                     2
                   </div>
                   <div>
                     <p className="font-medium text-sm">{t('checkout.step2Title', lang)}</p>
                     <p className="text-xs text-muted-foreground">{t('checkout.step2Desc', lang)}</p>
                     {/* Payment number display */}
-                    <div className={`mt-2 flex items-center gap-2 p-3 rounded-lg border ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-50 border-emerald-200' : 'bg-orange-50 border-orange-200'}`}>
-                      <Phone className={`size-4 ${confirmedPaymentMethod === 'mvola' ? 'text-emerald-600' : 'text-orange-500'}`} />
+                    <div className={`mt-2 flex items-center gap-2 p-3 rounded-lg border ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
+                      <Phone className={`size-4 ${confirmedPaymentMethod === 'mvola' ? 'text-blue-600' : 'text-orange-500'}`} />
                       <span className="font-mono font-bold text-base flex-1">{DEFAULT_PAYMENT_NUMBER}</span>
                       <button
                         onClick={handleCopyNumber}
-                        className={`p-1.5 rounded-md transition-colors ${copied ? 'bg-emerald-200' : 'bg-white hover:bg-gray-100'}`}
+                        className={`p-1.5 rounded-md transition-colors ${copied ? 'bg-blue-200' : 'bg-white hover:bg-gray-100'}`}
                         title={t('checkout.copyNumber', lang)}
                       >
-                        {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5 text-muted-foreground" />}
+                        {copied ? <Check className="size-3.5 text-blue-600" /> : <Copy className="size-3.5 text-muted-foreground" />}
                       </button>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex gap-3">
-                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 text-white' : 'bg-orange-500 text-white'}`}>
+                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 text-white' : 'bg-orange-500 text-white'}`}>
                     3
                   </div>
                   <div>
@@ -1345,10 +1345,10 @@ export default function CheckoutPage() {
               </div>
 
               {/* Amount to pay */}
-              <div className={`p-4 rounded-lg border-2 mb-5 ${confirmedPaymentMethod === 'mvola' ? 'border-emerald-300 bg-emerald-50' : 'border-orange-300 bg-orange-50'}`}>
+              <div className={`p-4 rounded-lg border-2 mb-5 ${confirmedPaymentMethod === 'mvola' ? 'border-blue-300 bg-blue-50' : 'border-orange-300 bg-orange-50'}`}>
                 <div className="flex items-center justify-between">
                   <span className="font-medium">{t('checkout.amountToPay', lang)}</span>
-                  <span className="text-2xl font-bold text-emerald-600">{formatPrice(confirmedTotalAmount)}</span>
+                  <span className="text-2xl font-bold text-blue-600">{formatPrice(confirmedTotalAmount)}</span>
                 </div>
               </div>
 
@@ -1360,7 +1360,7 @@ export default function CheckoutPage() {
                 className="w-full"
               >
                 <Button
-                  className={`w-full text-white font-semibold text-base py-6 ${confirmedPaymentMethod === 'mvola' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-orange-500 hover:bg-orange-600'}`}
+                  className={`w-full text-white font-semibold text-base py-6 ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-orange-500 hover:bg-orange-600'}`}
                 >
                   <MessageCircle className="size-5 mr-2" />
                   {t('checkout.payViaWhatsApp', lang)}
@@ -1375,7 +1375,7 @@ export default function CheckoutPage() {
         <Card className="mb-6">
           <CardHeader className="pb-3">
             <div className="flex items-center gap-2">
-              <FileText className="size-4 text-emerald-600" />
+              <FileText className="size-4 text-blue-600" />
               <CardTitle className="text-base">{t('checkout.invoiceTitle', lang)}</CardTitle>
             </div>
           </CardHeader>
@@ -1423,7 +1423,7 @@ export default function CheckoutPage() {
               <Separator />
               <div className="flex justify-between font-bold text-lg pt-1">
                 <span>{t('checkout.amountToPay', lang)}</span>
-                <span className="text-emerald-600">{formatPrice(confirmedTotalAmount)}</span>
+                <span className="text-blue-600">{formatPrice(confirmedTotalAmount)}</span>
               </div>
               <div className="text-center pt-2 border-t">
                 <p className="text-xs text-muted-foreground italic">{t('checkout.invoiceFooter', lang)}</p>
@@ -1458,7 +1458,7 @@ export default function CheckoutPage() {
           />
           <Button
             onClick={() => navigate('client-dashboard')}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="bg-blue-600 hover:bg-blue-700 text-white"
           >
             <Package className="size-4 mr-2" />
             {t('checkout.viewOrders', lang)}
@@ -1476,7 +1476,7 @@ export default function CheckoutPage() {
     <div className="max-w-7xl mx-auto px-4 py-8">
       {/* Breadcrumb-like header */}
       <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
-        <button onClick={() => navigate('cart')} className="hover:text-emerald-600 transition-colors">
+        <button onClick={() => navigate('cart')} className="hover:text-blue-600 transition-colors">
           {t('nav.cart', lang)}
         </button>
         <ChevronRight className="size-3" />
@@ -1498,7 +1498,7 @@ export default function CheckoutPage() {
             <div className="sticky top-4">
               <OrderSummarySidebar />
               <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground justify-center">
-                <ShieldCheck className="size-3 text-emerald-600" />
+                <ShieldCheck className="size-3 text-blue-600" />
                 <span>{t('checkout.secureEncryption', lang)}</span>
               </div>
             </div>

@@ -161,22 +161,22 @@ function formatDate(dateStr: string, lang: 'fr' | 'en') {
 function getStatusColor(status: string) {
   switch (status) {
     case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-    case 'CONFIRMED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    case 'CONFIRMED': return 'bg-blue-100 text-blue-800 border-blue-200';
     case 'PROCESSING': return 'bg-purple-100 text-purple-800 border-purple-200';
     case 'SHIPPED': return 'bg-teal-100 text-teal-800 border-teal-200';
     case 'DELIVERED': return 'bg-green-100 text-green-800 border-green-200';
     case 'CANCELLED': return 'bg-red-100 text-red-800 border-red-200';
     case 'REFUNDED': return 'bg-orange-100 text-orange-800 border-orange-200';
-    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    default: return 'bg-gray-100 text-slate-800 border-gray-200';
   }
 }
 
 function getRoleColor(role: string) {
   switch (role) {
     case 'ADMIN': return 'bg-red-100 text-red-800 border-red-200';
-    case 'SELLER': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
-    case 'CLIENT': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
-    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    case 'SELLER': return 'bg-blue-100 text-blue-800 border-blue-200';
+    case 'CLIENT': return 'bg-blue-100 text-blue-700 border-blue-200';
+    default: return 'bg-gray-100 text-slate-800 border-gray-200';
   }
 }
 
@@ -212,14 +212,14 @@ function NavItem({
       onClick={onClick}
       className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
         active
-          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          ? 'bg-blue-50 text-blue-700 border border-blue-200'
           : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
       }`}
     >
       {icon}
       <span>{label}</span>
       {badge != null && badge > 0 && (
-        <Badge className="ml-auto bg-emerald-100 text-emerald-700 border-emerald-200 text-xs px-1.5">{badge}</Badge>
+        <Badge className="ml-auto bg-blue-100 text-blue-700 border-blue-200 text-xs px-1.5">{badge}</Badge>
       )}
       {active && !badge && <ChevronRight className="ml-auto size-4" />}
     </button>
@@ -234,7 +234,7 @@ function StatCard({
   label,
   value,
   subtitle,
-  color = 'emerald',
+  color = 'blue',
 }: {
   icon: React.ReactNode;
   label: string;
@@ -243,7 +243,7 @@ function StatCard({
   color?: string;
 }) {
   const colorMap: Record<string, string> = {
-    emerald: 'bg-emerald-50 text-emerald-600',
+    blue: 'bg-blue-50 text-blue-600',
     teal: 'bg-teal-50 text-teal-600',
     purple: 'bg-purple-50 text-purple-600',
     orange: 'bg-orange-50 text-orange-600',
@@ -255,7 +255,7 @@ function StatCard({
     <Card className="hover:shadow-md transition-shadow">
       <CardContent className="p-5">
         <div className="flex items-center gap-4">
-          <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.emerald}`}>
+          <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.blue}`}>
             {icon}
           </div>
           <div className="min-w-0">
@@ -484,7 +484,7 @@ export default function AdminDashboard() {
     if (loading) {
       return (
         <div className="flex items-center justify-center py-32">
-          <Loader2 className="size-8 animate-spin text-emerald-600" />
+          <Loader2 className="size-8 animate-spin text-blue-600" />
         </div>
       );
     }
@@ -513,7 +513,7 @@ export default function AdminDashboard() {
       {/* Header */}
       <div>
         <h2 className="text-2xl font-bold">
-          <Shield className="size-7 inline-block text-emerald-600 mr-2 -mt-1" />
+          <Shield className="size-7 inline-block text-blue-600 mr-2 -mt-1" />
           {t('admin.dashboard', language)}
         </h2>
         <p className="text-muted-foreground mt-1">{t('admin.platformOverview', language)}</p>
@@ -521,7 +521,7 @@ export default function AdminDashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <StatCard icon={<Users className="size-5" />} label={t('admin.totalUsers', language)} value={stats?.totalUsers || 0} color="emerald" />
+        <StatCard icon={<Users className="size-5" />} label={t('admin.totalUsers', language)} value={stats?.totalUsers || 0} color="blue" />
         <StatCard icon={<Store className="size-5" />} label={t('admin.totalSellers', language)} value={stats?.totalSellers || 0} subtitle={`${stats?.pendingSellers || 0} ${t('admin.pendingCount', language)}`} color="teal" />
         <StatCard icon={<Package className="size-5" />} label={t('admin.totalProducts', language)} value={stats?.totalProducts || 0} color="purple" />
         <StatCard icon={<ShoppingBag className="size-5" />} label={t('admin.totalOrders', language)} value={stats?.totalOrders || 0} color="orange" />
@@ -535,7 +535,7 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="size-5 text-emerald-600" /> {t('admin.revenueRecent', language)}
+              <BarChart3 className="size-5 text-blue-600" /> {t('admin.revenueRecent', language)}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -561,7 +561,7 @@ export default function AdminDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <Activity className="size-5 text-emerald-600" /> {t('admin.ordersByStatus', language)}
+              <Activity className="size-5 text-blue-600" /> {t('admin.ordersByStatus', language)}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -601,7 +601,7 @@ export default function AdminDashboard() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg">{t('admin.recentOrders', language)}</CardTitle>
-              <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('orders')}>
+              <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-700" onClick={() => setActiveTab('orders')}>
                 {t('home.viewAll', language)} <ChevronRight className="size-4 ml-1" />
               </Button>
             </div>
@@ -613,7 +613,7 @@ export default function AdminDashboard() {
               <div className="space-y-3 max-h-80 overflow-y-auto">
                 {stats.recentOrders.slice(0, 5).map((order) => (
                   <div key={order.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
-                    <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                    <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
                       <ShoppingBag className="size-4" />
                     </div>
                     <div className="flex-1 min-w-0">
@@ -636,7 +636,7 @@ export default function AdminDashboard() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-lg">{t('admin.recentUsers', language)}</CardTitle>
-              <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('users')}>
+              <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-700" onClick={() => setActiveTab('users')}>
                 {t('home.viewAll', language)} <ChevronRight className="size-4 ml-1" />
               </Button>
             </div>
@@ -648,7 +648,7 @@ export default function AdminDashboard() {
               <div className="space-y-3 max-h-80 overflow-y-auto">
                 {stats.recentUsers.map((u) => (
                   <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
-                    <div className="size-9 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700 font-semibold text-sm">
+                    <div className="size-9 rounded-full bg-blue-50 flex items-center justify-center text-blue-700 font-semibold text-sm">
                       {u.name?.charAt(0)?.toUpperCase() || 'U'}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -701,7 +701,7 @@ export default function AdminDashboard() {
                     <TableRow key={u.id}>
                       <TableCell>
                         <div className="flex items-center gap-3">
-                          <div className="size-9 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700 font-semibold text-sm shrink-0">
+                          <div className="size-9 rounded-full bg-blue-50 flex items-center justify-center text-blue-700 font-semibold text-sm shrink-0">
                             {u.name?.charAt(0)?.toUpperCase() || 'U'}
                           </div>
                           <span className="font-medium text-sm">{u.name}</span>
@@ -712,7 +712,7 @@ export default function AdminDashboard() {
                         <Badge className={`${getRoleColor(u.role)} border text-xs`}>{u.role}</Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge className={`${u.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-red-100 text-red-700 border-red-200'} border text-xs`}>
+                        <Badge className={`${u.isActive ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-red-100 text-red-700 border-red-200'} border text-xs`}>
                           {u.isActive ? t('common.active', language) : t('common.inactive', language)}
                         </Badge>
                       </TableCell>
@@ -749,11 +749,11 @@ export default function AdminDashboard() {
                 <div className="flex flex-col sm:flex-row sm:items-center gap-4">
                   {/* Shop Info */}
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="size-12 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+                    <div className="size-12 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
                       {seller.shopLogo ? (
                         <img src={seller.shopLogo} alt={seller.shopName} className="size-10 rounded-lg object-cover" />
                       ) : (
-                        <Store className="size-6 text-emerald-600" />
+                        <Store className="size-6 text-blue-600" />
                       )}
                     </div>
                     <div className="min-w-0">
@@ -777,7 +777,7 @@ export default function AdminDashboard() {
 
                   {/* Status & Actions */}
                   <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                    <Badge className={`${seller.isApproved ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border text-xs`}>
+                    <Badge className={`${seller.isApproved ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border text-xs`}>
                       {seller.isApproved ? t('common.approved', language) : t('common.pending', language)}
                     </Badge>
 
@@ -785,7 +785,7 @@ export default function AdminDashboard() {
                       <div className="flex gap-2">
                         <Button
                           size="sm"
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
                           disabled={actionLoading === seller.id}
                           onClick={() => approveSeller(seller.id, true)}
                         >
@@ -853,7 +853,7 @@ export default function AdminDashboard() {
                     <TableRow key={order.id}>
                       <TableCell>
                         <div>
-                          <p className="font-medium text-sm text-emerald-700">{order.orderNumber}</p>
+                          <p className="font-medium text-sm text-blue-700">{order.orderNumber}</p>
                           <p className="text-xs text-muted-foreground">{fd(order.createdAt)}</p>
                         </div>
                       </TableCell>
@@ -919,7 +919,7 @@ export default function AdminDashboard() {
             <Button
               variant="outline"
               size="sm"
-              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+              className="text-blue-600 border-blue-200 hover:bg-blue-50"
               onClick={() => markAllNotificationsRead()}
             >
               <CheckCircle className="size-4 mr-1" />
@@ -939,12 +939,12 @@ export default function AdminDashboard() {
             {notifications.map((notification) => {
               const notifIcon = (() => {
                 switch (notification.type) {
-                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+                  case 'ORDER': return <Package className="size-5 text-blue-600" />;
                   case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
                   case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
                   case 'ERROR': return <XCircle className="size-5 text-red-600" />;
                   case 'PROMO': return <Tag className="size-5 text-purple-600" />;
-                  default: return <Bell className="size-5 text-gray-600" />;
+                  default: return <Bell className="size-5 text-slate-600" />;
                 }
               })();
 
@@ -952,7 +952,7 @@ export default function AdminDashboard() {
                 <Card
                   key={notification.id}
                   className={`cursor-pointer hover:shadow-md transition-all ${
-                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+                    !notification.isRead ? 'border-blue-200 bg-blue-50/30' : ''
                   }`}
                   onClick={async () => {
                     if (!notification.isRead) {
@@ -972,7 +972,7 @@ export default function AdminDashboard() {
                             {notification.title}
                           </p>
                           {!notification.isRead && (
-                            <div className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                            <div className="size-2 rounded-full bg-blue-500 shrink-0" />
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">
@@ -1051,7 +1051,7 @@ export default function AdminDashboard() {
                           <span className="text-xs text-muted-foreground ml-1">({product.reviewCount})</span>
                         </TableCell>
                         <TableCell>
-                          <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
+                          <Badge className={`${product.isActive ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-gray-100 text-slate-600 border-gray-200'} border text-xs`}>
                             {product.isActive ? t('common.active', language) : t('common.inactive', language)}
                           </Badge>
                         </TableCell>
@@ -1070,7 +1070,7 @@ export default function AdminDashboard() {
         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Eye className="size-5 text-emerald-600" />
+              <Eye className="size-5 text-blue-600" />
               {t('common.view', language)} — {viewingProduct?.name}
             </DialogTitle>
           </DialogHeader>
@@ -1110,7 +1110,7 @@ export default function AdminDashboard() {
                           <button
                             key={idx}
                             onClick={() => setDetailImageIndex(idx)}
-                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-emerald-500' : 'border-transparent'}`}
+                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-blue-500' : 'border-transparent'}`}
                           >
                             <img src={img} alt={`${viewingProduct.name} ${idx + 1}`} className="w-full h-full object-cover" />
                           </button>
@@ -1132,7 +1132,7 @@ export default function AdminDashboard() {
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">{t('admin.price', language)}</p>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold text-emerald-700">{fc(viewingProduct.price)}</span>
+                      <span className="text-2xl font-bold text-blue-700">{fc(viewingProduct.price)}</span>
                       {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
                         <span className="text-sm text-muted-foreground line-through">{fc(viewingProduct.comparePrice)}</span>
                       )}
@@ -1154,7 +1154,7 @@ export default function AdminDashboard() {
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">{t('admin.seller', language)}</p>
                     <div className="flex items-center gap-2">
-                      <Store className="size-4 text-emerald-600" />
+                      <Store className="size-4 text-blue-600" />
                       <span className="font-medium">{viewingProduct.seller?.shopName || '—'}</span>
                     </div>
                   </div>
@@ -1172,7 +1172,7 @@ export default function AdminDashboard() {
                   {/* Status */}
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">{t('admin.status', language)}</p>
-                    <Badge className={`${viewingProduct.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border`}>
+                    <Badge className={`${viewingProduct.isActive ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-gray-100 text-slate-600 border-gray-200'} border`}>
                       {viewingProduct.isActive ? t('common.active', language) : t('common.inactive', language)}
                     </Badge>
                   </div>
@@ -1212,12 +1212,12 @@ export default function AdminDashboard() {
           <div className="p-6 border-b">
             <div className="flex items-center justify-between lg:justify-start">
               <div className="flex items-center gap-3">
-                <div className="size-12 rounded-xl bg-emerald-50 flex items-center justify-center">
-                  <Shield className="size-6 text-emerald-600" />
+                <div className="size-12 rounded-xl bg-blue-50 flex items-center justify-center">
+                  <Shield className="size-6 text-blue-600" />
                 </div>
                 <div className="min-w-0">
                   <p className="font-semibold">{t('admin.panel', language)}</p>
-                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs">ADMIN</Badge>
+                  <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">ADMIN</Badge>
                 </div>
               </div>
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(false)}>

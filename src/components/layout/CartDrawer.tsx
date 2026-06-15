@@ -66,18 +66,18 @@ function CartItemRow({ item }: { item: CartItemType }) {
             setCartDrawerOpen(false);
             navigate('product', { slug: item.product.slug });
           }}
-          className="text-sm font-medium text-gray-900 hover:text-emerald-600 line-clamp-2 text-left transition-colors"
+          className="text-sm font-medium text-slate-900 hover:text-blue-600 line-clamp-2 text-left transition-colors"
         >
           {item.product.name}
         </button>
 
         {item.variant && (
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             {item.variant.name}
           </p>
         )}
 
-        <p className="text-xs text-gray-400 mt-0.5">
+        <p className="text-xs text-slate-400 mt-0.5">
           {item.product.seller?.shopName}
         </p>
 
@@ -85,29 +85,29 @@ function CartItemRow({ item }: { item: CartItemType }) {
           <div className="flex items-center border border-gray-200 rounded-lg">
             <button
               onClick={() => updateCartItem(item.id, Math.max(1, item.quantity - 1))}
-              className="size-7 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-l-lg transition-colors"
+              className="size-7 flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-gray-50 rounded-l-lg transition-colors"
               disabled={item.quantity <= 1}
             >
               <Minus className="size-3" />
             </button>
-            <span className="size-7 flex items-center justify-center text-xs font-medium text-gray-900">
+            <span className="size-7 flex items-center justify-center text-xs font-medium text-slate-900">
               {item.quantity}
             </span>
             <button
               onClick={() => updateCartItem(item.id, item.quantity + 1)}
-              className="size-7 flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-50 rounded-r-lg transition-colors"
+              className="size-7 flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-gray-50 rounded-r-lg transition-colors"
             >
               <Plus className="size-3" />
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-900">
+            <span className="text-sm font-semibold text-slate-900">
               {formatPrice(lineTotal, lang)}
             </span>
             <button
               onClick={() => removeCartItem(item.id)}
-              className="size-7 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+              className="size-7 flex items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
             >
               <Trash2 className="size-3.5" />
             </button>
@@ -135,11 +135,11 @@ export default function CartDrawer() {
       <SheetContent side="right" className="w-full sm:max-w-md flex flex-col p-0">
         <SheetHeader className="px-4 pt-4 pb-2 border-b">
           <div className="flex items-center gap-2">
-            <ShoppingCart className="size-5 text-emerald-600" />
+            <ShoppingCart className="size-5 text-blue-600" />
             <SheetTitle className="text-lg">
               {t('cart.title', lang)}
               {cartCount > 0 && (
-                <span className="ml-2 text-sm font-normal text-gray-500">
+                <span className="ml-2 text-sm font-normal text-slate-500">
                   ({cartCount} {cartCount === 1 ? t('home.product', lang) : t('home.products', lang)})
                 </span>
               )}
@@ -154,12 +154,12 @@ export default function CartDrawer() {
           /* Empty Cart State */
           <div className="flex-1 flex flex-col items-center justify-center px-4 py-12">
             <div className="size-20 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <ShoppingBag className="size-10 text-gray-300" />
+              <ShoppingBag className="size-10 text-slate-300" />
             </div>
-            <h3 className="text-lg font-semibold text-gray-900 mb-1">
+            <h3 className="text-lg font-semibold text-slate-900 mb-1">
               {t('cart.empty', lang)}
             </h3>
-            <p className="text-sm text-gray-500 mb-6 text-center">
+            <p className="text-sm text-slate-500 mb-6 text-center">
               {t('cart.emptyDesc', lang)}
             </p>
             <Button
@@ -167,7 +167,7 @@ export default function CartDrawer() {
                 setCartDrawerOpen(false);
                 navigate('home');
               }}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
             >
               {t('cart.continueShopping', lang)}
               <ArrowRight className="size-4 ml-1" />
@@ -190,18 +190,18 @@ export default function CartDrawer() {
               <div className="w-full space-y-3">
                 {/* Subtotal */}
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">{t('cart.subtotal', lang)}</span>
-                  <span className="text-lg font-bold text-gray-900">
+                  <span className="text-sm text-slate-600">{t('cart.subtotal', lang)}</span>
+                  <span className="text-lg font-bold text-slate-900">
                     {formatPrice(cartTotal, lang)}
                   </span>
                 </div>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-slate-500">
                   {t('cart.shipping', lang)} & {t('cart.tax', lang)} — {t('checkout.review', lang)}
                 </p>
 
                 {/* Action Buttons */}
                 <Button
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11"
                   onClick={() => {
                     setCartDrawerOpen(false);
                     navigate('checkout');
@@ -212,7 +212,7 @@ export default function CartDrawer() {
                 </Button>
                 <Button
                   variant="outline"
-                  className="w-full h-10 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                  className="w-full h-10 border-blue-200 text-blue-700 hover:bg-blue-50"
                   onClick={() => {
                     setCartDrawerOpen(false);
                     navigate('cart');

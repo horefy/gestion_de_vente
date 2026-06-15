@@ -120,11 +120,11 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-40 w-full bg-white shadow-sm" suppressHydrationWarning>
       {/* Top Bar - Hidden on mobile */}
-      <div className="hidden md:block bg-gray-900 text-gray-300 text-xs">
+      <div className="hidden md:block bg-slate-900 text-slate-300 text-xs">
         <div className="max-w-7xl mx-auto px-4 flex items-center justify-between h-9">
           {isSeller ? (
             <div className="flex items-center gap-2">
-              <Store className="size-3.5 text-emerald-400" />
+              <Store className="size-3.5 text-blue-400" />
               <span className="text-white font-medium">{t('topbar.sellerSpace', lang)}</span>
             </div>
           ) : isAdmin ? (
@@ -136,11 +136,11 @@ export default function Header() {
             <>
               <div className="flex items-center gap-6">
                 <span className="flex items-center gap-1.5">
-                  <Truck className="size-3.5 text-emerald-400" />
+                  <Truck className="size-3.5 text-blue-400" />
                   {t('topbar.freeShipping', lang)}
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <Phone className="size-3.5 text-emerald-400" />
+                  <Phone className="size-3.5 text-blue-400" />
                   <span className="text-white">{t('topbar.phone', lang)}</span>
                 </span>
               </div>
@@ -190,11 +190,11 @@ export default function Header() {
             >
               {isSeller ? (
                 <>
-                  <Store className="size-8 text-emerald-600" />
+                  <Store className="size-8 text-blue-600" />
                   <span className="text-2xl font-bold">
-                    <span className="text-emerald-600">Market</span>
-                    <span className="text-gray-900">Zone</span>
-                    <span className="text-emerald-600 ml-1">{t('nav.sellerSpace', lang)}</span>
+                    <span className="text-blue-600">Market</span>
+                    <span className="text-slate-900">Zone</span>
+                    <span className="text-blue-600 ml-1">{t('nav.sellerSpace', lang)}</span>
                   </span>
                 </>
               ) : isAdmin ? (
@@ -202,16 +202,16 @@ export default function Header() {
                   <Shield className="size-8 text-red-600" />
                   <span className="text-2xl font-bold">
                     <span className="text-red-600">Market</span>
-                    <span className="text-gray-900">Zone</span>
+                    <span className="text-slate-900">Zone</span>
                     <span className="text-red-600 ml-1">{t('nav.adminSpace', lang)}</span>
                   </span>
                 </>
               ) : (
                 <>
-                  <Store className="size-8 text-emerald-600" />
+                  <Store className="size-8 text-blue-600" />
                   <span className="text-2xl font-bold">
-                    <span className="text-emerald-600">Market</span>
-                    <span className="text-gray-900">Zone</span>
+                    <span className="text-blue-600">Market</span>
+                    <span className="text-slate-900">Zone</span>
                   </span>
                 </>
               )}
@@ -219,7 +219,7 @@ export default function Header() {
 
             {/* Role Badge */}
             {isSeller && (
-              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 shrink-0">
+              <Badge className="bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100 shrink-0">
                 <Store className="size-3 mr-1" />
                 {t('nav.sellerSpace', lang)}
               </Badge>
@@ -239,7 +239,7 @@ export default function Header() {
                     <DropdownMenuTrigger asChild>
                       <button
                         type="button"
-                        className="flex items-center gap-1 px-3 h-11 bg-gray-100 border border-r-0 border-gray-300 rounded-l-lg text-sm text-gray-600 hover:bg-gray-200 transition-colors shrink-0"
+                        className="flex items-center gap-1 px-3 h-11 bg-gray-100 border border-r-0 border-gray-300 rounded-l-lg text-sm text-slate-600 hover:bg-gray-200 transition-colors shrink-0"
                       >
                         {searchCategory
                           ? navCategoryKeys.find(c => c.slug === searchCategory)
@@ -264,11 +264,11 @@ export default function Header() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('nav.searchPlaceholder', lang)}
-                    className="h-11 rounded-none border-gray-300 focus-visible:ring-emerald-500 focus-visible:border-emerald-500 text-sm"
+                    className="h-11 rounded-none border-gray-300 focus-visible:ring-blue-500 focus-visible:border-blue-500 text-sm"
                   />
                   <Button
                     type="submit"
-                    className="h-11 px-6 rounded-l-none bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="h-11 px-6 rounded-l-none bg-blue-600 hover:bg-blue-700 text-white"
                   >
                     <Search className="size-4" />
                   </Button>
@@ -286,7 +286,7 @@ export default function Header() {
                 variant="ghost"
                 size="sm"
                 onClick={toggleLanguage}
-                className="gap-1 px-2 text-xs font-semibold text-gray-500 hover:text-emerald-600"
+                className="gap-1 px-2 text-xs font-semibold text-slate-500 hover:text-blue-600"
               >
                 <Globe className="size-4" />
                 {lang === 'fr' ? 'FR' : 'EN'}
@@ -297,7 +297,7 @@ export default function Header() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="gap-1.5 text-emerald-700 hover:bg-emerald-50 font-medium"
+                  className="gap-1.5 text-blue-700 hover:bg-blue-50 font-medium"
                   onClick={() => navigate('seller-dashboard')}
                 >
                   <LayoutDashboard className="size-4" />
@@ -327,7 +327,7 @@ export default function Header() {
                       size="icon"
                       className="relative"
                     >
-                      <Bell className="size-5 text-gray-600" />
+                      <Bell className="size-5 text-slate-600" />
                       {unreadCount > 0 && (
                         <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0 animate-pulse">
                           {unreadCount > 9 ? '9+' : unreadCount}
@@ -340,7 +340,7 @@ export default function Header() {
                       <span className="text-sm font-semibold">{t('nav.notifications', lang)}</span>
                       {unreadCount > 0 && (
                         <button
-                          className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+                          className="text-xs text-blue-600 hover:text-blue-700 font-medium"
                           onClick={async () => {
                             await useStore.getState().markAllNotificationsRead();
                           }}
@@ -359,19 +359,19 @@ export default function Header() {
                         {notifications.slice(0, 5).map((notification) => {
                           const notifIcon = (() => {
                             switch (notification.type) {
-                              case 'ORDER': return <Package className="size-4 text-emerald-600" />;
+                              case 'ORDER': return <Package className="size-4 text-blue-600" />;
                               case 'SUCCESS': return <CheckCircle className="size-4 text-green-600" />;
                               case 'WARNING': return <AlertTriangle className="size-4 text-yellow-600" />;
                               case 'ERROR': return <XCircle className="size-4 text-red-600" />;
                               case 'PROMO': return <Tag className="size-4 text-purple-600" />;
-                              default: return <Bell className="size-4 text-gray-600" />;
+                              default: return <Bell className="size-4 text-slate-600" />;
                             }
                           })();
                           return (
                             <div
                               key={notification.id}
                               className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors ${
-                                !notification.isRead ? 'bg-emerald-50/50' : ''
+                                !notification.isRead ? 'bg-blue-50/50' : ''
                               }`}
                               onClick={async () => {
                                 if (!notification.isRead) {
@@ -399,7 +399,7 @@ export default function Header() {
                                 </p>
                               </div>
                               {!notification.isRead && (
-                                <div className="size-2 rounded-full bg-emerald-500 shrink-0 mt-2" />
+                                <div className="size-2 rounded-full bg-blue-500 shrink-0 mt-2" />
                               )}
                             </div>
                           );
@@ -408,7 +408,7 @@ export default function Header() {
                     )}
                     <div className="border-t">
                       <button
-                        className="w-full py-2.5 text-center text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors"
+                        className="w-full py-2.5 text-center text-sm text-blue-600 font-medium hover:bg-blue-50 transition-colors"
                         onClick={() => { setNotifOpen(false); navigate(getDashboardRoute(), { tab: 'notifications' }); }}
                       >
                         {t('nav.viewAllNotifications', lang)}
@@ -422,18 +422,18 @@ export default function Header() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" className="gap-2 px-3 h-auto py-2">
-                    <div className={`size-8 rounded-full flex items-center justify-center ${isAdmin ? 'bg-red-100' : 'bg-emerald-100'}`}>
+                    <div className={`size-8 rounded-full flex items-center justify-center ${isAdmin ? 'bg-red-100' : 'bg-blue-100'}`}>
                       {isAdmin ? (
                         <Shield className="size-4 text-red-700" />
                       ) : (
-                        <User className="size-4 text-emerald-700" />
+                        <User className="size-4 text-blue-700" />
                       )}
                     </div>
                     <div className="text-left hidden lg:block">
-                      <p className="text-xs text-gray-500 leading-tight">
+                      <p className="text-xs text-slate-500 leading-tight">
                         {user ? t('nav.hello', lang) : t('nav.signIn', lang)}
                       </p>
-                      <p className="text-sm font-semibold text-gray-800 leading-tight flex items-center gap-0.5">
+                      <p className="text-sm font-semibold text-slate-800 leading-tight flex items-center gap-0.5">
                         {user ? user.name.split(' ')[0] : t('nav.accountLabel', lang)}
                         <ChevronDown className="size-3" />
                       </p>
@@ -540,7 +540,7 @@ export default function Header() {
                   className="relative"
                   onClick={() => navigate('wishlist')}
                 >
-                  <Heart className="size-5 text-gray-600" />
+                  <Heart className="size-5 text-slate-600" />
                 </Button>
               )}
 
@@ -552,14 +552,14 @@ export default function Header() {
                   onClick={() => setCartDrawerOpen(true)}
                 >
                   <div className="relative">
-                    <ShoppingCart className="size-5 text-gray-600" />
+                    <ShoppingCart className="size-5 text-slate-600" />
                     {cartCount > 0 && (
-                      <Badge className="absolute -top-2 -right-2.5 size-4 p-0 flex items-center justify-center text-[10px] bg-emerald-600 text-white border-0">
+                      <Badge className="absolute -top-2 -right-2.5 size-4 p-0 flex items-center justify-center text-[10px] bg-blue-600 text-white border-0">
                         {cartCount > 99 ? '99+' : cartCount}
                       </Badge>
                     )}
                   </div>
-                  <span className="hidden lg:inline text-sm font-semibold text-gray-800">
+                  <span className="hidden lg:inline text-sm font-semibold text-slate-800">
                     {t('nav.cart', lang)}
                   </span>
                 </Button>
@@ -583,12 +583,12 @@ export default function Header() {
             >
               {isSeller ? (
                 <>
-                  <Store className="size-6 text-emerald-600" />
+                  <Store className="size-6 text-blue-600" />
                   <span className="text-lg font-bold">
-                    <span className="text-emerald-600">Market</span>
-                    <span className="text-gray-900">Zone</span>
+                    <span className="text-blue-600">Market</span>
+                    <span className="text-slate-900">Zone</span>
                   </span>
-                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 text-[10px] px-1.5 py-0">
+                  <Badge className="bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100 text-[10px] px-1.5 py-0">
                     {t('nav.sellerSpace', lang)}
                   </Badge>
                 </>
@@ -597,7 +597,7 @@ export default function Header() {
                   <Shield className="size-6 text-red-600" />
                   <span className="text-lg font-bold">
                     <span className="text-red-600">Market</span>
-                    <span className="text-gray-900">Zone</span>
+                    <span className="text-slate-900">Zone</span>
                   </span>
                   <Badge className="bg-red-100 text-red-700 border-red-200 hover:bg-red-100 text-[10px] px-1.5 py-0">
                     {t('nav.adminSpace', lang)}
@@ -605,10 +605,10 @@ export default function Header() {
                 </>
               ) : (
                 <>
-                  <Store className="size-6 text-emerald-600" />
+                  <Store className="size-6 text-blue-600" />
                   <span className="text-lg font-bold">
-                    <span className="text-emerald-600">Market</span>
-                    <span className="text-gray-900">Zone</span>
+                    <span className="text-blue-600">Market</span>
+                    <span className="text-slate-900">Zone</span>
                   </span>
                 </>
               )}
@@ -620,7 +620,7 @@ export default function Header() {
                 variant="ghost"
                 size="sm"
                 onClick={toggleLanguage}
-                className="px-2 text-xs font-bold text-gray-500 hover:text-emerald-600"
+                className="px-2 text-xs font-bold text-slate-500 hover:text-blue-600"
               >
                 {lang === 'fr' ? 'FR' : 'EN'}
               </Button>
@@ -632,7 +632,7 @@ export default function Header() {
                     size="icon"
                     onClick={() => setShowMobileSearch(!showMobileSearch)}
                   >
-                    <Search className="size-5 text-gray-600" />
+                    <Search className="size-5 text-slate-600" />
                   </Button>
                   <Button
                     variant="ghost"
@@ -640,9 +640,9 @@ export default function Header() {
                     className="relative"
                     onClick={() => setCartDrawerOpen(true)}
                   >
-                    <ShoppingCart className="size-5 text-gray-600" />
+                    <ShoppingCart className="size-5 text-slate-600" />
                     {cartCount > 0 && (
-                      <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-emerald-600 text-white border-0">
+                      <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-blue-600 text-white border-0">
                         {cartCount > 99 ? '99+' : cartCount}
                       </Badge>
                     )}
@@ -654,7 +654,7 @@ export default function Header() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-emerald-600"
+                  className="text-blue-600"
                   onClick={() => navigate('seller-dashboard')}
                 >
                   <LayoutDashboard className="size-5" />
@@ -681,12 +681,12 @@ export default function Header() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('nav.searchMobile', lang)}
-                  className="h-10 focus-visible:ring-emerald-500 focus-visible:border-emerald-500"
+                  className="h-10 focus-visible:ring-blue-500 focus-visible:border-blue-500"
                 />
                 <Button
                   type="submit"
                   size="icon"
-                  className="shrink-0 bg-emerald-600 hover:bg-emerald-700 h-10"
+                  className="shrink-0 bg-blue-600 hover:bg-blue-700 h-10"
                 >
                   <Search className="size-4" />
                 </Button>
@@ -705,7 +705,7 @@ export default function Header() {
                 <button
                   key={cat.slug}
                   onClick={() => handleCategoryNav(cat.slug)}
-                  className="px-3 py-1.5 text-sm font-medium text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors whitespace-nowrap"
+                  className="px-3 py-1.5 text-sm font-medium text-slate-700 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors whitespace-nowrap"
                 >
                   {t(cat.key, lang)}
                 </button>
@@ -718,7 +718,7 @@ export default function Header() {
               </button>
               <button
                 onClick={() => navigate('seller-register')}
-                className="px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 rounded-md transition-colors whitespace-nowrap ml-auto"
+                className="px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50 rounded-md transition-colors whitespace-nowrap ml-auto"
               >
                 {t('nav.sellOnMarket', lang)}
               </button>
@@ -736,11 +736,11 @@ export default function Header() {
           />
           <div className="relative bg-white w-full max-w-xs h-full overflow-y-auto shadow-xl">
             {/* User Section */}
-            <div className={`p-4 ${isAdmin ? 'bg-red-600' : 'bg-emerald-600'} text-white`}>
+            <div className={`p-4 ${isAdmin ? 'bg-red-600' : 'bg-blue-600'} text-white`}>
               {user ? (
                 <div>
                   <p className="font-semibold text-lg">{user.name}</p>
-                  <p className={`${isAdmin ? 'text-red-100' : 'text-emerald-100'} text-sm`}>{user.email}</p>
+                  <p className={`${isAdmin ? 'text-red-100' : 'text-blue-100'} text-sm`}>{user.email}</p>
                   {isSeller && (
                     <Badge className="mt-1 bg-white/20 text-white border-white/30 hover:bg-white/20">
                       <Store className="size-3 mr-1" />
@@ -787,7 +787,7 @@ export default function Header() {
               {isSeller && (
                 <>
                   <div className="px-4 py-2">
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                       {t('nav.sellerSpace', lang)}
                     </p>
                   </div>
@@ -796,7 +796,7 @@ export default function Header() {
                       navigate('seller-dashboard');
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors flex items-center gap-2"
+                    className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center gap-2"
                   >
                     <LayoutDashboard className="size-4" />
                     {t('nav.sellerDashboard', lang)}
@@ -806,7 +806,7 @@ export default function Header() {
                       navigate('seller-dashboard', { tab: 'products' });
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors flex items-center gap-2"
+                    className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center gap-2"
                   >
                     <Package className="size-4" />
                     {t('nav.sellerProducts', lang)}
@@ -816,7 +816,7 @@ export default function Header() {
                       navigate('seller-dashboard', { tab: 'orders' });
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors flex items-center gap-2"
+                    className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors flex items-center gap-2"
                   >
                     <Store className="size-4" />
                     {t('nav.sellerOrders', lang)}
@@ -828,7 +828,7 @@ export default function Header() {
               {isAdmin && (
                 <>
                   <div className="px-4 py-2">
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                       {t('nav.adminSpace', lang)}
                     </p>
                   </div>
@@ -837,7 +837,7 @@ export default function Header() {
                       navigate('admin-dashboard');
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2"
+                    className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2"
                   >
                     <LayoutDashboard className="size-4" />
                     {t('nav.adminPanel', lang)}
@@ -847,7 +847,7 @@ export default function Header() {
                       navigate('admin-dashboard', { tab: 'users' });
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2"
+                    className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2"
                   >
                     <User className="size-4" />
                     {t('nav.manageUsers', lang)}
@@ -859,7 +859,7 @@ export default function Header() {
               {isClient && (
                 <>
                   <div className="px-4 py-2">
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                    <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                       {t('nav.categories', lang)}
                     </p>
                   </div>
@@ -867,7 +867,7 @@ export default function Header() {
                     <button
                       key={cat.slug}
                       onClick={() => handleCategoryNav(cat.slug)}
-                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                      className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors"
                     >
                       {t(cat.key, lang)}
                     </button>
@@ -889,7 +889,7 @@ export default function Header() {
                     <>
                       <div className="mx-4 my-2 h-px bg-gray-200" />
                       <div className="px-4 py-2">
-                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                        <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                           {t('nav.account', lang)}
                         </p>
                       </div>
@@ -898,7 +898,7 @@ export default function Header() {
                           navigate(getDashboardRoute());
                           setMobileMenuOpen(false);
                         }}
-                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors"
                       >
                         {t('nav.dashboard', lang)}
                       </button>
@@ -907,7 +907,7 @@ export default function Header() {
                           navigate('orders');
                           setMobileMenuOpen(false);
                         }}
-                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors"
                       >
                         {t('nav.myOrders', lang)}
                       </button>
@@ -916,7 +916,7 @@ export default function Header() {
                           navigate('wishlist');
                           setMobileMenuOpen(false);
                         }}
-                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors"
                       >
                         {t('nav.wishlist', lang)}
                       </button>
@@ -930,7 +930,7 @@ export default function Header() {
                       navigate('seller-register');
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+                    className="w-full text-left px-4 py-2.5 text-sm font-medium text-blue-700 hover:bg-blue-50 transition-colors"
                   >
                     {t('nav.sellOnMarket', lang)}
                   </button>

@@ -44,7 +44,7 @@ const statusColors: Record<string, string> = {
   PENDING: 'bg-yellow-100 text-yellow-800',
   CONFIRMED: 'bg-blue-100 text-blue-800',
   PROCESSING: 'bg-purple-100 text-purple-800',
-  SHIPPED: 'bg-emerald-100 text-emerald-800',
+  SHIPPED: 'bg-blue-100 text-blue-800',
   DELIVERED: 'bg-green-100 text-green-800',
   CANCELLED: 'bg-red-100 text-red-800',
   REFUNDED: 'bg-orange-100 text-orange-800',
@@ -175,7 +175,7 @@ export function OrderDetailPage() {
             {formatDate(order.createdAt)}
           </p>
         </div>
-        <Badge className={statusColors[order.status] || 'bg-gray-100 text-gray-800'}>
+        <Badge className={statusColors[order.status] || 'bg-gray-100 text-slate-800'}>
           {t(`status.${order.status}`, lang)}
         </Badge>
       </div>
@@ -258,10 +258,10 @@ export function OrderDetailPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t('invoice.shipping', lang)}</span>
-                <span>{order.shippingCost === 0 ? <span className="text-emerald-600">{t('invoice.free', lang)}</span> : formatPrice(order.shippingCost)}</span>
+                <span>{order.shippingCost === 0 ? <span className="text-blue-600">{t('invoice.free', lang)}</span> : formatPrice(order.shippingCost)}</span>
               </div>
               {order.discountAmount > 0 && (
-                <div className="flex justify-between text-emerald-600">
+                <div className="flex justify-between text-blue-600">
                   <span>{t('invoice.discount', lang)}</span>
                   <span>-{formatPrice(order.discountAmount)}</span>
                 </div>

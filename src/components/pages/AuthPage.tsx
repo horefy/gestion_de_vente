@@ -90,15 +90,15 @@ export default function AuthPage() {
     const s = getPasswordStrength(pw);
     if (s <= 1) return 'bg-red-500';
     if (s === 2) return 'bg-amber-500';
-    if (s === 3) return 'bg-emerald-400';
-    return 'bg-emerald-600';
+    if (s === 3) return 'bg-blue-400';
+    return 'bg-blue-600';
   };
   const getPasswordStrengthTextColor = (pw: string): string => {
     const s = getPasswordStrength(pw);
     if (s <= 1) return 'text-red-500';
     if (s === 2) return 'text-amber-600';
-    if (s === 3) return 'text-emerald-500';
-    return 'text-emerald-600';
+    if (s === 3) return 'text-blue-500';
+    return 'text-blue-600';
   };
   const getPasswordStrengthLabel = (pw: string, lng: string): string => {
     const s = getPasswordStrength(pw);
@@ -147,6 +147,23 @@ export default function AuthPage() {
   const [quickLoginName, setQuickLoginName] = useState('');
   const [quickLoginLoading, setQuickLoginLoading] = useState(false);
   const [quickLoginErrors, setQuickLoginErrors] = useState<Record<string, string>>({});
+
+  // Forgot Password Dialog state
+  const [showForgotPasswordDialog, setShowForgotPasswordDialog] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotErrors, setForgotErrors] = useState<Record<string, string>>({});
+
+  // Reset Password Dialog state
+  const [showResetPasswordDialog, setShowResetPasswordDialog] = useState(false);
+  const [resetToken, setResetToken] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetNewPassword, setResetNewPassword] = useState('');
+  const [resetConfirmPassword, setResetConfirmPassword] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetErrors, setResetErrors] = useState<Record<string, string>>({});
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [showResetConfirmPassword, setShowResetConfirmPassword] = useState(false);
 
   const validateLogin = () => {
     const errors: Record<string, string> = {};
@@ -489,12 +506,95 @@ export default function AuthPage() {
     }
   };
 
+  // ---- Forgot Password ----
+  const handleForgotPassword = async () => {
+    const errors: Record<string, string> = {};
+    if (!forgotEmail.trim()) errors.email = t('auth.emailRequired', lang);
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(forgotEmail)) errors.email = t('auth.emailInvalid', lang);
+    setForgotErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    setForgotLoading(true);
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        // Show reset password dialog with token
+        setResetToken(data.data.token);
+        setResetEmail(forgotEmail.trim());
+        setShowForgotPasswordDialog(false);
+        setShowResetPasswordDialog(true);
+        toast.success(lang === 'fr' ? 'Code de réinitialisation généré' : 'Reset code generated', {
+          description: lang === 'fr' ? 'Utilisez le code pour réinitialiser votre mot de passe' : 'Use the code to reset your password',
+        });
+      } else {
+        toast.info(lang === 'fr' ? 'Si un compte existe avec cet email, un code sera généré' : 'If an account exists with this email, a code will be generated');
+        setShowForgotPasswordDialog(false);
+      }
+    } catch {
+      toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
+    } finally {
+      setForgotLoading(false);
+    }
+  };
+
+  // ---- Reset Password ----
+  const handleResetPassword = async () => {
+    const errors: Record<string, string> = {};
+    if (!resetToken.trim()) errors.token = lang === 'fr' ? 'Code requis' : 'Code is required';
+    if (!resetEmail.trim()) errors.email = t('auth.emailRequired', lang);
+    if (!resetNewPassword) errors.newPassword = t('auth.passwordRequired', lang);
+    else if (resetNewPassword.length < 6) errors.newPassword = t('auth.passwordMin', lang);
+    if (resetNewPassword !== resetConfirmPassword) errors.confirmPassword = t('auth.passwordMismatch', lang);
+    setResetErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    setResetLoading(true);
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: resetToken.trim(),
+          email: resetEmail.trim(),
+          newPassword: resetNewPassword,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(lang === 'fr' ? 'Mot de passe réinitialisé avec succès' : 'Password reset successfully', {
+          description: lang === 'fr' ? 'Vous pouvez maintenant vous connecter' : 'You can now sign in with your new password',
+        });
+        // Pre-fill login email
+        setLoginEmail(resetEmail.trim());
+        setLoginPassword('');
+        setShowResetPasswordDialog(false);
+        setResetToken('');
+        setResetEmail('');
+        setResetNewPassword('');
+        setResetConfirmPassword('');
+      } else {
+        toast.error(lang === 'fr' ? 'Échec de la réinitialisation' : 'Reset failed', {
+          description: data.error || (lang === 'fr' ? 'Veuillez réessayer' : 'Please try again'),
+        });
+      }
+    } catch {
+      toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
+    } finally {
+      setResetLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md">
         {/* Logo + Language Toggle */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-600 mb-4">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-blue-600 mb-4">
             <Store className="size-7 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-foreground">{t('auth.welcome', lang)}</h1>
@@ -504,7 +604,7 @@ export default function AuthPage() {
             variant="ghost"
             size="sm"
             onClick={() => setLanguage(lang === 'fr' ? 'en' : 'fr')}
-            className="mt-3 gap-1.5 text-muted-foreground hover:text-emerald-600"
+            className="mt-3 gap-1.5 text-muted-foreground hover:text-blue-600"
           >
             <Globe className="size-4" />
             {lang === 'fr' ? 'Français / English' : 'English / Français'}
@@ -515,10 +615,10 @@ export default function AuthPage() {
           <CardHeader className="pb-0 pt-6 px-6">
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'register')}>
               <TabsList className="w-full bg-muted/50">
-                <TabsTrigger value="login" className="flex-1 data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
+                <TabsTrigger value="login" className="flex-1 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                   {t('auth.login', lang)}
                 </TabsTrigger>
-                <TabsTrigger value="register" className="flex-1 data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
+                <TabsTrigger value="register" className="flex-1 data-[state=active]:bg-blue-600 data-[state=active]:text-white">
                   {t('auth.register', lang)}
                 </TabsTrigger>
               </TabsList>
@@ -581,8 +681,12 @@ export default function AuthPage() {
                   </div>
                   <button
                     type="button"
-                    className="text-sm text-emerald-600 hover:text-emerald-700 font-medium"
-                    onClick={() => toast.info(t('auth.forgotPassword', lang))}
+                    className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                    onClick={() => {
+                      setForgotEmail(loginEmail);
+                      setForgotErrors({});
+                      setShowForgotPasswordDialog(true);
+                    }}
                   >
                     {t('auth.forgotPassword', lang)}
                   </button>
@@ -591,7 +695,7 @@ export default function AuthPage() {
                 <Button
                   onClick={handleLogin}
                   disabled={loginLoading}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11"
                 >
                   {loginLoading ? (
                     <Loader2 className="size-4 animate-spin mr-2" />
@@ -632,7 +736,7 @@ export default function AuthPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('register')}
-                    className="text-emerald-600 hover:text-emerald-700 font-medium"
+                    className="text-blue-600 hover:text-blue-700 font-medium"
                   >
                     {t('auth.register', lang)}
                   </button>
@@ -749,8 +853,8 @@ export default function AuthPage() {
                       onClick={() => { setRegRole('CLIENT'); setRegErrors((p) => ({ ...p, shopName: '' })); }}
                       className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
                         regRole === 'CLIENT'
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                          : 'border-muted bg-card text-muted-foreground hover:border-emerald-300'
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-muted bg-card text-muted-foreground hover:border-blue-300'
                       }`}
                     >
                       <ShoppingBag className="size-6" />
@@ -762,8 +866,8 @@ export default function AuthPage() {
                       onClick={() => setRegRole('SELLER')}
                       className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
                         regRole === 'SELLER'
-                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                          : 'border-muted bg-card text-muted-foreground hover:border-emerald-300'
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-muted bg-card text-muted-foreground hover:border-blue-300'
                       }`}
                     >
                       <Store className="size-6" />
@@ -775,8 +879,8 @@ export default function AuthPage() {
 
                 {/* Seller-specific fields */}
                 {regRole === 'SELLER' && (
-                  <div className="space-y-4 p-4 bg-emerald-50/50 rounded-lg border border-emerald-100">
-                    <p className="text-sm font-medium text-emerald-700">{t('auth.shopInfo', lang)}</p>
+                  <div className="space-y-4 p-4 bg-blue-50/50 rounded-lg border border-blue-100">
+                    <p className="text-sm font-medium text-blue-700">{t('auth.shopInfo', lang)}</p>
                     <div className="space-y-2">
                       <Label htmlFor="shop-name">{t('auth.shopName', lang)}</Label>
                       <Input
@@ -810,9 +914,9 @@ export default function AuthPage() {
                   />
                   <Label htmlFor="terms" className="text-sm font-normal leading-snug cursor-pointer">
                     {t('auth.termsAgree', lang)}{' '}
-                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">{t('auth.termsOfService', lang)}</span>
+                    <span className="text-blue-600 hover:text-blue-700 cursor-pointer">{t('auth.termsOfService', lang)}</span>
                     {' '}{t('auth.and', lang)}{' '}
-                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">{t('auth.privacyPolicy', lang)}</span>
+                    <span className="text-blue-600 hover:text-blue-700 cursor-pointer">{t('auth.privacyPolicy', lang)}</span>
                   </Label>
                 </div>
                 {regErrors.terms && <p className="text-xs text-red-500">{regErrors.terms}</p>}
@@ -820,7 +924,7 @@ export default function AuthPage() {
                 <Button
                   onClick={handleRegister}
                   disabled={regLoading}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11"
                 >
                   {regLoading ? (
                     <Loader2 className="size-4 animate-spin mr-2" />
@@ -835,7 +939,7 @@ export default function AuthPage() {
                   <button
                     type="button"
                     onClick={() => setActiveTab('login')}
-                    className="text-emerald-600 hover:text-emerald-700 font-medium"
+                    className="text-blue-600 hover:text-blue-700 font-medium"
                   >
                     {t('auth.signIn', lang)}
                   </button>
@@ -851,7 +955,7 @@ export default function AuthPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="size-5 text-emerald-600" />
+              <Sparkles className="size-5 text-blue-600" />
               {t('auth.signInOptions', lang)}
             </DialogTitle>
             <DialogDescription>
@@ -902,16 +1006,16 @@ export default function AuthPage() {
             {/* Quick Login (Passwordless) Section */}
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                <Zap className="size-4 text-emerald-600" />
+                <Zap className="size-4 text-blue-600" />
                 {t('auth.quickLoginTitle', lang)}
               </div>
               <p className="text-xs text-muted-foreground">{t('auth.quickLoginDesc', lang)}</p>
 
               {/* No password badge */}
-              <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-emerald-50 border border-emerald-100">
-                <Sparkles className="size-3.5 text-emerald-600" />
-                <span className="text-xs font-medium text-emerald-700">{t('auth.quickLoginNoPassword', lang)}</span>
-                <span className="text-xs text-emerald-600">— {t('auth.quickLoginNoPasswordDesc', lang)}</span>
+              <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-blue-50 border border-blue-100">
+                <Sparkles className="size-3.5 text-blue-600" />
+                <span className="text-xs font-medium text-blue-700">{t('auth.quickLoginNoPassword', lang)}</span>
+                <span className="text-xs text-blue-600">— {t('auth.quickLoginNoPasswordDesc', lang)}</span>
               </div>
 
               {/* Quick Login Form */}
@@ -953,7 +1057,7 @@ export default function AuthPage() {
                 <Button
                   onClick={handleQuickLogin}
                   disabled={quickLoginLoading}
-                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-10"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white h-10"
                 >
                   {quickLoginLoading ? (
                     <Loader2 className="size-4 animate-spin mr-2" />
@@ -964,6 +1068,186 @@ export default function AuthPage() {
                 </Button>
               </div>
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Forgot Password Dialog */}
+      <Dialog open={showForgotPasswordDialog} onOpenChange={setShowForgotPasswordDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="size-5 text-blue-600" />
+              {lang === 'fr' ? 'Mot de passe oublié' : 'Forgot Password'}
+            </DialogTitle>
+            <DialogDescription>
+              {lang === 'fr'
+                ? 'Entrez votre adresse e-mail pour recevoir un code de réinitialisation.'
+                : 'Enter your email address to receive a reset code.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>{t('auth.email', lang)}</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input
+                  type="email"
+                  placeholder="you@example.com"
+                  value={forgotEmail}
+                  onChange={(e) => { setForgotEmail(e.target.value); setForgotErrors(p => ({ ...p, email: '' })); }}
+                  className="pl-10"
+                  onKeyDown={(e) => e.key === 'Enter' && handleForgotPassword()}
+                />
+              </div>
+              {forgotErrors.email && <p className="text-xs text-red-500">{forgotErrors.email}</p>}
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setShowForgotPasswordDialog(false)}>
+              {lang === 'fr' ? 'Annuler' : 'Cancel'}
+            </Button>
+            <Button
+              onClick={handleForgotPassword}
+              disabled={forgotLoading}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {forgotLoading ? (
+                <Loader2 className="size-4 animate-spin mr-2" />
+              ) : (
+                <Mail className="size-4 mr-2" />
+              )}
+              {lang === 'fr' ? 'Envoyer le code' : 'Send Code'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset Password Dialog */}
+      <Dialog open={showResetPasswordDialog} onOpenChange={(open) => {
+        if (!open) {
+          setResetNewPassword('');
+          setResetConfirmPassword('');
+          setResetErrors({});
+        }
+        setShowResetPasswordDialog(open);
+      }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lock className="size-5 text-blue-600" />
+              {lang === 'fr' ? 'Réinitialiser le mot de passe' : 'Reset Password'}
+            </DialogTitle>
+            <DialogDescription>
+              {lang === 'fr'
+                ? 'Entrez le code de réinitialisation et votre nouveau mot de passe.'
+                : 'Enter the reset code and your new password.'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {/* Email (pre-filled, read-only) */}
+            <div className="space-y-2">
+              <Label>{t('auth.email', lang)}</Label>
+              <Input
+                type="email"
+                value={resetEmail}
+                readOnly
+                className="bg-muted"
+              />
+            </div>
+
+            {/* Reset Token */}
+            <div className="space-y-2">
+              <Label>{lang === 'fr' ? 'Code de réinitialisation' : 'Reset Code'}</Label>
+              <Input
+                value={resetToken}
+                onChange={(e) => { setResetToken(e.target.value); setResetErrors(p => ({ ...p, token: '' })); }}
+                placeholder={lang === 'fr' ? 'Collez le code ici...' : 'Paste the code here...'}
+                className="font-mono text-sm"
+              />
+              {resetErrors.token && <p className="text-xs text-red-500">{resetErrors.token}</p>}
+            </div>
+
+            {/* New Password */}
+            <div className="space-y-2">
+              <Label>{lang === 'fr' ? 'Nouveau mot de passe' : 'New Password'}</Label>
+              <div className="relative">
+                <Input
+                  type={showResetPassword ? 'text' : 'password'}
+                  value={resetNewPassword}
+                  onChange={(e) => { setResetNewPassword(e.target.value); setResetErrors(p => ({ ...p, newPassword: '' })); }}
+                  placeholder="••••••••"
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetPassword(!showResetPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+                >
+                  {showResetPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              {resetNewPassword && (
+                <div className="space-y-1">
+                  <div className="flex gap-1">
+                    {[1,2,3,4].map(i => (
+                      <div
+                        key={i}
+                        className={`h-1 flex-1 rounded-full ${
+                          getPasswordStrength(resetNewPassword) >= i
+                            ? getPasswordStrengthColor(resetNewPassword)
+                            : 'bg-muted'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p className={`text-xs ${getPasswordStrengthTextColor(resetNewPassword)}`}>
+                    {getPasswordStrengthLabel(resetNewPassword, lang)}
+                  </p>
+                </div>
+              )}
+              {resetErrors.newPassword && <p className="text-xs text-red-500">{resetErrors.newPassword}</p>}
+            </div>
+
+            {/* Confirm New Password */}
+            <div className="space-y-2">
+              <Label>{lang === 'fr' ? 'Confirmer le nouveau mot de passe' : 'Confirm New Password'}</Label>
+              <div className="relative">
+                <Input
+                  type={showResetConfirmPassword ? 'text' : 'password'}
+                  value={resetConfirmPassword}
+                  onChange={(e) => { setResetConfirmPassword(e.target.value); setResetErrors(p => ({ ...p, confirmPassword: '' })); }}
+                  placeholder="••••••••"
+                  className="pr-10"
+                  onKeyDown={(e) => e.key === 'Enter' && handleResetPassword()}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowResetConfirmPassword(!showResetConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+                >
+                  {showResetConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              {resetErrors.confirmPassword && <p className="text-xs text-red-500">{resetErrors.confirmPassword}</p>}
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end">
+            <Button variant="outline" onClick={() => setShowResetPasswordDialog(false)}>
+              {lang === 'fr' ? 'Annuler' : 'Cancel'}
+            </Button>
+            <Button
+              onClick={handleResetPassword}
+              disabled={resetLoading}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {resetLoading ? (
+                <Loader2 className="size-4 animate-spin mr-2" />
+              ) : (
+                <Lock className="size-4 mr-2" />
+              )}
+              {lang === 'fr' ? 'Réinitialiser' : 'Reset Password'}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

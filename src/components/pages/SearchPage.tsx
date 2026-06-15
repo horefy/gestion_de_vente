@@ -117,12 +117,12 @@ function CategoryBrowseCard({
   return (
     <button
       onClick={() => navigate('category', { id: category.id, slug: category.slug })}
-      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 cursor-pointer text-center w-full overflow-hidden"
+      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 cursor-pointer text-center w-full overflow-hidden"
     >
-      <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/0 to-emerald-100/0 group-hover:from-emerald-50/80 group-hover:to-emerald-100/40 transition-all duration-300" />
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-50/0 to-blue-100/0 group-hover:from-blue-50/80 group-hover:to-blue-100/40 transition-all duration-300" />
       <div className="relative z-10 flex flex-col items-center gap-3">
         {category.image ? (
-          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 transition-all duration-200">
+          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-blue-50 flex items-center justify-center ring-2 ring-blue-100 group-hover:ring-blue-200 transition-all duration-200">
             <img
               src={category.image}
               alt={category.name}
@@ -130,11 +130,11 @@ function CategoryBrowseCard({
             />
           </div>
         ) : (
-          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 group-hover:bg-emerald-100 transition-all duration-200">
+          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-blue-50 flex items-center justify-center ring-2 ring-blue-100 group-hover:ring-blue-200 group-hover:bg-blue-100 transition-all duration-200">
             <span className="text-2xl md:text-3xl">{icon}</span>
           </div>
         )}
-        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-emerald-700 transition-colors duration-200">
+        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-blue-700 transition-colors duration-200">
           {category.name}
         </h3>
         <span className="text-xs text-muted-foreground">
@@ -185,7 +185,7 @@ function FilterSidebarContent({
           <Button
             variant="ghost"
             size="sm"
-            className="text-emerald-600 hover:text-emerald-700 h-auto p-0 text-xs"
+            className="text-blue-600 hover:text-blue-700 h-auto p-0 text-xs"
             onClick={handleClearFilters}
           >
             {t('category.clearAllFilters', lang)}
@@ -223,7 +223,7 @@ function FilterSidebarContent({
                   id={`brand-${brand}`}
                   checked={selectedBrands.includes(brand)}
                   onCheckedChange={() => handleBrandToggle(brand)}
-                  className="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                  className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
                 />
                 <Label
                   htmlFor={`brand-${brand}`}
@@ -249,7 +249,7 @@ function FilterSidebarContent({
               onClick={() => setSelectedRating(selectedRating === rating ? 0 : rating)}
               className={`flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm transition-all duration-200 ${
                 selectedRating === rating
-                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                  ? 'bg-blue-50 border border-blue-200 text-blue-700'
                   : 'hover:bg-muted/50 text-foreground'
               }`}
             >
@@ -450,7 +450,7 @@ export default function SearchPage() {
               {query ? (
                 <>
                   {lang === 'fr' ? 'Résultats pour' : 'Results for'}{' '}
-                  <span className="text-emerald-600">&ldquo;{query}&rdquo;</span>
+                  <span className="text-blue-600">&ldquo;{query}&rdquo;</span>
                 </>
               ) : (
                 t('search.allCategories', lang)
@@ -489,7 +489,7 @@ export default function SearchPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`h-9 w-9 rounded-none ${viewMode === 'grid' ? 'bg-emerald-50 text-emerald-600' : ''}`}
+                  className={`h-9 w-9 rounded-none ${viewMode === 'grid' ? 'bg-blue-50 text-blue-600' : ''}`}
                   onClick={() => setViewMode('grid')}
                 >
                   <LayoutGrid className="size-4" />
@@ -497,7 +497,7 @@ export default function SearchPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`h-9 w-9 rounded-none ${viewMode === 'list' ? 'bg-emerald-50 text-emerald-600' : ''}`}
+                  className={`h-9 w-9 rounded-none ${viewMode === 'list' ? 'bg-blue-50 text-blue-600' : ''}`}
                   onClick={() => setViewMode('list')}
                 >
                   <List className="size-4" />
@@ -514,7 +514,7 @@ export default function SearchPage() {
                 <SlidersHorizontal className="size-4" />
                 {t('category.filters', lang)}
                 {hasActiveFilters && (
-                  <Badge className="ml-1 bg-emerald-600 text-white border-0 text-[10px] px-1.5 py-0">
+                  <Badge className="ml-1 bg-blue-600 text-white border-0 text-[10px] px-1.5 py-0">
                     !
                   </Badge>
                 )}
@@ -529,7 +529,7 @@ export default function SearchPage() {
             {sortBy !== 'relevance' && (
               <Badge
                 variant="secondary"
-                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+                className="gap-1 bg-blue-50 text-blue-700 border-blue-200 pr-1"
               >
                 {t('category.sort', lang)}:{' '}
                 {sortBy === 'price_low'
@@ -539,7 +539,7 @@ export default function SearchPage() {
                     : sortBy === 'rating'
                       ? (lang === 'fr' ? 'Mieux notés' : 'Highest Rated')
                       : t('category.sortNewest', lang)}
-                <button onClick={() => setSortBy('relevance')} className="hover:bg-emerald-200 rounded-full p-0.5">
+                <button onClick={() => setSortBy('relevance')} className="hover:bg-blue-200 rounded-full p-0.5">
                   <X className="size-3" />
                 </button>
               </Badge>
@@ -547,10 +547,10 @@ export default function SearchPage() {
             {(priceRange[0] > 0 || priceRange[1] < maxPrice) && (
               <Badge
                 variant="secondary"
-                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+                className="gap-1 bg-blue-50 text-blue-700 border-blue-200 pr-1"
               >
                 ${priceRange[0]} - ${priceRange[1]}
-                <button onClick={() => setPriceRange([0, maxPrice])} className="hover:bg-emerald-200 rounded-full p-0.5">
+                <button onClick={() => setPriceRange([0, maxPrice])} className="hover:bg-blue-200 rounded-full p-0.5">
                   <X className="size-3" />
                 </button>
               </Badge>
@@ -559,10 +559,10 @@ export default function SearchPage() {
               <Badge
                 key={brand}
                 variant="secondary"
-                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+                className="gap-1 bg-blue-50 text-blue-700 border-blue-200 pr-1"
               >
                 {brand}
-                <button onClick={() => handleBrandToggle(brand)} className="hover:bg-emerald-200 rounded-full p-0.5">
+                <button onClick={() => handleBrandToggle(brand)} className="hover:bg-blue-200 rounded-full p-0.5">
                   <X className="size-3" />
                 </button>
               </Badge>
@@ -570,10 +570,10 @@ export default function SearchPage() {
             {selectedRating > 0 && (
               <Badge
                 variant="secondary"
-                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+                className="gap-1 bg-blue-50 text-blue-700 border-blue-200 pr-1"
               >
                 {selectedRating}+ ⭐
-                <button onClick={() => setSelectedRating(0)} className="hover:bg-emerald-200 rounded-full p-0.5">
+                <button onClick={() => setSelectedRating(0)} className="hover:bg-blue-200 rounded-full p-0.5">
                   <X className="size-3" />
                 </button>
               </Badge>
@@ -596,8 +596,8 @@ export default function SearchPage() {
           {/* Category Section */}
           <div className="mb-8">
             <div className="flex items-center gap-2 mb-6">
-              <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
-                <Package className="size-5 text-emerald-600" />
+              <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+                <Package className="size-5 text-blue-600" />
               </div>
               <div>
                 <h2 className="text-xl font-bold text-foreground">
@@ -643,7 +643,7 @@ export default function SearchPage() {
             <Card className="sticky top-24">
               <CardContent className="p-5">
                 <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
-                  <SlidersHorizontal className="size-4 text-emerald-600" />
+                  <SlidersHorizontal className="size-4 text-blue-600" />
                   {t('category.filters', lang)}
                 </h2>
                 <FilterSidebarContent
@@ -672,7 +672,7 @@ export default function SearchPage() {
               <div className="absolute right-0 top-0 bottom-0 w-[300px] bg-background shadow-xl overflow-y-auto">
                 <div className="p-4 border-b flex items-center justify-between">
                   <h2 className="font-semibold text-foreground flex items-center gap-2">
-                    <SlidersHorizontal className="size-4 text-emerald-600" />
+                    <SlidersHorizontal className="size-4 text-blue-600" />
                     {t('category.filters', lang)}
                   </h2>
                   <Button
@@ -699,7 +699,7 @@ export default function SearchPage() {
                 </div>
                 <div className="p-4 border-t">
                   <Button
-                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white"
                     onClick={() => setShowMobileFilters(false)}
                   >
                     {lang === 'fr' ? 'Appliquer les filtres' : 'Apply Filters'}
@@ -735,7 +735,7 @@ export default function SearchPage() {
                       (suggestion) => (
                         <button
                           key={suggestion}
-                          className="px-3 py-1 text-xs rounded-full border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-colors"
+                          className="px-3 py-1 text-xs rounded-full border border-blue-200 text-blue-600 hover:bg-blue-50 transition-colors"
                           onClick={() => {
                             setSearchQuery(suggestion);
                             navigate('search', { q: suggestion });
@@ -765,7 +765,7 @@ export default function SearchPage() {
                       return (
                         <Card
                           key={product.id}
-                          className="overflow-hidden hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 transition-all duration-200 cursor-pointer"
+                          className="overflow-hidden hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 transition-all duration-200 cursor-pointer"
                           onClick={() => navigate('product', { id: product.id })}
                         >
                           <div className="flex">
@@ -782,8 +782,8 @@ export default function SearchPage() {
                             </div>
                             {/* Content */}
                             <CardContent className="flex-1 p-4 space-y-2">
-                              <p className="text-sm text-emerald-600 font-semibold">
-                                <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
+                              <p className="text-sm text-blue-600 font-semibold">
+                                <span className="text-blue-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
                                 {product.seller.shopName}
                               </p>
                               <h3 className="font-semibold text-foreground line-clamp-2 text-sm">
@@ -795,7 +795,7 @@ export default function SearchPage() {
                                     e.stopPropagation();
                                     navigate('category', { id: product.category!.id, slug: product.category!.slug });
                                   }}
-                                  className="text-xs text-muted-foreground hover:text-emerald-600 transition-colors"
+                                  className="text-xs text-muted-foreground hover:text-blue-600 transition-colors"
                                 >
                                   {product.category.name}
                                 </button>
@@ -807,7 +807,7 @@ export default function SearchPage() {
                                 count={product.reviewCount}
                               />
                               <div className="flex items-center gap-2">
-                                <span className="text-lg font-bold text-emerald-600">
+                                <span className="text-lg font-bold text-blue-600">
                                   ${product.price.toFixed(2)}
                                 </span>
                                 {hasDiscount && product.comparePrice && (
@@ -832,7 +832,7 @@ export default function SearchPage() {
                       size="sm"
                       disabled={currentPage <= 1}
                       onClick={() => fetchProducts(currentPage - 1)}
-                      className="hover:border-emerald-300 hover:text-emerald-600"
+                      className="hover:border-blue-300 hover:text-blue-600"
                     >
                       {t('common.previous', lang)}
                     </Button>
@@ -846,8 +846,8 @@ export default function SearchPage() {
                             size="sm"
                             className={
                               currentPage === page
-                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                                : 'hover:border-emerald-300 hover:text-emerald-600'
+                                ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                                : 'hover:border-blue-300 hover:text-blue-600'
                             }
                             onClick={() => fetchProducts(page)}
                           >
@@ -862,8 +862,8 @@ export default function SearchPage() {
                           size="sm"
                           className={
                             currentPage === totalPages
-                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                              : 'hover:border-emerald-300 hover:text-emerald-600'
+                              ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                              : 'hover:border-blue-300 hover:text-blue-600'
                           }
                           onClick={() => fetchProducts(totalPages)}
                         >
@@ -876,7 +876,7 @@ export default function SearchPage() {
                       size="sm"
                       disabled={currentPage >= totalPages}
                       onClick={() => fetchProducts(currentPage + 1)}
-                      className="hover:border-emerald-300 hover:text-emerald-600"
+                      className="hover:border-blue-300 hover:text-blue-600"
                     >
                       {t('common.next', lang)}
                     </Button>

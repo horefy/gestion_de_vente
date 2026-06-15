@@ -560,7 +560,7 @@ export default function ProductDetailPage() {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink
-              className="cursor-pointer text-emerald-600 hover:text-emerald-700"
+              className="cursor-pointer text-blue-600 hover:text-blue-700"
               onClick={() => navigate('home')}
             >
               {t('nav.home', lang)}
@@ -571,7 +571,7 @@ export default function ProductDetailPage() {
             <>
               <BreadcrumbItem>
                 <BreadcrumbLink
-                  className="cursor-pointer text-emerald-600 hover:text-emerald-700"
+                  className="cursor-pointer text-blue-600 hover:text-blue-700"
                   onClick={() =>
                     navigate('category', { id: product.category.id, slug: product.category.slug })
                   }
@@ -620,7 +620,7 @@ export default function ProductDetailPage() {
               <ZoomIn className="size-4 text-muted-foreground" />
             </div>
             {product.comparePrice && product.comparePrice > product.price && (
-              <Badge className="absolute top-3 left-3 bg-emerald-600 text-white border-0 text-sm font-bold shadow-md">
+              <Badge className="absolute top-3 left-3 bg-blue-600 text-white border-0 text-sm font-bold shadow-md">
                 {Math.round(((product.comparePrice - product.price) / product.comparePrice) * 100)}% {t('product.off', lang)}
               </Badge>
             )}
@@ -639,8 +639,8 @@ export default function ProductDetailPage() {
                   onClick={() => setSelectedImageIndex(idx)}
                   className={`relative flex-shrink-0 size-20 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
                     selectedImageIndex === idx
-                      ? 'border-emerald-600 ring-2 ring-emerald-200'
-                      : 'border-transparent hover:border-emerald-300'
+                      ? 'border-blue-600 ring-2 ring-blue-200'
+                      : 'border-transparent hover:border-blue-300'
                   }`}
                 >
                   <img
@@ -669,7 +669,7 @@ export default function ProductDetailPage() {
             <Separator orientation="vertical" className="h-5" />
             <button
               onClick={() => setActiveTab('reviews')}
-              className="text-sm text-emerald-600 hover:text-emerald-700 hover:underline font-medium"
+              className="text-sm text-blue-600 hover:text-blue-700 hover:underline font-medium"
             >
               {product.reviewCount} {t('product.reviews', lang).toLowerCase()}
             </button>
@@ -680,7 +680,7 @@ export default function ProductDetailPage() {
             <Separator orientation="vertical" className="h-5" />
             <button
               onClick={() => navigate('product', { id: product.seller.id })}
-              className="text-sm text-emerald-600 hover:text-emerald-700 hover:underline font-medium flex items-center gap-1"
+              className="text-sm text-blue-600 hover:text-blue-700 hover:underline font-medium flex items-center gap-1"
             >
               <Store className="size-3.5" />
               {product.seller.shopName}
@@ -709,7 +709,7 @@ export default function ProductDetailPage() {
                 <div key={attrName} className="space-y-2">
                   <label className="text-sm font-medium text-foreground">
                     {attrName.charAt(0).toUpperCase() + attrName.slice(1)}:{' '}
-                    <span className="text-emerald-600 font-semibold">
+                    <span className="text-blue-600 font-semibold">
                       {selectedAttributes[attrName] || t('product.select', lang)}
                     </span>
                   </label>
@@ -736,7 +736,7 @@ export default function ProductDetailPage() {
                               colorMap[val.toLowerCase()] || 'bg-gray-300'
                             } ${
                               isSelected
-                                ? 'ring-2 ring-emerald-600 ring-offset-2'
+                                ? 'ring-2 ring-blue-600 ring-offset-2'
                                 : 'hover:ring-2 hover:ring-gray-300 hover:ring-offset-1'
                             }`}
                             title={val}
@@ -745,7 +745,7 @@ export default function ProductDetailPage() {
                               <svg
                                 className={`absolute inset-0 m-auto size-4 ${
                                   val.toLowerCase() === 'white' || val.toLowerCase() === 'yellow'
-                                    ? 'text-gray-700'
+                                    ? 'text-slate-700'
                                     : 'text-white'
                                 }`}
                                 fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}
@@ -763,8 +763,8 @@ export default function ProductDetailPage() {
                           onClick={() => handleAttributeChange(attrName, val)}
                           className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all duration-200 ${
                             isSelected
-                              ? 'border-emerald-600 bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200'
-                              : 'border-gray-200 bg-background text-foreground hover:border-emerald-300 hover:bg-emerald-50/50'
+                              ? 'border-blue-600 bg-blue-50 text-blue-700 ring-1 ring-blue-200'
+                              : 'border-gray-200 bg-background text-foreground hover:border-blue-300 hover:bg-blue-50/50'
                           }`}
                         >
                           {val}
@@ -785,7 +785,7 @@ export default function ProductDetailPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 rounded-none hover:bg-emerald-50"
+                  className="h-10 w-10 rounded-none hover:bg-blue-50"
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
                   disabled={quantity <= 1}
                 >
@@ -807,7 +807,7 @@ export default function ProductDetailPage() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 rounded-none hover:bg-emerald-50"
+                  className="h-10 w-10 rounded-none hover:bg-blue-50"
                   onClick={() => setQuantity(Math.min(maxQuantity, quantity + 1))}
                   disabled={quantity >= maxQuantity}
                 >
@@ -820,7 +820,7 @@ export default function ProductDetailPage() {
           {/* Stock Status */}
           <div className="flex items-center gap-2">
             {stockStatus === 'in_stock' && (
-              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 font-medium">
+              <Badge className="bg-blue-100 text-blue-700 border-blue-200 hover:bg-blue-100 font-medium">
                 <ShieldCheck className="size-3.5 mr-1" />
                 {t('product.inStock', lang)}
               </Badge>
@@ -843,7 +843,7 @@ export default function ProductDetailPage() {
           <div className="flex flex-col sm:flex-row gap-3">
             <Button
               size="lg"
-              className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-2 h-12 text-base shadow-md shadow-emerald-200"
+              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-2 h-12 text-base shadow-md shadow-blue-200"
               onClick={handleAddToCart}
               disabled={stockStatus === 'out_of_stock' || isAddingToCart}
               aria-label={t('product.addToCart', lang)}
@@ -854,7 +854,7 @@ export default function ProductDetailPage() {
             <Button
               size="lg"
               variant="outline"
-              className="flex-1 border-emerald-600 text-emerald-600 hover:bg-emerald-50 font-semibold gap-2 h-12 text-base"
+              className="flex-1 border-blue-600 text-blue-600 hover:bg-blue-50 font-semibold gap-2 h-12 text-base"
               onClick={handleBuyNow}
               disabled={stockStatus === 'out_of_stock'}
               aria-label={t('product.buyNow', lang)}
@@ -872,7 +872,7 @@ export default function ProductDetailPage() {
               className={`gap-2 ${
                 isWishlisted
                   ? 'border-red-300 text-red-500 hover:bg-red-50'
-                  : 'hover:border-emerald-300 hover:text-emerald-600'
+                  : 'hover:border-blue-300 hover:text-blue-600'
               }`}
               onClick={handleAddToWishlist}
             >
@@ -890,8 +890,8 @@ export default function ProductDetailPage() {
           {/* Shipping Info */}
           <div className="space-y-3">
             <div className="flex items-center gap-3 text-sm">
-              <div className="flex items-center justify-center size-10 rounded-full bg-emerald-100">
-                <Truck className="size-5 text-emerald-600" />
+              <div className="flex items-center justify-center size-10 rounded-full bg-blue-100">
+                <Truck className="size-5 text-blue-600" />
               </div>
               <div>
                 <p className="font-medium text-foreground">
@@ -931,12 +931,12 @@ export default function ProductDetailPage() {
           <Separator />
 
           {/* Seller Info Card */}
-          <Card className="border-emerald-200 bg-emerald-50/30">
+          <Card className="border-blue-200 bg-blue-50/30">
             <CardContent className="p-4">
               <div className="flex items-center gap-4">
-                <Avatar className="size-14 border-2 border-emerald-200">
+                <Avatar className="size-14 border-2 border-blue-200">
                   <AvatarImage src={product.seller.shopLogo || undefined} />
-                  <AvatarFallback className="bg-emerald-100 text-emerald-700 font-bold">
+                  <AvatarFallback className="bg-blue-100 text-blue-700 font-bold">
                     {product.seller.shopName.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
@@ -954,7 +954,7 @@ export default function ProductDetailPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="border-emerald-600 text-emerald-600 hover:bg-emerald-50 shrink-0"
+                  className="border-blue-600 text-blue-600 hover:bg-blue-50 shrink-0"
                   onClick={() => navigate('home')}
                 >
                   {t('product.visitShop', lang)}
@@ -993,7 +993,7 @@ export default function ProductDetailPage() {
                     <Badge
                       key={tag}
                       variant="secondary"
-                      className="cursor-pointer hover:bg-emerald-100 hover:text-emerald-700 transition-colors"
+                      className="cursor-pointer hover:bg-blue-100 hover:text-blue-700 transition-colors"
                       onClick={() => navigate('search', { q: tag })}
                     >
                       {tag}
@@ -1035,7 +1035,7 @@ export default function ProductDetailPage() {
           {/* Write Review Button */}
           <div className="flex justify-end">
             <Button
-              className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+              className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
               onClick={() => {
                 if (!user) { navigate('auth'); return; }
                 setReviewDialogOpen(true);
@@ -1071,7 +1071,7 @@ export default function ProductDetailPage() {
                         </span>
                         <div className="flex-1 h-2.5 bg-muted rounded-full overflow-hidden">
                           <div
-                            className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                            className="h-full bg-blue-500 rounded-full transition-all duration-300"
                             style={{ width: `${percentage}%` }}
                           />
                         </div>
@@ -1087,7 +1087,7 @@ export default function ProductDetailPage() {
           {/* Reviews List */}
           {isLoadingReviews ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 className="size-6 animate-spin text-emerald-600" />
+              <Loader2 className="size-6 animate-spin text-blue-600" />
             </div>
           ) : allReviews.length > 0 ? (
             <div className="space-y-4">
@@ -1099,7 +1099,7 @@ export default function ProductDetailPage() {
                       <div className="flex items-start gap-4">
                         <Avatar className="size-10">
                           <AvatarImage src={review.user.image || undefined} />
-                          <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-semibold">
+                          <AvatarFallback className="bg-blue-100 text-blue-700 text-sm font-semibold">
                             {review.user.name.charAt(0).toUpperCase()}
                           </AvatarFallback>
                         </Avatar>
@@ -1107,7 +1107,7 @@ export default function ProductDetailPage() {
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-semibold text-sm">{review.user.name}</span>
                             {review.isVerified && (
-                              <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-700">
+                              <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-700">
                                 {t('product.verifiedPurchase', lang)}
                               </Badge>
                             )}
@@ -1127,7 +1127,7 @@ export default function ProductDetailPage() {
                             </div>
                           )}
                           <div className="flex items-center gap-4 mt-3">
-                            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-emerald-600 transition-colors">
+                            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-blue-600 transition-colors">
                               <ThumbsUp className="size-3" />
                               {review.helpfulYes} {t('product.helpful', lang)}
                             </button>
@@ -1187,7 +1187,7 @@ export default function ProductDetailPage() {
               {[1, 2, 3, 4, 5].map((s) => (
                 <button key={s} onClick={() => setReviewRating(s)} className="p-0.5">
                   <svg
-                    className={`size-7 ${s <= reviewRating ? 'fill-emerald-500 text-emerald-500' : 'text-muted-foreground/30'}`}
+                    className={`size-7 ${s <= reviewRating ? 'fill-blue-500 text-blue-500' : 'text-muted-foreground/30'}`}
                     fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}
                   >
                     <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
@@ -1214,7 +1214,7 @@ export default function ProductDetailPage() {
             <Button
               onClick={handleSubmitReview}
               disabled={isSubmittingReview || !reviewComment.trim()}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
             >
               {isSubmittingReview ? <Loader2 className="size-4 animate-spin mr-2" /> : null}
               {t('product.submitReview', lang)}

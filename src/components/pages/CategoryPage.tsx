@@ -304,7 +304,7 @@ export default function CategoryPage() {
                   <Checkbox
                     checked={filters.brands.includes(brand.id)}
                     onCheckedChange={() => toggleBrand(brand.id)}
-                    className="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                    className="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
                   />
                   <span className="text-sm text-muted-foreground group-hover:text-foreground transition-colors">
                     {brand.name}
@@ -332,7 +332,7 @@ export default function CategoryPage() {
               }
               className={`flex items-center gap-2 w-full px-2 py-1.5 rounded-md text-sm transition-colors ${
                 filters.rating === rating
-                  ? 'bg-emerald-50 text-emerald-700'
+                  ? 'bg-blue-50 text-blue-700'
                   : 'hover:bg-muted text-muted-foreground'
               }`}
             >
@@ -366,7 +366,7 @@ export default function CategoryPage() {
             onCheckedChange={(checked) =>
               setFilters((prev) => ({ ...prev, inStock: checked as boolean }))
             }
-            className="data-[state=checked]:bg-emerald-600"
+            className="data-[state=checked]:bg-blue-600"
           />
         </div>
       </div>
@@ -378,7 +378,7 @@ export default function CategoryPage() {
         <Button
           variant="outline"
           onClick={clearFilters}
-          className="w-full text-emerald-600 border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+          className="w-full text-blue-600 border-blue-200 hover:bg-blue-50 hover:text-blue-700"
         >
           <X className="size-4 mr-1" />
           {t('category.clearAllFilters', lang)}
@@ -434,7 +434,7 @@ export default function CategoryPage() {
               onClick={() => setPage(p)}
               className={`h-9 w-9 p-0 ${
                 currentPage === p
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600'
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600'
                   : ''
               }`}
             >
@@ -462,11 +462,11 @@ export default function CategoryPage() {
       <button
         key={sub.id}
         onClick={() => navigate('category', { id: sub.id, slug: sub.slug })}
-        className="group flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-emerald-200 bg-card text-sm font-medium text-emerald-700 hover:bg-emerald-50 hover:border-emerald-300 hover:shadow-sm transition-all duration-200"
+        className="group flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-blue-200 bg-card text-sm font-medium text-blue-700 hover:bg-blue-50 hover:border-blue-300 hover:shadow-sm transition-all duration-200"
       >
         <span className="text-lg">{icon}</span>
-        <span className="group-hover:text-emerald-800 transition-colors">{sub.name}</span>
-        <ChevronRightIcon className="size-3.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-emerald-500" />
+        <span className="group-hover:text-blue-800 transition-colors">{sub.name}</span>
+        <ChevronRightIcon className="size-3.5 ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-blue-500" />
       </button>
     );
   };
@@ -478,7 +478,7 @@ export default function CategoryPage() {
         <BreadcrumbList>
           <BreadcrumbItem>
             <BreadcrumbLink
-              className="cursor-pointer text-muted-foreground hover:text-emerald-600"
+              className="cursor-pointer text-muted-foreground hover:text-blue-600"
               onClick={() => navigate('home')}
             >
               <Home className="size-3.5" />
@@ -487,7 +487,7 @@ export default function CategoryPage() {
           <BreadcrumbSeparator />
           <BreadcrumbItem>
             <BreadcrumbLink
-              className="cursor-pointer text-muted-foreground hover:text-emerald-600"
+              className="cursor-pointer text-muted-foreground hover:text-blue-600"
               onClick={() => navigate('search', { q: '' })}
             >
               {t('category.allProducts', lang)}
@@ -497,7 +497,7 @@ export default function CategoryPage() {
             <>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
-                <BreadcrumbPage className="text-emerald-600 font-medium">
+                <BreadcrumbPage className="text-blue-600 font-medium">
                   {category.name}
                 </BreadcrumbPage>
               </BreadcrumbItem>
@@ -525,7 +525,7 @@ export default function CategoryPage() {
               {hasActiveFilters && (
                 <Badge
                   variant="secondary"
-                  className="bg-emerald-50 text-emerald-700 border-emerald-200 gap-1"
+                  className="bg-blue-50 text-blue-700 border-blue-200 gap-1"
                 >
                   <SlidersHorizontal className="size-3" />
                   {t('category.filtersActive', lang)}
@@ -558,7 +558,7 @@ export default function CategoryPage() {
           <Card className="sticky top-24">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">
-                <SlidersHorizontal className="size-4 text-emerald-600" />
+                <SlidersHorizontal className="size-4 text-blue-600" />
                 {t('category.filters', lang)}
               </CardTitle>
             </CardHeader>
@@ -578,12 +578,12 @@ export default function CategoryPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="lg:hidden gap-2 border-emerald-200 text-emerald-700 hover:bg-emerald-50"
+                  className="lg:hidden gap-2 border-blue-200 text-blue-700 hover:bg-blue-50"
                 >
                   <SlidersHorizontal className="size-4" />
                   {t('category.filters', lang)}
                   {hasActiveFilters && (
-                    <Badge className="size-5 p-0 flex items-center justify-center bg-emerald-600 text-white text-[10px] border-0 rounded-full">
+                    <Badge className="size-5 p-0 flex items-center justify-center bg-blue-600 text-white text-[10px] border-0 rounded-full">
                       !
                     </Badge>
                   )}
@@ -592,7 +592,7 @@ export default function CategoryPage() {
               <SheetContent side="left" className="w-80 overflow-y-auto">
                 <SheetHeader>
                   <SheetTitle className="flex items-center gap-2">
-                    <SlidersHorizontal className="size-4 text-emerald-600" />
+                    <SlidersHorizontal className="size-4 text-blue-600" />
                     {t('category.filters', lang)}
                   </SheetTitle>
                 </SheetHeader>
@@ -727,7 +727,7 @@ export default function CategoryPage() {
                 <Button
                   variant="outline"
                   onClick={clearFilters}
-                  className="mt-4 border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                  className="mt-4 border-blue-200 text-blue-600 hover:bg-blue-50"
                 >
                   {t('category.clearFilters', lang)}
                 </Button>

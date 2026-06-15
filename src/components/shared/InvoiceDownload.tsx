@@ -345,7 +345,7 @@ export default function InvoiceDownload({
     <Button
       variant={variant}
       size={size}
-      className={`text-emerald-600 border-emerald-200 hover:bg-emerald-50 ${className}`}
+      className={`text-blue-600 border-blue-200 hover:bg-blue-50 ${className}`}
       onClick={handleDownloadInvoice}
     >
       <FileDown className="size-4 mr-1.5" />

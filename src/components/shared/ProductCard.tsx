@@ -90,7 +90,7 @@ export default function ProductCard({
   return (
     <div
       onClick={handleCardClick}
-      className="group relative rounded-xl border bg-card overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 cursor-pointer"
+      className="group relative rounded-xl border bg-card overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 cursor-pointer"
     >
       {/* Image Section */}
       <div className="relative aspect-square overflow-hidden bg-muted">
@@ -111,7 +111,7 @@ export default function ProductCard({
 
         {/* Discount Badge */}
         {hasDiscount && (
-          <Badge className="absolute top-2 left-2 bg-emerald-600 text-white border-0 text-xs font-semibold shadow-sm">
+          <Badge className="absolute top-2 left-2 bg-blue-600 text-white border-0 text-xs font-semibold shadow-sm">
             -{discountPercent}%
           </Badge>
         )}
@@ -155,8 +155,8 @@ export default function ProductCard({
       {/* Content Section */}
       <div className="p-3 md:p-4 space-y-2">
         {/* Seller Name */}
-        <p className="text-sm text-emerald-600 font-semibold truncate">
-          <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', language)}:</span>{' '}
+        <p className="text-sm text-blue-600 font-semibold truncate">
+          <span className="text-blue-500 font-normal text-xs">{t('product.boutique', language)}:</span>{' '}
           {product.seller.shopName}
         </p>
 
@@ -168,7 +168,7 @@ export default function ProductCard({
         )}
 
         {/* Product Name */}
-        <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-emerald-700 transition-colors duration-200">
+        <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-blue-700 transition-colors duration-200">
           {product.name}
         </h3>
 
@@ -195,7 +195,7 @@ export default function ProductCard({
           className={`w-full h-11 text-sm gap-2 mt-1 transition-all ${
             justAdded
               ? 'bg-green-600 hover:bg-green-600 text-white'
-              : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+              : 'bg-blue-600 hover:bg-blue-700 text-white'
           }`}
         >
           {justAdded ? (

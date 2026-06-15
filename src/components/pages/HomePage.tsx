@@ -155,7 +155,7 @@ function HomeProductCard({
   return (
     <div
       onClick={handleCardClick}
-      className="group relative rounded-xl border bg-card overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 cursor-pointer"
+      className="group relative rounded-xl border bg-card overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 cursor-pointer"
     >
       {/* Image Section */}
       <div className="relative aspect-square overflow-hidden bg-muted">
@@ -173,7 +173,7 @@ function HomeProductCard({
 
         {/* Discount Badge */}
         {hasDiscount && (
-          <Badge className="absolute top-2 left-2 bg-emerald-600 text-white border-0 text-xs font-semibold shadow-sm">
+          <Badge className="absolute top-2 left-2 bg-blue-600 text-white border-0 text-xs font-semibold shadow-sm">
             {discountPercent}% {t('home.off', lang)}
           </Badge>
         )}
@@ -209,13 +209,13 @@ function HomeProductCard({
       {/* Content Section */}
       <div className="p-3 md:p-4 space-y-2">
         {/* Seller Name */}
-        <p className="text-sm text-emerald-600 font-semibold truncate">
-          <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
+        <p className="text-sm text-blue-600 font-semibold truncate">
+          <span className="text-blue-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
           {product.seller.shopName}
         </p>
 
         {/* Product Name */}
-        <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-emerald-700 transition-colors duration-200">
+        <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-blue-700 transition-colors duration-200">
           {product.name}
         </h3>
 
@@ -226,7 +226,7 @@ function HomeProductCard({
               e.stopPropagation();
               navigate('category', { id: product.category!.id, slug: product.category!.slug });
             }}
-            className="text-xs text-muted-foreground hover:text-emerald-600 transition-colors truncate block text-left"
+            className="text-xs text-muted-foreground hover:text-blue-600 transition-colors truncate block text-left"
           >
             {product.category.name}
           </button>
@@ -251,7 +251,7 @@ function HomeProductCard({
         <Button
           onClick={handleAddToCartClick}
           disabled={!product.isActive}
-          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11 text-sm gap-2 mt-1"
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11 text-sm gap-2 mt-1"
           aria-label={`${t('product.addToCart', lang)} - ${product.name}`}
         >
           <ShoppingCart className="size-4" />
@@ -282,12 +282,12 @@ function HomeCategoryCard({
   return (
     <button
       onClick={handleClick}
-      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 cursor-pointer text-center w-full aspect-square overflow-hidden"
+      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 cursor-pointer text-center w-full aspect-square overflow-hidden"
     >
-      <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/0 to-emerald-100/0 group-hover:from-emerald-50/80 group-hover:to-emerald-100/40 transition-all duration-300" />
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-50/0 to-blue-100/0 group-hover:from-blue-50/80 group-hover:to-blue-100/40 transition-all duration-300" />
       <div className="relative z-10 flex flex-col items-center gap-3">
         {category.image ? (
-          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 transition-all duration-200">
+          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-blue-50 flex items-center justify-center ring-2 ring-blue-100 group-hover:ring-blue-200 transition-all duration-200">
             <img
               src={category.image}
               alt={category.name}
@@ -295,15 +295,15 @@ function HomeCategoryCard({
             />
           </div>
         ) : (
-          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 group-hover:bg-emerald-100 transition-all duration-200">
+          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-blue-50 flex items-center justify-center ring-2 ring-blue-100 group-hover:ring-blue-200 group-hover:bg-blue-100 transition-all duration-200">
             {category.icon ? (
               <span className="text-2xl md:text-3xl">{category.icon}</span>
             ) : (
-              <Package className="size-7 text-emerald-600 group-hover:text-emerald-700 transition-colors duration-200" />
+              <Package className="size-7 text-blue-600 group-hover:text-blue-700 transition-colors duration-200" />
             )}
           </div>
         )}
-        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-emerald-700 transition-colors duration-200">
+        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-blue-700 transition-colors duration-200">
           {category.name}
         </h3>
         <span className="text-xs text-muted-foreground">
@@ -423,7 +423,7 @@ export default function HomePage() {
       {/* ============================================
           HERO SECTION
           ============================================ */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-600 via-emerald-700 to-teal-800">
+      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-teal-800">
         {/* Background pattern */}
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-0 w-72 h-72 bg-white rounded-full -translate-x-1/3 -translate-y-1/3" />
@@ -455,7 +455,7 @@ export default function HomePage() {
             </h1>
 
             {/* Subheadline */}
-            <p className="text-base sm:text-lg md:text-xl text-emerald-100 max-w-2xl mx-auto">
+            <p className="text-base sm:text-lg md:text-xl text-blue-100 max-w-2xl mx-auto">
               {t('home.hero.subtitle', lang)}
             </p>
 
@@ -472,7 +472,7 @@ export default function HomePage() {
                 />
                 <Button
                   type="submit"
-                  className="h-[52px] px-6 rounded-r-xl rounded-l-none bg-emerald-800 hover:bg-emerald-900 text-white border-0 shadow-lg"
+                  className="h-[52px] px-6 rounded-r-xl rounded-l-none bg-blue-800 hover:bg-blue-900 text-white border-0 shadow-lg"
                 >
                   {t('home.hero.searchButton', lang)}
                 </Button>
@@ -484,7 +484,7 @@ export default function HomePage() {
               <Button
                 size="lg"
                 onClick={() => navigate('search', { q: '' })}
-                className="bg-white text-emerald-700 hover:bg-emerald-50 font-semibold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105"
+                className="bg-white text-blue-700 hover:bg-blue-50 font-semibold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105"
               >
                 <ShoppingBag className="size-5 mr-2" />
                 {t('home.hero.shopNow', lang)}
@@ -526,7 +526,7 @@ export default function HomePage() {
           <Button
             variant="ghost"
             onClick={() => navigate('search', { q: '' })}
-            className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium gap-1"
+            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
           >
             {t('home.viewAll', lang)}
             <ChevronRight className="size-4" />
@@ -561,7 +561,7 @@ export default function HomePage() {
           <div className="flex items-center justify-between mb-6 md:mb-8">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <TrendingUp className="size-5 text-emerald-600" />
+                <TrendingUp className="size-5 text-blue-600" />
                 <h2 className="text-2xl md:text-3xl font-bold text-foreground">
                   {t('home.featured', lang)}
                 </h2>
@@ -573,7 +573,7 @@ export default function HomePage() {
             <Button
               variant="ghost"
               onClick={() => navigate('search', { q: '' })}
-              className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium gap-1"
+              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
             >
               {t('home.viewAll', lang)}
               <ChevronRight className="size-4" />
@@ -612,7 +612,7 @@ export default function HomePage() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="flex items-center gap-2 mb-1">
-                  <Zap className="size-5 text-emerald-600" />
+                  <Zap className="size-5 text-blue-600" />
                   <h2 className="text-2xl md:text-3xl font-bold text-foreground">
                     {t('promo.activePromos', lang)}
                   </h2>
@@ -624,7 +624,7 @@ export default function HomePage() {
               <Button
                 variant="ghost"
                 onClick={() => navigate('search', { q: '' })}
-                className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium gap-1"
+                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
               >
                 {t('home.viewAll', lang)}
                 <ChevronRight className="size-4" />
@@ -633,7 +633,7 @@ export default function HomePage() {
 
             {/* Featured promotion banner */}
             {activePromotions[0] && (
-              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 shadow-xl">
+              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 shadow-xl">
                 <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
                 <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
                 <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
@@ -650,11 +650,11 @@ export default function HomePage() {
                         : t('promo.freeShipping', lang)}
                       {' — '}{activePromotions[0].name}
                     </h3>
-                    <p className="text-emerald-100 text-sm md:text-base max-w-md">
+                    <p className="text-blue-100 text-sm md:text-base max-w-md">
                       {activePromotions[0].description || t('home.promo.description', lang)}
                     </p>
                     {activePromotions[0].seller && (
-                      <p className="text-emerald-200 text-xs">
+                      <p className="text-blue-200 text-xs">
                         {t('promo.byShop', lang)} <span className="font-semibold">{activePromotions[0].seller.shopName}</span>
                       </p>
                     )}
@@ -662,7 +662,7 @@ export default function HomePage() {
                   <Button
                     size="lg"
                     onClick={() => navigate('search', { q: '' })}
-                    className="bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
+                    className="bg-white text-blue-700 hover:bg-blue-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
                   >
                     {t('home.promo.cta', lang)}
                     <ArrowRight className="size-5 ml-2" />
@@ -675,18 +675,18 @@ export default function HomePage() {
             {activePromotions.length > 1 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {activePromotions.slice(1).map((promo) => (
-                  <Card key={promo.id} className="border-emerald-100 hover:border-emerald-300 hover:shadow-md transition-all duration-200 overflow-hidden">
+                  <Card key={promo.id} className="border-blue-100 hover:border-blue-300 hover:shadow-md transition-all duration-200 overflow-hidden">
                     <CardContent className="p-0">
-                      <div className="bg-gradient-to-r from-emerald-50 to-teal-50 px-4 py-3 border-b border-emerald-100">
+                      <div className="bg-gradient-to-r from-blue-50 to-teal-50 px-4 py-3 border-b border-blue-100">
                         <div className="flex items-center justify-between">
-                          <Badge className="bg-emerald-600 text-white border-0 text-xs font-bold">
+                          <Badge className="bg-blue-600 text-white border-0 text-xs font-bold">
                             {promo.type === 'PERCENTAGE'
                               ? `${promo.value}% ${t('promo.off', lang)}`
                               : promo.type === 'FIXED_AMOUNT'
                               ? `${formatPrice(promo.value, lang)} ${t('promo.off', lang)}`
                               : t('promo.freeShipping', lang)}
                           </Badge>
-                          <Badge variant="outline" className="text-xs border-emerald-200 text-emerald-700">
+                          <Badge variant="outline" className="text-xs border-blue-200 text-blue-700">
                             {t(`promo.scope.${promo.scope}`, lang) || promo.scope}
                           </Badge>
                         </div>
@@ -698,7 +698,7 @@ export default function HomePage() {
                         )}
                         <div className="flex items-center justify-between text-xs text-muted-foreground">
                           {promo.seller && (
-                            <span className="text-emerald-600 font-medium">{promo.seller.shopName}</span>
+                            <span className="text-blue-600 font-medium">{promo.seller.shopName}</span>
                           )}
                           {promo.category && (
                             <span>{promo.category.name}</span>
@@ -713,7 +713,7 @@ export default function HomePage() {
           </div>
         ) : (
           /* Fallback: static banner when no active promotions */
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-teal-500 shadow-xl">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 shadow-xl">
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
             <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
             <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
@@ -725,14 +725,14 @@ export default function HomePage() {
                 <h3 className="text-2xl md:text-4xl font-bold text-white">
                   {t('home.promo.title', lang)}
                 </h3>
-                <p className="text-emerald-100 text-sm md:text-base max-w-md">
+                <p className="text-blue-100 text-sm md:text-base max-w-md">
                   {t('home.promo.description', lang)}
                 </p>
               </div>
               <Button
                 size="lg"
                 onClick={() => navigate('search', { q: '' })}
-                className="bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
+                className="bg-white text-blue-700 hover:bg-blue-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
               >
                 {t('home.promo.cta', lang)}
                 <ArrowRight className="size-5 ml-2" />
@@ -749,7 +749,7 @@ export default function HomePage() {
         <div className="flex items-center justify-between mb-6 md:mb-8">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <Sparkles className="size-5 text-emerald-600" />
+              <Sparkles className="size-5 text-blue-600" />
               <h2 className="text-2xl md:text-3xl font-bold text-foreground">
                 {t('home.newArrivals', lang)}
               </h2>
@@ -761,7 +761,7 @@ export default function HomePage() {
           <Button
             variant="ghost"
             onClick={() => navigate('search', { q: '' })}
-            className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 font-medium gap-1"
+            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
           >
             {t('home.viewAll', lang)}
             <ChevronRight className="size-4" />
@@ -808,8 +808,8 @@ export default function HomePage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
               <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <Truck className="size-7 text-emerald-600" />
+                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+                  <Truck className="size-7 text-blue-600" />
                 </div>
                 <h3 className="font-semibold text-foreground text-sm md:text-base">
                   {t('home.freeShipping', lang)}
@@ -822,8 +822,8 @@ export default function HomePage() {
 
             <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
               <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <ShieldCheck className="size-7 text-emerald-600" />
+                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+                  <ShieldCheck className="size-7 text-blue-600" />
                 </div>
                 <h3 className="font-semibold text-foreground text-sm md:text-base">
                   {t('home.securePayment', lang)}
@@ -836,8 +836,8 @@ export default function HomePage() {
 
             <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
               <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <Headphones className="size-7 text-emerald-600" />
+                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+                  <Headphones className="size-7 text-blue-600" />
                 </div>
                 <h3 className="font-semibold text-foreground text-sm md:text-base">
                   {t('home.support247', lang)}
@@ -850,8 +850,8 @@ export default function HomePage() {
 
             <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
               <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
-                <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center">
-                  <RotateCcw className="size-7 text-emerald-600" />
+                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+                  <RotateCcw className="size-7 text-blue-600" />
                 </div>
                 <h3 className="font-semibold text-foreground text-sm md:text-base">
                   {t('home.easyReturns', lang)}
@@ -869,10 +869,10 @@ export default function HomePage() {
           NEWSLETTER
           ============================================ */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-        <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-6 md:p-10 text-center border border-emerald-100">
+        <div className="bg-gradient-to-br from-blue-50 to-teal-50 rounded-2xl p-6 md:p-10 text-center border border-blue-100">
           <div className="max-w-xl mx-auto space-y-4">
-            <div className="w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center mx-auto">
-              <Mail className="size-7 text-emerald-600" />
+            <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center mx-auto">
+              <Mail className="size-7 text-blue-600" />
             </div>
             <h2 className="text-2xl md:text-3xl font-bold text-foreground">
               {t('home.newsletterTitle', lang)}
@@ -882,7 +882,7 @@ export default function HomePage() {
             </p>
 
             {isSubscribed ? (
-              <div className="bg-emerald-100 text-emerald-700 rounded-xl px-4 py-3 font-medium text-sm flex items-center justify-center gap-2">
+              <div className="bg-blue-100 text-blue-700 rounded-xl px-4 py-3 font-medium text-sm flex items-center justify-center gap-2">
                 <ShieldCheck className="size-4" />
                 {t('home.newsletterSubscribed', lang)}
               </div>
@@ -894,12 +894,12 @@ export default function HomePage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="flex-1 bg-white border-emerald-200 focus-visible:ring-emerald-500"
+                  className="flex-1 bg-white border-blue-200 focus-visible:ring-blue-500"
                 />
                 <Button
                   type="submit"
                   disabled={newsletterLoading}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-6 shrink-0"
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 shrink-0"
                 >
                   {newsletterLoading ? <Loader2 className="size-4 animate-spin" /> : t('home.newsletterSubscribe', lang)}
                 </Button>

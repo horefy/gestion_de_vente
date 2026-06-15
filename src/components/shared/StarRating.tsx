@@ -41,7 +41,7 @@ export default function StarRating({
         {Array.from({ length: adjustedFull }).map((_, i) => (
           <Star
             key={`full-${i}`}
-            className={`${s.icon} fill-emerald-500 text-emerald-500`}
+            className={`${s.icon} fill-blue-500 text-blue-500`}
           />
         ))}
         {adjustedHasHalf && (
@@ -49,7 +49,7 @@ export default function StarRating({
             <Star className={`${s.icon} text-muted-foreground/30`} />
             <div className="absolute inset-0 overflow-hidden w-1/2">
               <Star
-                className={`${s.icon} fill-emerald-500 text-emerald-500`}
+                className={`${s.icon} fill-blue-500 text-blue-500`}
               />
             </div>
           </div>

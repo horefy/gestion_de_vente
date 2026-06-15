@@ -245,11 +245,11 @@ function getStatusColor(status: string) {
     case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
     case 'CONFIRMED': return 'bg-teal-100 text-teal-800 border-teal-200';
     case 'PROCESSING': return 'bg-purple-100 text-purple-800 border-purple-200';
-    case 'SHIPPED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+    case 'SHIPPED': return 'bg-blue-100 text-blue-800 border-blue-200';
     case 'DELIVERED': return 'bg-green-100 text-green-800 border-green-200';
     case 'CANCELLED': return 'bg-red-100 text-red-800 border-red-200';
     case 'REFUNDED': return 'bg-orange-100 text-orange-800 border-orange-200';
-    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+    default: return 'bg-gray-100 text-slate-800 border-gray-200';
   }
 }
 
@@ -290,7 +290,7 @@ function NavItem({
       onClick={onClick}
       className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
         active
-          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+          ? 'bg-blue-50 text-blue-700 border border-blue-200'
           : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
       }`}
     >
@@ -309,7 +309,7 @@ function StatCard({
   label,
   value,
   subtitle,
-  color = 'emerald',
+  color = 'blue',
 }: {
   icon: React.ReactNode;
   label: string;
@@ -318,7 +318,7 @@ function StatCard({
   color?: string;
 }) {
   const colorMap: Record<string, string> = {
-    emerald: 'bg-emerald-50 text-emerald-600',
+    blue: 'bg-blue-50 text-blue-600',
     teal: 'bg-teal-50 text-teal-600',
     purple: 'bg-purple-50 text-purple-600',
     orange: 'bg-orange-50 text-orange-600',
@@ -329,7 +329,7 @@ function StatCard({
     <Card className="hover:shadow-md transition-shadow">
       <CardContent className="p-5">
         <div className="flex items-center gap-4">
-          <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.emerald}`}>
+          <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.blue}`}>
             {icon}
           </div>
           <div className="min-w-0">
@@ -453,10 +453,48 @@ export default function SellerDashboard() {
   });
   const [sendingPromo, setSendingPromo] = useState(false);
 
+  // New Category Dialog
+  const [newCategoryDialogOpen, setNewCategoryDialogOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [savingNewCategory, setSavingNewCategory] = useState(false);
+
   // Shorthand
   const fmt = (amount: number) => formatCurrency(amount, language);
   const fmtDate = (dateStr: string) => formatDate(dateStr, language);
   const tr = (key: string) => t(key, language);
+
+  // Handle create new category
+  const handleCreateCategory = async () => {
+    if (!newCategoryName.trim()) {
+      toast.error(language === 'fr' ? 'Nom de catégorie requis' : 'Category name is required');
+      return;
+    }
+    setSavingNewCategory(true);
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newCategoryName.trim(), description: newCategoryDesc.trim() || undefined }),
+      });
+      const data = await res.json();
+      if (data.success && data.data) {
+        const newCat = data.data;
+        setCategories(prev => [...prev, { id: newCat.id, name: newCat.name, slug: newCat.slug }]);
+        setProductForm(f => ({ ...f, categoryId: newCat.id }));
+        setNewCategoryName('');
+        setNewCategoryDesc('');
+        setNewCategoryDialogOpen(false);
+        toast.success(language === 'fr' ? 'Catégorie créée avec succès' : 'Category created successfully');
+      } else {
+        toast.error(data.error || (language === 'fr' ? 'Erreur lors de la création' : 'Error creating category'));
+      }
+    } catch {
+      toast.error(language === 'fr' ? 'Erreur réseau' : 'Network error');
+    } finally {
+      setSavingNewCategory(false);
+    }
+  };
 
   // Fetch dashboard data
   const fetchDashboard = useCallback(async () => {
@@ -944,7 +982,7 @@ export default function SellerDashboard() {
     if (loading) {
       return (
         <div className="flex items-center justify-center py-32">
-          <Loader2 className="size-8 animate-spin text-emerald-600" />
+          <Loader2 className="size-8 animate-spin text-blue-600" />
         </div>
       );
     }
@@ -975,7 +1013,7 @@ export default function SellerDashboard() {
       {/* Welcome */}
       <div>
         <h2 className="text-2xl font-bold">
-          {tr('seller.welcome')}, <span className="text-emerald-600">{seller?.shopName || tr('seller.yourShop')}</span> !
+          {tr('seller.welcome')}, <span className="text-blue-600">{seller?.shopName || tr('seller.yourShop')}</span> !
         </h2>
         <p className="text-muted-foreground mt-1">{tr('seller.overviewDesc')}</p>
         {seller && !seller.isApproved && (
@@ -991,7 +1029,7 @@ export default function SellerDashboard() {
           icon={<DollarSign className="size-5" />}
           label={tr('seller.totalRevenue')}
           value={fmt(stats?.totalRevenue || 0)}
-          color="emerald"
+          color="blue"
         />
         <StatCard
           icon={<ShoppingBag className="size-5" />}
@@ -1019,7 +1057,7 @@ export default function SellerDashboard() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg flex items-center gap-2">
-              <BarChart3 className="size-5 text-emerald-600" /> {tr('seller.revenueByProduct')}
+              <BarChart3 className="size-5 text-blue-600" /> {tr('seller.revenueByProduct')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -1043,7 +1081,7 @@ export default function SellerDashboard() {
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg">{tr('seller.recentOrders')}</CardTitle>
-            <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('orders')}>
+            <Button variant="ghost" size="sm" className="text-blue-600 hover:text-blue-700" onClick={() => setActiveTab('orders')}>
               {tr('seller.viewAll')} <ChevronRight className="size-4 ml-1" />
             </Button>
           </div>
@@ -1093,7 +1131,7 @@ export default function SellerDashboard() {
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
-              <TrendingUp className="size-5 text-emerald-600" /> {tr('seller.topProducts')}
+              <TrendingUp className="size-5 text-blue-600" /> {tr('seller.topProducts')}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -1102,7 +1140,7 @@ export default function SellerDashboard() {
                 const imgs = parseImages(product.images);
                 return (
                   <div key={product.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
-                    <span className="text-sm font-bold text-emerald-600 w-6 text-center">#{idx + 1}</span>
+                    <span className="text-sm font-bold text-blue-600 w-6 text-center">#{idx + 1}</span>
                     <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden shrink-0">
                       {imgs[0] ? (
                         <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" />
@@ -1116,7 +1154,7 @@ export default function SellerDashboard() {
                       <p className="font-medium text-sm truncate">{product.name}</p>
                       <p className="text-xs text-muted-foreground">{product.totalQuantity || 0} {tr('seller.sold')}</p>
                     </div>
-                    <span className="font-semibold text-sm text-emerald-700">{fmt(product.totalRevenue || 0)}</span>
+                    <span className="font-semibold text-sm text-blue-700">{fmt(product.totalRevenue || 0)}</span>
                   </div>
                 );
               })}
@@ -1137,7 +1175,7 @@ export default function SellerDashboard() {
           <h2 className="text-2xl font-bold">{tr('seller.products')}</h2>
           <p className="text-muted-foreground">{products.length} {tr('seller.productsListed')}</p>
         </div>
-        <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddProduct}>
+        <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAddProduct}>
           <Plus className="size-4 mr-2" /> {tr('seller.addProduct')}
         </Button>
       </div>
@@ -1203,14 +1241,14 @@ export default function SellerDashboard() {
                             className="group/badge inline-flex items-center gap-1"
                             title={language === 'fr' ? 'Cliquer pour modifier le stock' : 'Click to edit stock'}
                           >
-                            <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-xs group-hover/badge:ring-2 group-hover/badge:ring-emerald-400 transition-all cursor-pointer">
+                            <Badge variant={stock <= 5 ? 'destructive' : 'secondary'} className="text-xs group-hover/badge:ring-2 group-hover/badge:ring-blue-400 transition-all cursor-pointer">
                               {stock}
                             </Badge>
                             <Pencil className="size-3 text-muted-foreground opacity-0 group-hover/badge:opacity-100 transition-opacity" />
                           </button>
                         </TableCell>
                         <TableCell>
-                          <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
+                          <Badge className={`${product.isActive ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-gray-100 text-slate-600 border-gray-200'} border text-xs`}>
                             {product.isActive ? tr('common.active') : tr('common.inactive')}
                           </Badge>
                         </TableCell>
@@ -1236,7 +1274,7 @@ export default function SellerDashboard() {
                               }}
                               title={product.isActive ? tr('common.delete') : tr('seller.activeLabel')}
                             >
-                              {product.isActive ? <Trash2 className="size-4 text-red-500" /> : <Plus className="size-4 text-emerald-500" />}
+                              {product.isActive ? <Trash2 className="size-4 text-red-500" /> : <Plus className="size-4 text-blue-500" />}
                             </Button>
                           </div>
                         </TableCell>
@@ -1279,7 +1317,19 @@ export default function SellerDashboard() {
                 <Input type="number" step="0.01" value={productForm.comparePrice} onChange={(e) => setProductForm(f => ({ ...f, comparePrice: e.target.value }))} placeholder="0.00" />
               </div>
               <div>
-                <Label>{tr('seller.category')} *</Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label>{tr('seller.category')} *</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 px-2"
+                    onClick={() => setNewCategoryDialogOpen(true)}
+                  >
+                    <Plus className="size-3.5" />
+                    {language === 'fr' ? 'Nouvelle catégorie' : 'New Category'}
+                  </Button>
+                </div>
                 <Select value={productForm.categoryId} onValueChange={(v) => setProductForm(f => ({ ...f, categoryId: v }))}>
                   <SelectTrigger><SelectValue placeholder={tr('seller.selectCategory')} /></SelectTrigger>
                   <SelectContent>
@@ -1352,10 +1402,10 @@ export default function SellerDashboard() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingImages}
-                    className="aspect-square w-24 h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20 flex flex-col items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="aspect-square w-24 h-24 rounded-lg border-2 border-dashed border-muted-foreground/30 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/20 flex flex-col items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {uploadingImages ? (
-                      <Loader2 className="size-6 text-emerald-600 animate-spin" />
+                      <Loader2 className="size-6 text-blue-600 animate-spin" />
                     ) : (
                       <ImagePlus className="size-6 text-muted-foreground" />
                     )}
@@ -1387,7 +1437,7 @@ export default function SellerDashboard() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="w-full border-dashed border-emerald-300 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/20"
+                    className="w-full border-dashed border-blue-300 hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/20"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploadingImages}
                   >
@@ -1438,15 +1488,15 @@ export default function SellerDashboard() {
               </div>
               <div className="flex items-center gap-6 sm:col-span-2 flex-wrap">
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={productForm.isFeatured} onChange={(e) => setProductForm(f => ({ ...f, isFeatured: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                  <input type="checkbox" checked={productForm.isFeatured} onChange={(e) => setProductForm(f => ({ ...f, isFeatured: e.target.checked }))} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                   <span className="text-sm">{tr('seller.featured')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={productForm.isDigital} onChange={(e) => setProductForm(f => ({ ...f, isDigital: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                  <input type="checkbox" checked={productForm.isDigital} onChange={(e) => setProductForm(f => ({ ...f, isDigital: e.target.checked }))} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                   <span className="text-sm">{tr('seller.digitalProduct')}</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={productForm.isActive} onChange={(e) => setProductForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                  <input type="checkbox" checked={productForm.isActive} onChange={(e) => setProductForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                   <span className="text-sm">{tr('seller.activeLabel')}</span>
                 </label>
               </div>
@@ -1454,7 +1504,7 @@ export default function SellerDashboard() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setProductDialogOpen(false)}>{tr('common.cancel')}</Button>
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveProduct} disabled={savingProduct}>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={saveProduct} disabled={savingProduct}>
               {savingProduct ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
               {editingProduct ? tr('seller.saveChanges') : tr('seller.addProduct')}
             </Button>
@@ -1467,7 +1517,7 @@ export default function SellerDashboard() {
         <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Eye className="size-5 text-emerald-600" />
+              <Eye className="size-5 text-blue-600" />
               {tr('common.view')} — {viewingProduct?.name}
             </DialogTitle>
           </DialogHeader>
@@ -1510,7 +1560,7 @@ export default function SellerDashboard() {
                           <button
                             key={idx}
                             onClick={() => setDetailImageIndex(idx)}
-                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-emerald-500' : 'border-transparent'}`}
+                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-blue-500' : 'border-transparent'}`}
                           >
                             <img src={img} alt={`${viewingProduct.name} ${idx + 1}`} className="w-full h-full object-cover" />
                           </button>
@@ -1534,7 +1584,7 @@ export default function SellerDashboard() {
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">{tr('seller.price')}</p>
                     <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-bold text-emerald-700">{fmt(viewingProduct.price)}</span>
+                      <span className="text-2xl font-bold text-blue-700">{fmt(viewingProduct.price)}</span>
                       {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
                         <span className="text-sm text-muted-foreground line-through">{fmt(viewingProduct.comparePrice)}</span>
                       )}
@@ -1585,7 +1635,7 @@ export default function SellerDashboard() {
                   {/* Status */}
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">{tr('seller.status')}</p>
-                    <Badge className={`${viewingProduct.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border`}>
+                    <Badge className={`${viewingProduct.isActive ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-gray-100 text-slate-600 border-gray-200'} border`}>
                       {viewingProduct.isActive ? tr('common.active') : tr('common.inactive')}
                     </Badge>
                   </div>
@@ -1622,7 +1672,7 @@ export default function SellerDashboard() {
                     <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Variantes' : 'Variants'}</p>
                     <div className="flex flex-wrap gap-2">
                       {viewingProduct.variants.map((variant) => (
-                        <Badge key={variant.id} className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+                        <Badge key={variant.id} className="bg-blue-50 text-blue-700 border-blue-200 text-xs">
                           {variant.name} — {fmt(variant.price)}
                         </Badge>
                       ))}
@@ -1641,7 +1691,7 @@ export default function SellerDashboard() {
                 {/* Action Buttons */}
                 <div className="flex gap-3 pt-2">
                   <Button
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    className="bg-blue-600 hover:bg-blue-700 text-white"
                     onClick={() => {
                       setProductDetailDialogOpen(false);
                       openEditProduct(viewingProduct);
@@ -1671,7 +1721,7 @@ export default function SellerDashboard() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <PackageCheck className="size-5 text-emerald-600" />
+              <PackageCheck className="size-5 text-blue-600" />
               {language === 'fr' ? 'Modifier le stock' : 'Edit Stock'} — {stockEditProduct?.name}
             </DialogTitle>
           </DialogHeader>
@@ -1730,9 +1780,9 @@ export default function SellerDashboard() {
                 );
               }
               return (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800">
-                  <CheckCircle className="size-5 text-emerald-500 shrink-0" />
-                  <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800">
+                  <CheckCircle className="size-5 text-blue-500 shrink-0" />
+                  <p className="text-sm text-blue-700 dark:text-blue-400">
                     {language === 'fr' ? 'Stock suffisant' : 'Stock sufficient'}
                   </p>
                 </div>
@@ -1741,7 +1791,7 @@ export default function SellerDashboard() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setStockDialogOpen(false)}>{tr('common.cancel')}</Button>
-            <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveStockEdit} disabled={stockEditSaving}>
+            <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={saveStockEdit} disabled={stockEditSaving}>
               {stockEditSaving ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
               {language === 'fr' ? 'Enregistrer' : 'Save'}
             </Button>
@@ -1807,7 +1857,7 @@ export default function SellerDashboard() {
                     <TableRow key={item.id}>
                       <TableCell>
                         <div>
-                          <p className="font-medium text-sm text-emerald-700">{item.order?.orderNumber || '—'}</p>
+                          <p className="font-medium text-sm text-blue-700">{item.order?.orderNumber || '—'}</p>
                           <p className="text-xs text-muted-foreground">{fmtDate(item.createdAt)}</p>
                         </div>
                       </TableCell>
@@ -1962,7 +2012,7 @@ export default function SellerDashboard() {
             <h2 className="text-2xl font-bold">{tr('seller.promotions')}</h2>
             <p className="text-muted-foreground">{promotions.length} {tr('seller.promotionsListed')}</p>
           </div>
-          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddPromotion}>
+          <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAddPromotion}>
             <Plus className="size-4 mr-2" /> {tr('seller.addPromotion')}
           </Button>
         </div>
@@ -2013,7 +2063,7 @@ export default function SellerDashboard() {
                               {getPromoTypeLabel(promo.type)}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-semibold text-emerald-700">
+                          <TableCell className="font-semibold text-blue-700">
                             {getPromoValueDisplay(promo)}
                           </TableCell>
                           <TableCell>
@@ -2034,7 +2084,7 @@ export default function SellerDashboard() {
                           <TableCell>
                             <div className="text-xs space-y-0.5">
                               <div className="flex items-center gap-1">
-                                <Calendar className="size-3 text-emerald-500" />
+                                <Calendar className="size-3 text-blue-500" />
                                 <span>{fmtDate(promo.startDate)}</span>
                               </div>
                               <div className="flex items-center gap-1">
@@ -2045,9 +2095,9 @@ export default function SellerDashboard() {
                           </TableCell>
                           <TableCell>
                             <Badge className={`border text-xs ${
-                              isCurrentlyRunning ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
-                              isExpired ? 'bg-gray-100 text-gray-500 border-gray-200' :
-                              !promo.isActive ? 'bg-gray-100 text-gray-600 border-gray-200' :
+                              isCurrentlyRunning ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                              isExpired ? 'bg-gray-100 text-slate-500 border-gray-200' :
+                              !promo.isActive ? 'bg-gray-100 text-slate-600 border-gray-200' :
                               'bg-yellow-100 text-yellow-700 border-yellow-200'
                             }`}>
                               {isCurrentlyRunning ? tr('common.active') :
@@ -2064,7 +2114,7 @@ export default function SellerDashboard() {
                                 title={promo.isActive ? tr('common.inactive') : tr('common.active')}
                               >
                                 {promo.isActive ? (
-                                  <ToggleRight className="size-4 text-emerald-500" />
+                                  <ToggleRight className="size-4 text-blue-500" />
                                 ) : (
                                   <ToggleLeft className="size-4 text-muted-foreground" />
                                 )}
@@ -2095,7 +2145,7 @@ export default function SellerDashboard() {
           <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Percent className="size-5 text-emerald-600" />
+                <Percent className="size-5 text-blue-600" />
                 {editingPromotion ? tr('seller.editPromotion') : tr('seller.addPromotion')}
               </DialogTitle>
             </DialogHeader>
@@ -2188,7 +2238,7 @@ export default function SellerDashboard() {
                                   setPromotionForm(f => ({ ...f, productIds: f.productIds.filter(id => id !== product.id) }));
                                 }
                               }}
-                              className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                             />
                             <span className="text-sm truncate">{product.name}</span>
                             <span className="text-xs text-muted-foreground ml-auto">{fmt(product.price)}</span>
@@ -2221,7 +2271,7 @@ export default function SellerDashboard() {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={promotionForm.isActive} onChange={(e) => setPromotionForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                    <input type="checkbox" checked={promotionForm.isActive} onChange={(e) => setPromotionForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                     <span className="text-sm">{tr('seller.activeLabel')}</span>
                   </label>
                 </div>
@@ -2229,7 +2279,7 @@ export default function SellerDashboard() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setPromotionDialogOpen(false)}>{tr('common.cancel')}</Button>
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={savePromotion} disabled={savingPromotion}>
+              <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={savePromotion} disabled={savingPromotion}>
                 {savingPromotion ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
                 {editingPromotion ? tr('seller.saveChanges') : tr('seller.addPromotion')}
               </Button>
@@ -2413,7 +2463,7 @@ export default function SellerDashboard() {
             <h2 className="text-2xl font-bold">{tr('seller.coupons')}</h2>
             <p className="text-muted-foreground">{coupons.length} {tr('seller.couponsListed')}</p>
           </div>
-          <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddCoupon}>
+          <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAddCoupon}>
             <Plus className="size-4 mr-2" /> {tr('seller.addCoupon')}
           </Button>
         </div>
@@ -2455,7 +2505,7 @@ export default function SellerDashboard() {
                         <TableRow key={coupon.id}>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <Tag className="size-3.5 text-emerald-600" />
+                              <Tag className="size-3.5 text-blue-600" />
                               <span className="font-mono font-semibold text-sm">{coupon.code}</span>
                             </div>
                             {coupon.description && (
@@ -2467,7 +2517,7 @@ export default function SellerDashboard() {
                               {tr(`promo.type.${coupon.type}`) || coupon.type}
                             </Badge>
                           </TableCell>
-                          <TableCell className="font-semibold text-emerald-700">
+                          <TableCell className="font-semibold text-blue-700">
                             {getCouponValueDisplay(coupon)}
                           </TableCell>
                           <TableCell className="text-sm">
@@ -2480,7 +2530,7 @@ export default function SellerDashboard() {
                           <TableCell>
                             <div className="text-xs space-y-0.5">
                               <div className="flex items-center gap-1">
-                                <Calendar className="size-3 text-emerald-500" />
+                                <Calendar className="size-3 text-blue-500" />
                                 <span>{fmtDate(coupon.startDate)}</span>
                               </div>
                               <div className="flex items-center gap-1">
@@ -2491,9 +2541,9 @@ export default function SellerDashboard() {
                           </TableCell>
                           <TableCell>
                             <Badge className={`border text-xs ${
-                              isCurrentlyRunning ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
-                              isExpired ? 'bg-gray-100 text-gray-500 border-gray-200' :
-                              !coupon.isActive ? 'bg-gray-100 text-gray-600 border-gray-200' :
+                              isCurrentlyRunning ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                              isExpired ? 'bg-gray-100 text-slate-500 border-gray-200' :
+                              !coupon.isActive ? 'bg-gray-100 text-slate-600 border-gray-200' :
                               'bg-yellow-100 text-yellow-700 border-yellow-200'
                             }`}>
                               {isCurrentlyRunning ? tr('common.active') :
@@ -2510,7 +2560,7 @@ export default function SellerDashboard() {
                                 title={coupon.isActive ? tr('common.inactive') : tr('common.active')}
                               >
                                 {coupon.isActive ? (
-                                  <ToggleRight className="size-4 text-emerald-500" />
+                                  <ToggleRight className="size-4 text-blue-500" />
                                 ) : (
                                   <ToggleLeft className="size-4 text-muted-foreground" />
                                 )}
@@ -2541,7 +2591,7 @@ export default function SellerDashboard() {
           <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Tag className="size-5 text-emerald-600" />
+                <Tag className="size-5 text-blue-600" />
                 {editingCoupon ? tr('seller.editCoupon') : tr('seller.addCoupon')}
               </DialogTitle>
             </DialogHeader>
@@ -2649,7 +2699,7 @@ export default function SellerDashboard() {
                 </div>
                 <div className="sm:col-span-2">
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={couponForm.isActive} onChange={(e) => setCouponForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500" />
+                    <input type="checkbox" checked={couponForm.isActive} onChange={(e) => setCouponForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                     <span className="text-sm">{tr('seller.activeLabel')}</span>
                   </label>
                 </div>
@@ -2657,7 +2707,7 @@ export default function SellerDashboard() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setCouponDialogOpen(false)}>{tr('common.cancel')}</Button>
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={saveCoupon} disabled={savingCoupon}>
+              <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={saveCoupon} disabled={savingCoupon}>
                 {savingCoupon ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
                 {editingCoupon ? tr('seller.saveChanges') : tr('seller.addCoupon')}
               </Button>
@@ -2679,7 +2729,7 @@ export default function SellerDashboard() {
             {newsletterStats && (
               <div className="grid grid-cols-3 gap-3 mb-4">
                 <div className="text-center p-3 bg-muted/50 rounded-lg">
-                  <p className="text-2xl font-bold text-emerald-600">{newsletterStats.totalSubscribers}</p>
+                  <p className="text-2xl font-bold text-blue-600">{newsletterStats.totalSubscribers}</p>
                   <p className="text-xs text-muted-foreground">{tr('seller.totalSubscribers')}</p>
                 </div>
                 <div className="text-center p-3 bg-muted/50 rounded-lg">
@@ -2768,7 +2818,7 @@ export default function SellerDashboard() {
             <Button
               variant="outline"
               size="sm"
-              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+              className="text-blue-600 border-blue-200 hover:bg-blue-50"
               onClick={() => markAllNotificationsRead()}
             >
               <CheckCircle className="size-4 mr-1" />
@@ -2788,12 +2838,12 @@ export default function SellerDashboard() {
             {notifications.map((notification) => {
               const notifIcon = (() => {
                 switch (notification.type) {
-                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+                  case 'ORDER': return <Package className="size-5 text-blue-600" />;
                   case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
                   case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
                   case 'ERROR': return <XCircle className="size-5 text-red-600" />;
                   case 'PROMO': return <Tag className="size-5 text-purple-600" />;
-                  default: return <Bell className="size-5 text-gray-600" />;
+                  default: return <Bell className="size-5 text-slate-600" />;
                 }
               })();
 
@@ -2801,7 +2851,7 @@ export default function SellerDashboard() {
                 <Card
                   key={notification.id}
                   className={`cursor-pointer hover:shadow-md transition-all ${
-                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+                    !notification.isRead ? 'border-blue-200 bg-blue-50/30' : ''
                   }`}
                   onClick={async () => {
                     if (!notification.isRead) {
@@ -2821,7 +2871,7 @@ export default function SellerDashboard() {
                             {notification.title}
                           </p>
                           {!notification.isRead && (
-                            <div className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                            <div className="size-2 rounded-full bg-blue-500 shrink-0" />
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">
@@ -2856,11 +2906,11 @@ export default function SellerDashboard() {
         {/* Shop Info */}
         <Card className="lg:col-span-1">
           <CardContent className="p-6 flex flex-col items-center text-center">
-            <div className="size-20 rounded-xl bg-emerald-50 flex items-center justify-center mb-4 overflow-hidden">
+            <div className="size-20 rounded-xl bg-blue-50 flex items-center justify-center mb-4 overflow-hidden">
               {seller?.logo ? (
                 <img src={seller.logo} alt={seller.shopName} className="w-full h-full object-cover" />
               ) : (
-                <Store className="size-10 text-emerald-600" />
+                <Store className="size-10 text-blue-600" />
               )}
             </div>
             <h3 className="text-lg font-bold">{seller?.shopName || tr('seller.yourShop')}</h3>
@@ -2869,7 +2919,7 @@ export default function SellerDashboard() {
               <span className="text-sm text-muted-foreground">{seller?.rating?.toFixed(1) || '0.0'}</span>
               <span className="text-xs text-muted-foreground">&#8226; {seller?.totalSales || 0} {tr('seller.sales')}</span>
             </div>
-            <Badge className={`mt-2 ${seller?.isApproved ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border`}>
+            <Badge className={`mt-2 ${seller?.isApproved ? 'bg-blue-100 text-blue-700 border-blue-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border`}>
               {seller?.isApproved ? tr('seller.approved') : tr('seller.pendingApproval')}
             </Badge>
           </CardContent>
@@ -2925,8 +2975,8 @@ export default function SellerDashboard() {
           <div className="p-4 border-b">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Store className="size-5 text-emerald-600" />
-                <span className="font-semibold text-emerald-700">{seller?.shopName || tr('seller.dashboard')}</span>
+                <Store className="size-5 text-blue-600" />
+                <span className="font-semibold text-blue-700">{seller?.shopName || tr('seller.dashboard')}</span>
               </div>
               <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(false)}>
                 <X className="size-5" />
@@ -2976,6 +3026,57 @@ export default function SellerDashboard() {
           {renderContent()}
         </div>
       </main>
+
+      {/* New Category Dialog */}
+      <Dialog open={newCategoryDialogOpen} onOpenChange={setNewCategoryDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Plus className="size-5 text-blue-600" />
+              {language === 'fr' ? 'Nouvelle catégorie' : 'New Category'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>{language === 'fr' ? 'Nom de la catégorie' : 'Category Name'} *</Label>
+              <Input
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder={language === 'fr' ? 'Ex: Électronique, Mode...' : 'e.g. Electronics, Fashion...'}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && newCategoryName.trim()) handleCreateCategory();
+                }}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>{language === 'fr' ? 'Description (optionnel)' : 'Description (optional)'}</Label>
+              <Textarea
+                value={newCategoryDesc}
+                onChange={(e) => setNewCategoryDesc(e.target.value)}
+                placeholder={language === 'fr' ? 'Description courte de la catégorie...' : 'Short description of the category...'}
+                rows={2}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setNewCategoryDialogOpen(false)}>
+              {language === 'fr' ? 'Annuler' : 'Cancel'}
+            </Button>
+            <Button
+              onClick={handleCreateCategory}
+              disabled={savingNewCategory || !newCategoryName.trim()}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {savingNewCategory ? (
+                <Loader2 className="size-4 animate-spin mr-2" />
+              ) : (
+                <Plus className="size-4 mr-2" />
+              )}
+              {language === 'fr' ? 'Créer' : 'Create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

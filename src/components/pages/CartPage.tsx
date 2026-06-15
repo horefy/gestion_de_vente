@@ -153,7 +153,7 @@ export default function CartPage() {
           variant="outline"
           size="sm"
           onClick={() => navigate('home')}
-          className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+          className="text-blue-600 border-blue-200 hover:bg-blue-50"
         >
           <ShoppingBag className="size-4 mr-2" />
           {t('cart.continueShopping', lang)}
@@ -196,7 +196,7 @@ export default function CartPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <h3
-                            className="font-semibold text-foreground hover:text-emerald-600 cursor-pointer transition-colors truncate"
+                            className="font-semibold text-foreground hover:text-blue-600 cursor-pointer transition-colors truncate"
                             onClick={() => navigate('product', { id: item.productId, slug: item.product.slug })}
                           >
                             {item.product.name}
@@ -279,22 +279,22 @@ export default function CartPage() {
                   <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
                   <span className="font-medium">
                     {shippingCost === 0 ? (
-                      <span className="text-emerald-600">{t('cart.free', lang)}</span>
+                      <span className="text-blue-600">{t('cart.free', lang)}</span>
                     ) : (
                       formatPrice(shippingCost)
                     )}
                   </span>
                 </div>
                 {shippingCost > 0 && (
-                  <p className="text-xs text-emerald-600">
+                  <p className="text-xs text-blue-600">
                     <Truck className="size-3 inline mr-1" />
                     {t('product.freeShippingOver', lang).replace('{amount}', formatPrice(250000))}
                   </p>
                 )}
                 {discountAmount > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-emerald-600">{t('cart.discount', lang)}</span>
-                    <span className="font-medium text-emerald-600">-{formatPrice(discountAmount)}</span>
+                    <span className="text-blue-600">{t('cart.discount', lang)}</span>
+                    <span className="font-medium text-blue-600">-{formatPrice(discountAmount)}</span>
                   </div>
                 )}
               </div>
@@ -304,15 +304,15 @@ export default function CartPage() {
               {/* Coupon Code */}
               <div className="space-y-2">
                 {appliedCoupon ? (
-                  <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                  <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <Tag className="size-4 text-emerald-600" />
-                      <span className="text-sm font-medium text-emerald-700">{appliedCoupon.code}</span>
+                      <Tag className="size-4 text-blue-600" />
+                      <span className="text-sm font-medium text-blue-700">{appliedCoupon.code}</span>
                     </div>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-6 w-6 text-emerald-600 hover:text-red-500"
+                      className="h-6 w-6 text-blue-600 hover:text-red-500"
                       onClick={handleRemoveCoupon}
                     >
                       <X className="size-3" />
@@ -332,7 +332,7 @@ export default function CartPage() {
                       size="sm"
                       onClick={handleApplyCoupon}
                       disabled={couponLoading || !couponCode.trim()}
-                      className="border-emerald-200 text-emerald-600 hover:bg-emerald-50"
+                      className="border-blue-200 text-blue-600 hover:bg-blue-50"
                     >
                       {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
                     </Button>
@@ -349,7 +349,7 @@ export default function CartPage() {
 
               <Button
                 onClick={handleCheckout}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-12 text-base"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white h-12 text-base"
               >
                 {t('cart.proceedCheckout', lang)}
                 <ArrowRight className="size-4 ml-2" />
@@ -366,7 +366,7 @@ export default function CartPage() {
               {/* Payment methods */}
               <div className="pt-4 border-t">
                 <div className="flex items-center gap-2 mb-2">
-                  <ShieldCheck className="size-4 text-emerald-600" />
+                  <ShieldCheck className="size-4 text-blue-600" />
                   <span className="text-xs font-medium text-muted-foreground">{t('cart.secureCheckoutLabel', lang)}</span>
                 </div>
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">

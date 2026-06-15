@@ -48,7 +48,7 @@ export default function SiteBreadcrumb() {
                       e.preventDefault();
                       if (crumb.page) navigate(crumb.page, crumb.params || {});
                     }}
-                    className="hover:text-emerald-600 transition-colors cursor-pointer"
+                    className="hover:text-blue-600 transition-colors cursor-pointer"
                     aria-label={t('breadcrumb.navigateTo', lang) + ' ' + crumb.label}
                   >
                     {idx === 0 ? (

@@ -81,15 +81,15 @@ export default function Footer() {
   ];
 
   return (
-    <footer className="bg-gray-900 text-gray-300 mt-auto">
+    <footer className="bg-slate-900 text-slate-300 mt-auto">
       {/* Newsletter / Promo Bar */}
-      <div className="bg-emerald-600">
+      <div className="bg-blue-600">
         <div className="max-w-7xl mx-auto px-4 py-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3 text-white">
             <Mail className="size-6 shrink-0" />
             <div>
               <p className="font-semibold text-sm">{t('footer.newsletterTitle', lang)}</p>
-              <p className="text-emerald-100 text-xs">{t('footer.newsletterDesc', lang)}</p>
+              <p className="text-blue-100 text-xs">{t('footer.newsletterDesc', lang)}</p>
             </div>
           </div>
           <form onSubmit={handleFooterNewsletter} className="flex w-full sm:w-auto gap-2">
@@ -106,12 +106,12 @@ export default function Footer() {
                   value={footerEmail}
                   onChange={(e) => setFooterEmail(e.target.value)}
                   required
-                  className="h-10 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-emerald-200 text-sm focus:outline-none focus:ring-2 focus:ring-white/30 flex-1 sm:w-64"
+                  className="h-10 px-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-blue-200 text-sm focus:outline-none focus:ring-2 focus:ring-white/30 flex-1 sm:w-64"
                 />
                 <button
                   type="submit"
                   disabled={footerNewsletterLoading}
-                  className="h-10 px-5 bg-white text-emerald-700 font-semibold text-sm rounded-lg hover:bg-gray-100 transition-colors shrink-0 disabled:opacity-60"
+                  className="h-10 px-5 bg-white text-blue-700 font-semibold text-sm rounded-lg hover:bg-gray-100 transition-colors shrink-0 disabled:opacity-60"
                 >
                   {footerNewsletterLoading ? <Loader2 className="size-4 animate-spin" /> : t('footer.subscribe', lang)}
                 </button>
@@ -130,62 +130,62 @@ export default function Footer() {
               onClick={() => handleNav('home')}
               className="flex items-center gap-2 mb-4"
             >
-              <Store className="size-7 text-emerald-400" />
+              <Store className="size-7 text-blue-400" />
               <span className="text-xl font-bold text-white">
-                Market<span className="text-emerald-400">Zone</span>
+                Market<span className="text-blue-400">Zone</span>
               </span>
             </button>
-            <p className="text-sm leading-relaxed text-gray-400 mb-5">
+            <p className="text-sm leading-relaxed text-slate-400 mb-5">
               {t('footer.aboutText', lang)}
             </p>
             <div className="flex items-center gap-3">
               <a
                 href="#"
-                className="size-9 rounded-full bg-gray-800 hover:bg-emerald-600 flex items-center justify-center transition-colors"
+                className="size-9 rounded-full bg-slate-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
               >
                 <Facebook className="size-4" />
               </a>
               <a
                 href="#"
-                className="size-9 rounded-full bg-gray-800 hover:bg-emerald-600 flex items-center justify-center transition-colors"
+                className="size-9 rounded-full bg-slate-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
               >
                 <Twitter className="size-4" />
               </a>
               <a
                 href="#"
-                className="size-9 rounded-full bg-gray-800 hover:bg-emerald-600 flex items-center justify-center transition-colors"
+                className="size-9 rounded-full bg-slate-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
               >
                 <Instagram className="size-4" />
               </a>
               <a
                 href="#"
-                className="size-9 rounded-full bg-gray-800 hover:bg-emerald-600 flex items-center justify-center transition-colors"
+                className="size-9 rounded-full bg-slate-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
               >
                 <Youtube className="size-4" />
               </a>
             </div>
             <div className="mt-5 space-y-2">
-              <div className="flex items-center gap-2 text-sm text-gray-400">
-                <MapPin className="size-4 text-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 text-sm text-slate-400">
+                <MapPin className="size-4 text-blue-400 shrink-0" />
                 123 Market Street, NY 10001
               </div>
-              <div className="flex items-center gap-2 text-sm text-gray-400">
-                <Phone className="size-4 text-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 text-sm text-slate-400">
+                <Phone className="size-4 text-blue-400 shrink-0" />
                 {t('topbar.phone', lang)}
               </div>
-              <div className="flex items-center gap-2 text-sm text-gray-400">
-                <Mail className="size-4 text-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 text-sm text-slate-400">
+                <Mail className="size-4 text-blue-400 shrink-0" />
                 support@marketzone.com
               </div>
             </div>
             {/* Language toggle in footer */}
             <button
               onClick={() => setLanguage(lang === 'fr' ? 'en' : 'fr')}
-              className="mt-4 flex items-center gap-2 text-sm text-gray-400 hover:text-emerald-400 transition-colors"
+              className="mt-4 flex items-center gap-2 text-sm text-slate-400 hover:text-blue-400 transition-colors"
             >
               <Globe className="size-4" />
               {lang === 'fr' ? 'Français' : 'English'}
-              <span className="text-emerald-400">/</span>
+              <span className="text-blue-400">/</span>
               {lang === 'fr' ? 'English' : 'Français'}
             </button>
           </div>
@@ -200,7 +200,7 @@ export default function Footer() {
                 <li key={link.labelKey}>
                   <button
                     onClick={() => handleNav(link.page, link.params)}
-                    className="text-sm text-gray-400 hover:text-emerald-400 transition-colors"
+                    className="text-sm text-slate-400 hover:text-blue-400 transition-colors"
                   >
                     {t(link.labelKey, lang)}
                   </button>
@@ -219,7 +219,7 @@ export default function Footer() {
                 <li key={link.labelKey}>
                   <button
                     onClick={() => handleNav(link.page, link.params)}
-                    className="text-sm text-gray-400 hover:text-emerald-400 transition-colors"
+                    className="text-sm text-slate-400 hover:text-blue-400 transition-colors"
                   >
                     {t(link.labelKey, lang)}
                   </button>
@@ -238,7 +238,7 @@ export default function Footer() {
                 <li key={link.labelKey}>
                   <button
                     onClick={() => handleNav(link.page, link.params)}
-                    className="text-sm text-gray-400 hover:text-emerald-400 transition-colors"
+                    className="text-sm text-slate-400 hover:text-blue-400 transition-colors"
                   >
                     {t(link.labelKey, lang)}
                   </button>
@@ -250,27 +250,27 @@ export default function Footer() {
       </div>
 
       {/* Bottom Bar */}
-      <Separator className="bg-gray-800" />
+      <Separator className="bg-slate-800" />
       <div className="max-w-7xl mx-auto px-4 py-5">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-slate-500">
             &copy; {new Date().getFullYear()} MarketZone. {t('footer.rights', lang)}
           </p>
 
           {/* Payment Methods */}
           <div className="flex items-center gap-3">
-            <span className="text-xs text-gray-500 mr-1">{t('footer.weAccept', lang)}</span>
+            <span className="text-xs text-slate-500 mr-1">{t('footer.weAccept', lang)}</span>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-1 bg-gray-800 rounded text-[10px] font-bold text-blue-400 border border-gray-700">
+              <span className="px-2 py-1 bg-slate-800 rounded text-[10px] font-bold text-blue-400 border border-slate-700">
                 VISA
               </span>
-              <span className="px-2 py-1 bg-gray-800 rounded text-[10px] font-bold text-red-400 border border-gray-700">
+              <span className="px-2 py-1 bg-slate-800 rounded text-[10px] font-bold text-red-400 border border-slate-700">
                 MC
               </span>
-              <span className="px-2 py-1 bg-gray-800 rounded text-[10px] font-bold text-blue-300 border border-gray-700">
+              <span className="px-2 py-1 bg-slate-800 rounded text-[10px] font-bold text-blue-300 border border-slate-700">
                 PayPal
               </span>
-              <span className="px-2 py-1 bg-gray-800 rounded text-[10px] font-bold text-amber-400 border border-gray-700">
+              <span className="px-2 py-1 bg-slate-800 rounded text-[10px] font-bold text-amber-400 border border-slate-700">
                 Apple Pay
               </span>
             </div>
@@ -280,13 +280,13 @@ export default function Footer() {
           <div className="flex items-center gap-4">
             <button
               onClick={() => handleNav('home', { section: 'privacy' })}
-              className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
+              className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
             >
               {t('footer.privacy', lang)}
             </button>
             <button
               onClick={() => handleNav('home', { section: 'terms' })}
-              className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
+              className="text-xs text-slate-500 hover:text-slate-300 transition-colors"
             >
               {t('footer.terms', lang)}
             </button>

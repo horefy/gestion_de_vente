@@ -213,7 +213,7 @@ export default function ClientDashboard() {
       case 'PROCESSING':
         return 'bg-purple-100 text-purple-800 border-purple-200';
       case 'SHIPPED':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'DELIVERED':
         return 'bg-green-100 text-green-800 border-green-200';
       case 'CANCELLED':
@@ -221,7 +221,7 @@ export default function ClientDashboard() {
       case 'REFUNDED':
         return 'bg-orange-100 text-orange-800 border-orange-200';
       default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
+        return 'bg-gray-100 text-slate-800 border-gray-200';
     }
   }
 
@@ -441,7 +441,7 @@ export default function ClientDashboard() {
     icon,
     label,
     value,
-    color = 'emerald',
+    color = 'blue',
   }: {
     icon: React.ReactNode;
     label: string;
@@ -449,7 +449,7 @@ export default function ClientDashboard() {
     color?: string;
   }) => {
     const colorMap: Record<string, string> = {
-      emerald: 'bg-emerald-50 text-emerald-600',
+      blue: 'bg-blue-50 text-blue-600',
       yellow: 'bg-yellow-50 text-yellow-600',
       purple: 'bg-purple-50 text-purple-600',
       orange: 'bg-orange-50 text-orange-600',
@@ -459,7 +459,7 @@ export default function ClientDashboard() {
       <Card className="hover:shadow-md transition-shadow">
         <CardContent className="p-5">
           <div className="flex items-center gap-4">
-            <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.emerald}`}>
+            <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.blue}`}>
               {icon}
             </div>
             <div className="min-w-0">
@@ -491,7 +491,7 @@ export default function ClientDashboard() {
             <Button
               variant="outline"
               size="sm"
-              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+              className="text-blue-600 border-blue-200 hover:bg-blue-50"
               onClick={() => markAllNotificationsRead()}
             >
               <CheckCircle className="size-4 mr-1" />
@@ -511,12 +511,12 @@ export default function ClientDashboard() {
             {notifications.map((notification) => {
               const notifIcon = (() => {
                 switch (notification.type) {
-                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+                  case 'ORDER': return <Package className="size-5 text-blue-600" />;
                   case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
                   case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
                   case 'ERROR': return <XCircle className="size-5 text-red-600" />;
                   case 'PROMO': return <Tag className="size-5 text-purple-600" />;
-                  default: return <Bell className="size-5 text-gray-600" />;
+                  default: return <Bell className="size-5 text-slate-600" />;
                 }
               })();
 
@@ -524,7 +524,7 @@ export default function ClientDashboard() {
                 <Card
                   key={notification.id}
                   className={`cursor-pointer hover:shadow-md transition-all ${
-                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+                    !notification.isRead ? 'border-blue-200 bg-blue-50/30' : ''
                   }`}
                   onClick={async () => {
                     if (!notification.isRead) {
@@ -544,7 +544,7 @@ export default function ClientDashboard() {
                             {notification.title}
                           </p>
                           {!notification.isRead && (
-                            <div className="size-2 rounded-full bg-emerald-500 shrink-0" />
+                            <div className="size-2 rounded-full bg-blue-500 shrink-0" />
                           )}
                         </div>
                         <p className="text-sm text-muted-foreground mt-1">
@@ -575,7 +575,7 @@ export default function ClientDashboard() {
     if (loading) {
       return (
         <div className="flex items-center justify-center py-32">
-          <Loader2 className="size-8 animate-spin text-emerald-600" />
+          <Loader2 className="size-8 animate-spin text-blue-600" />
         </div>
       );
     }
@@ -605,7 +605,7 @@ export default function ClientDashboard() {
       <div>
         <h2 className="text-2xl font-bold">
           {t('client.welcomeBack', language)},{' '}
-          <span className="text-emerald-600">{user?.name || 'User'}</span> !
+          <span className="text-blue-600">{user?.name || 'User'}</span> !
         </h2>
         <p className="text-muted-foreground mt-1">{t('client.accountSummary', language)}</p>
       </div>
@@ -616,7 +616,7 @@ export default function ClientDashboard() {
           icon={<Package className="size-5" />}
           label={t('client.totalOrders', language)}
           value={totalOrders}
-          color="emerald"
+          color="blue"
         />
         <StatCard
           icon={<Clock className="size-5" />}
@@ -646,7 +646,7 @@ export default function ClientDashboard() {
             <Button
               variant="ghost"
               size="sm"
-              className="text-emerald-600 hover:text-emerald-700"
+              className="text-blue-600 hover:text-blue-700"
               onClick={() => setActiveTab('orders')}
             >
               {t('client.viewAll', language)} <ChevronRight className="size-4 ml-1" />
@@ -684,7 +684,7 @@ export default function ClientDashboard() {
                         setExpandedOrder(order.id);
                       }}
                     >
-                      <TableCell className="font-medium text-emerald-700">
+                      <TableCell className="font-medium text-blue-700">
                         {order.orderNumber}
                       </TableCell>
                       <TableCell className="text-muted-foreground">
@@ -732,11 +732,11 @@ export default function ClientDashboard() {
         ].map((item) => (
           <Card
             key={item.labelKey}
-            className="cursor-pointer hover:shadow-md hover:border-emerald-200 transition-all"
+            className="cursor-pointer hover:shadow-md hover:border-blue-200 transition-all"
             onClick={() => setActiveTab(item.tab)}
           >
             <CardContent className="p-5 flex items-center gap-4">
-              <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">{item.icon}</div>
+              <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">{item.icon}</div>
               <div>
                 <p className="font-semibold">{t(item.labelKey, language)}</p>
                 <p className="text-sm text-muted-foreground">{item.desc}</p>
@@ -781,11 +781,11 @@ export default function ClientDashboard() {
                 onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
               >
                 <div className="flex items-center gap-4">
-                  <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+                  <div className="p-2 rounded-lg bg-blue-50 text-blue-600">
                     <Package className="size-5" />
                   </div>
                   <div>
-                    <p className="font-semibold text-emerald-700">{order.orderNumber}</p>
+                    <p className="font-semibold text-blue-700">{order.orderNumber}</p>
                     <p className="text-sm text-muted-foreground">
                       {formatDate(order.createdAt)}
                     </p>
@@ -816,14 +816,14 @@ export default function ClientDashboard() {
                     </div>
                     <div>
                       <p className="text-muted-foreground">{t('client.totalAmount', language)}</p>
-                      <p className="font-bold text-emerald-700">
+                      <p className="font-bold text-blue-700">
                         {formatCurrency(order.totalAmount)}
                       </p>
                     </div>
                   </div>
 
                   {order.discountAmount > 0 && (
-                    <div className="text-sm bg-emerald-50 text-emerald-700 px-3 py-2 rounded-lg inline-flex items-center gap-2">
+                    <div className="text-sm bg-blue-50 text-blue-700 px-3 py-2 rounded-lg inline-flex items-center gap-2">
                       <CheckCircle className="size-4" />
                       {t('client.discountApplied', language)}: -{formatCurrency(order.discountAmount)}
                       {order.coupon && (
@@ -880,7 +880,7 @@ export default function ClientDashboard() {
                   <Separator />
                   <div className="text-sm">
                     <p className="font-semibold mb-1 flex items-center gap-2">
-                      <MapPin className="size-4 text-emerald-600" />{' '}
+                      <MapPin className="size-4 text-blue-600" />{' '}
                       {t('client.shippingAddress', language)}
                     </p>
                     <p className="text-muted-foreground">
@@ -914,7 +914,7 @@ export default function ClientDashboard() {
                       <p className="font-semibold mb-1">
                         {t('cart.couponCode', language)}
                       </p>
-                      <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+                      <Badge className="bg-blue-50 text-blue-700 border-blue-200 text-xs">
                         {order.coupon.code}
                       </Badge>
                     </div>
@@ -947,7 +947,7 @@ export default function ClientDashboard() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+                      className="text-blue-600 border-blue-200 hover:bg-blue-50"
                       onClick={() => navigate('order-detail', { id: order.id })}
                     >
                       <Eye className="size-4 mr-1" /> {t('client.viewFullDetails', language)}
@@ -1032,7 +1032,7 @@ export default function ClientDashboard() {
                 {/* Info */}
                 <CardContent className="p-4">
                   <h3
-                    className="font-semibold text-sm line-clamp-2 cursor-pointer hover:text-emerald-600 transition-colors"
+                    className="font-semibold text-sm line-clamp-2 cursor-pointer hover:text-blue-600 transition-colors"
                     onClick={() =>
                       navigate('product', { id: product.id, slug: product.slug })
                     }
@@ -1045,7 +1045,7 @@ export default function ClientDashboard() {
                     </p>
                   )}
                   <div className="flex items-center gap-2 mt-2">
-                    <span className="font-bold text-emerald-700">
+                    <span className="font-bold text-blue-700">
                       {formatCurrency(product.price)}
                     </span>
                     {product.comparePrice && product.comparePrice > product.price && (
@@ -1062,7 +1062,7 @@ export default function ClientDashboard() {
                   <div className="flex gap-2 mt-3">
                     <Button
                       size="sm"
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white"
                       onClick={() =>
                         navigate('product', { id: product.id, slug: product.slug })
                       }
@@ -1099,7 +1099,7 @@ export default function ClientDashboard() {
             {addresses.length} {t('client.savedAddresses', language)}
           </p>
         </div>
-        <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddAddress}>
+        <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={openAddAddress}>
           <Plus className="size-4 mr-2" /> {t('client.addAddress', language)}
         </Button>
       </div>
@@ -1117,18 +1117,18 @@ export default function ClientDashboard() {
           {addresses.map((addr) => (
             <Card
               key={addr.id}
-              className={`relative ${addr.isDefault ? 'border-emerald-300 ring-1 ring-emerald-200' : ''}`}
+              className={`relative ${addr.isDefault ? 'border-blue-300 ring-1 ring-blue-200' : ''}`}
             >
               {addr.isDefault && (
                 <div className="absolute top-3 right-3">
-                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs">
+                  <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-xs">
                     {t('client.defaultAddress', language)}
                   </Badge>
                 </div>
               )}
               <CardContent className="p-5">
                 {addr.label && (
-                  <p className="font-semibold text-emerald-700 mb-1">{addr.label}</p>
+                  <p className="font-semibold text-blue-700 mb-1">{addr.label}</p>
                 )}
                 <p className="font-medium">
                   {addr.firstName} {addr.lastName}
@@ -1264,7 +1264,7 @@ export default function ClientDashboard() {
                 id="isDefault"
                 checked={addressForm.isDefault}
                 onChange={(e) => setAddressForm((f) => ({ ...f, isDefault: e.target.checked }))}
-                className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
               />
               <Label htmlFor="isDefault" className="cursor-pointer">
                 {t('client.setDefault', language)}
@@ -1276,7 +1276,7 @@ export default function ClientDashboard() {
               {t('common.cancel', language)}
             </Button>
             <Button
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
               onClick={saveAddress}
               disabled={savingAddress}
             >
@@ -1304,18 +1304,18 @@ export default function ClientDashboard() {
           <CardContent className="p-6 flex flex-col items-center text-center">
             <Avatar className="size-24 mb-4">
               {user?.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
-              <AvatarFallback className="bg-emerald-100 text-emerald-700 text-2xl font-bold">
+              <AvatarFallback className="bg-blue-100 text-blue-700 text-2xl font-bold">
                 {user?.name?.charAt(0)?.toUpperCase() || 'U'}
               </AvatarFallback>
             </Avatar>
             <h3 className="text-lg font-bold">{user?.name}</h3>
             <p className="text-sm text-muted-foreground">{user?.email}</p>
-            <Badge className="mt-2 bg-emerald-100 text-emerald-700 border-emerald-200">
+            <Badge className="mt-2 bg-blue-100 text-blue-700 border-blue-200">
               {user?.role || 'CLIENT'}
             </Badge>
             <div className="w-full mt-4 space-y-2">
               <Badge
-                className={`w-full justify-center ${user?.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}
+                className={`w-full justify-center ${user?.isActive ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-red-50 text-red-700 border-red-200'}`}
               >
                 {user?.isActive ? t('common.active', language) : t('common.inactive', language)}
               </Badge>
@@ -1392,7 +1392,7 @@ export default function ClientDashboard() {
               </div>
             </div>
             <div className="flex gap-2 pt-2">
-              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Button className="bg-blue-600 hover:bg-blue-700 text-white">
                 {t('client.updatePassword', language)}
               </Button>
             </div>
@@ -1427,7 +1427,7 @@ export default function ClientDashboard() {
             <div className="flex items-center gap-3">
               <Avatar className="size-10">
                 {user?.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
-                <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-bold">
+                <AvatarFallback className="bg-blue-100 text-blue-700 text-sm font-bold">
                   {user?.name?.charAt(0)?.toUpperCase() || 'U'}
                 </AvatarFallback>
               </Avatar>
@@ -1457,7 +1457,7 @@ export default function ClientDashboard() {
                 }}
                 className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                   activeTab === item.key
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    ? 'bg-blue-50 text-blue-700 border border-blue-200'
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
                 }`}
               >
