@@ -1,0 +1,1511 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Input } from '@/components/ui/input';
+     8→import { Label } from '@/components/ui/label';
+     9→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+    10→import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+    11→import { Checkbox } from '@/components/ui/checkbox';
+    12→import { Separator } from '@/components/ui/separator';
+    13→import { Badge } from '@/components/ui/badge';
+    14→import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+    15→import { toast } from 'sonner';
+    16→import {
+    17→  MapPin,
+    18→  Truck,
+    19→  CreditCard,
+    20→  ClipboardCheck,
+    21→  CheckCircle2,
+    22→  ChevronRight,
+    23→  ChevronDown,
+    24→  Plus,
+    25→  Loader2,
+    26→  ShoppingBag,
+    27→  Package,
+    28→  ShieldCheck,
+    29→  ArrowLeft,
+    30→  ArrowRight,
+    31→  Lock,
+    32→  Phone,
+    33→  MessageCircle,
+    34→  FileText,
+    35→  Copy,
+    36→  Check,
+    37→  Clock,
+    38→  AlertCircle,
+    39→  Tag,
+    40→  X,
+    41→} from 'lucide-react';
+    42→import InvoiceDownload from '@/components/shared/InvoiceDownload';
+    43→import { CartItemType } from '@/store/useStore';
+    44→
+    45→// Types
+    46→interface Address {
+    47→  id: string;
+    48→  label: string | null;
+    49→  firstName: string;
+    50→  lastName: string;
+    51→  phone: string | null;
+    52→  street: string;
+    53→  city: string;
+    54→  state: string | null;
+    55→  zipCode: string;
+    56→  country: string;
+    57→  isDefault: boolean;
+    58→}
+    59→
+    60→interface ShippingMethod {
+    61→  id: string;
+    62→  name: string;
+    63→  description: string | null;
+    64→  price: number;
+    65→  estimatedDays: string;
+    66→  isActive: boolean;
+    67→}
+    68→
+    69→export default function CheckoutPage() {
+    70→  const { cartItems, cartTotal, navigate, user, clearCart, language } = useStore();
+    71→  const lang = language;
+    72→  const formatPrice = (price: number) => {
+    73→    const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+    74→      minimumFractionDigits: 0,
+    75→      maximumFractionDigits: 0,
+    76→    }).format(price);
+    77→    return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+    78→  };
+    79→
+    80→  function parseImages(imagesJson: string): string[] {
+    81→    try {
+    82→      const parsed = JSON.parse(imagesJson);
+    83→      return Array.isArray(parsed) ? parsed : [];
+    84→    } catch {
+    85→      return [];
+    86→    }
+    87→  }
+    88→
+    89→  // Step
+    90→  const [currentStep, setCurrentStep] = useState(1);
+    91→
+    92→  // Step 1 - Shipping
+    93→  const [addresses, setAddresses] = useState<Address[]>([]);
+    94→  const [shippingMethods, setShippingMethods] = useState<ShippingMethod[]>([]);
+    95→  const [selectedAddressId, setSelectedAddressId] = useState<string>('');
+    96→  const [selectedShippingMethodId, setSelectedShippingMethodId] = useState<string>('');
+    97→  const [isLoadingAddresses, setIsLoadingAddresses] = useState(false);
+    98→  const [isLoadingShipping, setIsLoadingShipping] = useState(false);
+    99→  const [showNewAddressForm, setShowNewAddressForm] = useState(false);
+   100→
+   101→  // New address form
+   102→  const [newAddress, setNewAddress] = useState({
+   103→    label: '',
+   104→    firstName: '',
+   105→    lastName: '',
+   106→    phone: '',
+   107→    street: '',
+   108→    city: '',
+   109→    state: '',
+   110→    zipCode: '',
+   111→    country: lang === 'fr' ? 'France' : 'United States',
+   112→    isDefault: false,
+   113→  });
+   114→  const [addressErrors, setAddressErrors] = useState<Record<string, string>>({});
+   115→  const [savingAddress, setSavingAddress] = useState(false);
+   116→
+   117→  // Step 2 - Payment
+   118→  const [cardNumber, setCardNumber] = useState('');
+   119→  const [cardExpiry, setCardExpiry] = useState('');
+   120→  const [cardCvv, setCardCvv] = useState('');
+   121→  const [cardName, setCardName] = useState('');
+   122→  const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
+   123→  const [paymentMethod, setPaymentMethod] = useState<'card' | 'mvola' | 'orange'>('card');
+   124→  const [mobileNumber, setMobileNumber] = useState('');
+   125→  const [mobileNumberError, setMobileNumberError] = useState('');
+   126→
+   127→  // Step 3 - Review
+   128→  const [placingOrder, setPlacingOrder] = useState(false);
+   129→
+   130→  // Coupon
+   131→  const [couponCode, setCouponCode] = useState('');
+   132→  const [appliedCoupon, setAppliedCoupon] = useState<{
+   133→    code: string;
+   134→    type: string;
+   135→    value: number;
+   136→    discountAmount: number;
+   137→    freeShipping: boolean;
+   138→  } | null>(null);
+   139→  const [couponLoading, setCouponLoading] = useState(false);
+   140→
+   141→  // Step 4 - Confirmation
+   142→  const [orderNumber, setOrderNumber] = useState('');
+   143→  const [estimatedDelivery, setEstimatedDelivery] = useState('');
+   144→  const [confirmedPaymentMethod, setConfirmedPaymentMethod] = useState<'card' | 'mvola' | 'orange'>('card');
+   145→  const [confirmedMobileNumber, setConfirmedMobileNumber] = useState('');
+   146→  const [confirmedTotalAmount, setConfirmedTotalAmount] = useState(0);
+   147→  const [confirmedCartItems, setConfirmedCartItems] = useState<CartItemType[]>([]);
+   148→  const [confirmedSubtotal, setConfirmedSubtotal] = useState(0);
+   149→  const [confirmedShippingCost, setConfirmedShippingCost] = useState(0);
+   150→  const [confirmedDiscountAmount, setConfirmedDiscountAmount] = useState(0);
+   151→  const [copied, setCopied] = useState(false);
+   152→
+   153→  // Default payment number for Mvola/Orange
+   154→  const DEFAULT_PAYMENT_NUMBER = '+261 38 75 164 80';
+   155→
+   156→  // Steps config
+   157→  const STEPS = [
+   158→    { id: 1, label: t('checkout.shipping', lang), icon: MapPin },
+   159→    { id: 2, label: t('checkout.payment', lang), icon: CreditCard },
+   160→    { id: 3, label: t('checkout.review', lang), icon: ClipboardCheck },
+   161→    { id: 4, label: t('checkout.confirmation', lang), icon: CheckCircle2 },
+   162→  ];
+   163→
+   164→  // Load addresses and shipping methods
+   165→  const loadAddresses = useCallback(async () => {
+   166→    setIsLoadingAddresses(true);
+   167→    try {
+   168→      const token = localStorage.getItem('marketzone_auth_token');
+   169→      const res = await fetch('/api/addresses', {
+   170→        credentials: 'include',
+   171→        headers: (token ? { 'x-auth-token': token } : {}) as Record<string, string>,
+   172→      });
+   173→      const data = await res.json();
+   174→      if (data.success && data.data) {
+   175→        setAddresses(data.data);
+   176→        const defaultAddr = data.data.find((a: Address) => a.isDefault);
+   177→        if (defaultAddr) setSelectedAddressId(defaultAddr.id);
+   178→        else if (data.data.length > 0) setSelectedAddressId(data.data[0].id);
+   179→      }
+   180→    } catch {
+   181→      // silent
+   182→    } finally {
+   183→      setIsLoadingAddresses(false);
+   184→    }
+   185→  }, []);
+   186→
+   187→  const loadShippingMethods = useCallback(async () => {
+   188→    setIsLoadingShipping(true);
+   189→    try {
+   190→      const res = await fetch('/api/shipping/methods');
+   191→      const data = await res.json();
+   192→      if (data.success && data.data) {
+   193→        setShippingMethods(data.data);
+   194→        if (data.data.length > 0) setSelectedShippingMethodId(data.data[0].id);
+   195→      }
+   196→    } catch {
+   197→      // silent
+   198→    } finally {
+   199→      setIsLoadingShipping(false);
+   200→    }
+   201→  }, []);
+   202→
+   203→  useEffect(() => {
+   204→    if (!user) {
+   205→      toast.error(t('checkout.pleaseSignIn', lang));
+   206→      navigate('auth', { mode: 'login' });
+   207→      return;
+   208→    }
+   209→    loadAddresses();
+   210→    loadShippingMethods();
+   211→  }, [user, navigate, loadAddresses, loadShippingMethods, lang]);
+   212→
+   213→  // Redirect if cart is empty (except on confirmation step)
+   214→  useEffect(() => {
+   215→    if (cartItems.length === 0 && currentStep !== 4) {
+   216→      navigate('cart');
+   217→    }
+   218→  }, [cartItems.length, currentStep, navigate]);
+   219→
+   220→  // Computed values
+   221→  const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShippingMethodId);
+   222→  const shippingCost = appliedCoupon?.freeShipping
+   223→    ? 0
+   224→    : (selectedShippingMethod?.price || 0);
+   225→  const discountAmount = appliedCoupon?.discountAmount || 0;
+   226→  const totalAmount = cartTotal - discountAmount + shippingCost;
+   227→
+   228→  // Coupon handlers
+   229→  const handleApplyCoupon = async () => {
+   230→    if (!couponCode.trim()) return;
+   231→    setCouponLoading(true);
+   232→    try {
+   233→      const token = localStorage.getItem('marketzone_auth_token');
+   234→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   235→      if (token) headers['x-auth-token'] = token;
+   236→      const res = await fetch('/api/coupons/validate', {
+   237→        method: 'POST',
+   238→        headers,
+   239→        credentials: 'include',
+   240→        body: JSON.stringify({ code: couponCode, cartTotal }),
+   241→      });
+   242→      const data = await res.json();
+   243→      if (data.success) {
+   244→        setAppliedCoupon(data.data);
+   245→        toast.success(t('cart.couponApplied', lang), { description: `${t('cart.youSaved', lang)} ${formatPrice(data.data.discountAmount)}` });
+   246→      } else {
+   247→        toast.error(t('cart.invalidCoupon', lang), { description: data.error });
+   248→      }
+   249→    } catch {
+   250→      toast.error(t('cart.failedValidate', lang));
+   251→    } finally {
+   252→      setCouponLoading(false);
+   253→    }
+   254→  };
+   255→
+   256→  const handleRemoveCoupon = () => {
+   257→    setAppliedCoupon(null);
+   258→    setCouponCode('');
+   259→    toast.success(t('cart.couponRemoved', lang));
+   260→  };
+   261→
+   262→  // Validation
+   263→  const validateAddress = () => {
+   264→    const errors: Record<string, string> = {};
+   265→    if (!newAddress.firstName.trim()) errors.firstName = t('checkout.firstNameRequired', lang);
+   266→    if (!newAddress.lastName.trim()) errors.lastName = t('checkout.lastNameRequired', lang);
+   267→    if (!newAddress.street.trim()) errors.street = t('checkout.streetRequired', lang);
+   268→    if (!newAddress.city.trim()) errors.city = t('checkout.cityRequired', lang);
+   269→    if (!newAddress.zipCode.trim()) errors.zipCode = t('checkout.zipCodeRequired', lang);
+   270→    setAddressErrors(errors);
+   271→    return Object.keys(errors).length === 0;
+   272→  };
+   273→
+   274→  const validatePayment = () => {
+   275→    if (paymentMethod === 'card') {
+   276→      const errors: Record<string, string> = {};
+   277→      const cleanCard = cardNumber.replace(/\s/g, '');
+   278→      if (!cleanCard || cleanCard.length < 16) errors.cardNumber = t('checkout.validCardRequired', lang);
+   279→      if (!cardExpiry || !/^\d{2}\/\d{2}$/.test(cardExpiry)) errors.cardExpiry = t('checkout.expiryFormat', lang);
+   280→      if (!cardCvv || cardCvv.length < 3) errors.cardCvv = t('checkout.validCvvRequired', lang);
+   281→      if (!cardName.trim()) errors.cardName = t('checkout.cardNameRequired', lang);
+   282→      setPaymentErrors(errors);
+   283→      return Object.keys(errors).length === 0;
+   284→    } else {
+   285→      // Mobile payment validation
+   286→      const digits = mobileNumber.replace(/\D/g, '');
+   287→      if (!mobileNumber.trim()) {
+   288→        setMobileNumberError(t('checkout.mobileNumberRequired', lang));
+   289→        return false;
+   290→      }
+   291→      if (digits.length < 10) {
+   292→        setMobileNumberError(t('checkout.invalidMobileNumber', lang));
+   293→        return false;
+   294→      }
+   295→      setMobileNumberError('');
+   296→      return true;
+   297→    }
+   298→  };
+   299→
+   300→  // Handlers
+   301→  const handleSaveAddress = async () => {
+   302→    if (!validateAddress()) return;
+   303→    setSavingAddress(true);
+   304→    try {
+   305→      const token = localStorage.getItem('marketzone_auth_token');
+   306→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   307→      if (token) headers['x-auth-token'] = token;
+   308→      const res = await fetch('/api/addresses', {
+   309→        method: 'POST',
+   310→        headers,
+   311→        credentials: 'include',
+   312→        body: JSON.stringify(newAddress),
+   313→      });
+   314→      const data = await res.json();
+   315→      if (data.success) {
+   316→        toast.success(t('checkout.addressSaved', lang));
+   317→        await loadAddresses();
+   318→        if (data.data?.id) setSelectedAddressId(data.data.id);
+   319→        setShowNewAddressForm(false);
+   320→        setNewAddress({ label: '', firstName: '', lastName: '', phone: '', street: '', city: '', state: '', zipCode: '', country: lang === 'fr' ? 'France' : 'United States', isDefault: false });
+   321→      } else {
+   322→        toast.error(data.error || t('checkout.failedSaveAddress', lang));
+   323→      }
+   324→    } catch {
+   325→      toast.error(t('checkout.failedSaveAddress', lang));
+   326→    } finally {
+   327→      setSavingAddress(false);
+   328→    }
+   329→  };
+   330→
+   331→  const handleStep1Next = () => {
+   332→    if (!selectedAddressId) {
+   333→      toast.error(t('checkout.selectAddressError', lang));
+   334→      return;
+   335→    }
+   336→    if (!selectedShippingMethodId) {
+   337→      toast.error(t('checkout.selectShippingError', lang));
+   338→      return;
+   339→    }
+   340→    setCurrentStep(2);
+   341→  };
+   342→
+   343→  const handleStep2Next = () => {
+   344→    if (!validatePayment()) return;
+   345→    setCurrentStep(3);
+   346→  };
+   347→
+   348→  const handlePlaceOrder = async () => {
+   349→    setPlacingOrder(true);
+   350→    try {
+   351→      const token = localStorage.getItem('marketzone_auth_token');
+   352→      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+   353→      if (token) headers['x-auth-token'] = token;
+   354→      const res = await fetch('/api/orders', {
+   355→        method: 'POST',
+   356→        headers,
+   357→        credentials: 'include',
+   358→        body: JSON.stringify({
+   359→          shippingAddressId: selectedAddressId,
+   360→          shippingMethodId: selectedShippingMethodId,
+   361→          paymentMethod: paymentMethod,
+   362→          mobileNumber: paymentMethod !== 'card' ? mobileNumber : undefined,
+   363→          couponCode: appliedCoupon?.code || undefined,
+   364→        }),
+   365→      });
+   366→      const data = await res.json();
+   367→      if (data.success && data.data) {
+   368→        setOrderNumber(data.data.orderNumber);
+   369→        const method = shippingMethods.find((m) => m.id === selectedShippingMethodId);
+   370→        const days = method?.estimatedDays || '5-7';
+   371→        setEstimatedDelivery(`${days} ${t('checkout.businessDays', lang)}`);
+   372→        setConfirmedPaymentMethod(paymentMethod);
+   373→        setConfirmedMobileNumber(paymentMethod !== 'card' ? mobileNumber : '');
+   374→        setConfirmedTotalAmount(totalAmount);
+   375→        setConfirmedCartItems([...cartItems]);
+   376→        setConfirmedSubtotal(cartTotal);
+   377→        setConfirmedShippingCost(shippingCost);
+   378→        setConfirmedDiscountAmount(discountAmount);
+   379→        clearCart();
+   380→        setCurrentStep(4);
+   381→        toast.success(t('checkout.orderSuccess', lang));
+   382→      } else {
+   383→        toast.error(data.error || t('common.error', lang));
+   384→      }
+   385→    } catch {
+   386→      toast.error(t('common.error', lang));
+   387→    } finally {
+   388→      setPlacingOrder(false);
+   389→    }
+   390→  };
+   391→
+   392→  const selectedAddress = addresses.find((a) => a.id === selectedAddressId);
+   393→
+   394→  // Format card number with spaces
+   395→  const formatCardNumber = (value: string) => {
+   396→    const digits = value.replace(/\D/g, '').slice(0, 16);
+   397→    return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+   398→  };
+   399→
+   400→  // Format expiry
+   401→  const formatExpiry = (value: string) => {
+   402→    const digits = value.replace(/\D/g, '').slice(0, 4);
+   403→    if (digits.length >= 3) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+   404→    return digits;
+   405→  };
+   406→
+   407→  // ====== STEP INDICATOR ======
+   408→  const StepIndicator = () => (
+   409→    <div className="mb-8">
+   410→      <div className="flex items-center justify-between max-w-2xl mx-auto">
+   411→        {STEPS.map((step, idx) => (
+   412→          <div key={step.id} className="flex items-center">
+   413→            <div className="flex flex-col items-center">
+   414→              <button
+   415→                type="button"
+   416→                onClick={() => { if (currentStep > step.id) setCurrentStep(step.id); }}
+   417→                disabled={currentStep <= step.id}
+   418→                className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
+   419→                  currentStep > step.id
+   420→                    ? 'bg-blue-600 text-white cursor-pointer hover:bg-blue-700'
+   421→                    : currentStep === step.id
+   422→                      ? 'bg-blue-600 text-white ring-4 ring-blue-100'
+   423→                      : 'bg-muted text-muted-foreground'
+   424→                }`}
+   425→                aria-label={step.label}
+   426→              >
+   427→                {currentStep > step.id ? (
+   428→                  <CheckCircle2 className="size-5" />
+   429→                ) : (
+   430→                  <step.icon className="size-5" />
+   431→                )}
+   432→              </button>
+   433→              <span
+   434→                className={`text-xs mt-2 font-medium ${
+   435→                  currentStep >= step.id ? 'text-blue-600' : 'text-muted-foreground'
+   436→                }`}
+   437→              >
+   438→                {step.label}
+   439→              </span>
+   440→            </div>
+   441→            {idx < STEPS.length - 1 && (
+   442→              <div
+   443→                className={`h-0.5 w-12 md:w-24 mx-2 mt-[-1.25rem] ${
+   444→                  currentStep > step.id ? 'bg-blue-600' : 'bg-muted'
+   445→                }`}
+   446→              />
+   447→            )}
+   448→          </div>
+   449→        ))}
+   450→      </div>
+   451→    </div>
+   452→  );
+   453→
+   454→  // ====== ORDER SUMMARY SIDEBAR ======
+   455→  const OrderSummarySidebar = () => (
+   456→    <Card>
+   457→      <CardHeader className="pb-3">
+   458→        <CardTitle className="text-base">{t('checkout.orderSummary', lang)}</CardTitle>
+   459→      </CardHeader>
+   460→      <CardContent className="space-y-4">
+   461→        <div className="max-h-48 overflow-y-auto space-y-3 pr-1">
+   462→          {cartItems.map((item) => {
+   463→            const itemImages = parseImages(item.product.images);
+   464→            const unitPrice = item.variant?.price || item.product.price;
+   465→            return (
+   466→              <div key={item.id} className="flex gap-3">
+   467→                <div className="size-12 rounded-md overflow-hidden bg-muted flex-shrink-0 relative">
+   468→                  {itemImages[0] ? (
+   469→                    <img src={itemImages[0]} alt={item.product.name} className="size-full object-cover" />
+   470→                  ) : (
+   471→                    <ShoppingBag className="size-6 text-muted-foreground/30 m-auto" />
+   472→                  )}
+   473→                  <Badge className="absolute -top-1 -right-1 size-5 p-0 flex items-center justify-center text-[10px] bg-blue-600">
+   474→                    {item.quantity}
+   475→                  </Badge>
+   476→                </div>
+   477→                <div className="flex-1 min-w-0">
+   478→                  <p className="text-sm font-medium truncate">{item.product.name}</p>
+   479→                  {item.variant && <p className="text-xs text-muted-foreground">{item.variant.name}</p>}
+   480→                </div>
+   481→                <p className="text-sm font-medium flex-shrink-0">{formatPrice(unitPrice * item.quantity)}</p>
+   482→              </div>
+   483→            );
+   484→          })}
+   485→        </div>
+   486→        <Separator />
+   487→        <div className="space-y-2 text-sm">
+   488→          <div className="flex justify-between">
+   489→            <span className="text-muted-foreground">{t('cart.subtotal', lang)}</span>
+   490→            <span>{formatPrice(cartTotal)}</span>
+   491→          </div>
+   492→          {discountAmount > 0 && (
+   493→            <div className="flex justify-between">
+   494→              <span className="text-blue-600">{t('cart.discount', lang)}</span>
+   495→              <span className="text-blue-600">-{formatPrice(discountAmount)}</span>
+   496→            </div>
+   497→          )}
+   498→          <div className="flex justify-between">
+   499→            <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
+   500→            <span>{shippingCost === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
+   501→          </div>
+   502→        </div>
+   503→        <Separator />
+   504→        {/* Coupon Code */}
+   505→        <div className="space-y-2">
+   506→          {appliedCoupon ? (
+   507→            <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+   508→              <div className="flex items-center gap-2">
+   509→                <Tag className="size-4 text-blue-600" />
+   510→                <span className="text-sm font-medium text-blue-700">{appliedCoupon.code}</span>
+   511→              </div>
+   512→              <Button
+   513→                variant="ghost"
+   514→                size="icon"
+   515→                className="h-6 w-6 text-blue-600 hover:text-red-500"
+   516→                onClick={handleRemoveCoupon}
+   517→              >
+   518→                <X className="size-3" />
+   519→              </Button>
+   520→            </div>
+   521→          ) : (
+   522→            <div className="flex gap-2">
+   523→              <Input
+   524→                placeholder={t('cart.couponCode', lang)}
+   525→                value={couponCode}
+   526→                onChange={(e) => setCouponCode(e.target.value)}
+   527→                className="text-sm"
+   528→                onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
+   529→              />
+   530→              <Button
+   531→                variant="outline"
+   532→                size="sm"
+   533→                onClick={handleApplyCoupon}
+   534→                disabled={couponLoading || !couponCode.trim()}
+   535→                className="border-blue-200 text-blue-600 hover:bg-blue-50"
+   536→              >
+   537→                {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
+   538→              </Button>
+   539→            </div>
+   540→          )}
+   541→        </div>
+   542→        <Separator />
+   543→        <div className="flex justify-between font-bold text-lg">
+   544→          <span>{t('cart.total', lang)}</span>
+   545→          <span>{formatPrice(totalAmount)}</span>
+   546→        </div>
+   547→      </CardContent>
+   548→    </Card>
+   549→  );
+   550→
+   551→
+   552→  // ====== STEP 1: SHIPPING ======
+   553→  const StepShipping = () => (
+   554→    <div className="space-y-6">
+   555→      {/* Saved Addresses */}
+   556→      <div>
+   557→        <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingAddress', lang)}</h3>
+   558→        {isLoadingAddresses ? (
+   559→          <div className="flex items-center justify-center py-8">
+   560→            <Loader2 className="size-6 animate-spin text-blue-600" />
+   561→          </div>
+   562→        ) : addresses.length > 0 ? (
+   563→          <RadioGroup value={selectedAddressId} onValueChange={setSelectedAddressId} className="space-y-3">
+   564→            {addresses.map((addr) => (
+   565→              <label
+   566→                key={addr.id}
+   567→                htmlFor={`addr-${addr.id}`}
+   568→                className={`flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+   569→                  selectedAddressId === addr.id
+   570→                    ? 'border-blue-600 bg-blue-50/50'
+   571→                    : 'border-muted hover:border-blue-200'
+   572→                }`}
+   573→              >
+   574→                <RadioGroupItem value={addr.id} id={`addr-${addr.id}`} className="mt-0.5" />
+   575→                <div className="flex-1">
+   576→                  <div className="flex items-center gap-2">
+   577→                    <span className="font-medium">{addr.firstName} {addr.lastName}</span>
+   578→                    {addr.isDefault && (
+   579→                      <Badge variant="secondary" className="text-xs bg-blue-100 text-blue-700">{t('checkout.default', lang)}</Badge>
+   580→                    )}
+   581→                    {addr.label && (
+   582→                      <Badge variant="outline" className="text-xs">{addr.label}</Badge>
+   583→                    )}
+   584→                  </div>
+   585→                  <p className="text-sm text-muted-foreground mt-1">
+   586→                    {addr.street}, {addr.city}{addr.state ? `, ${addr.state}` : ''} {addr.zipCode}
+   587→                  </p>
+   588→                  {addr.phone && <p className="text-sm text-muted-foreground">{addr.phone}</p>}
+   589→                  <p className="text-sm text-muted-foreground">{addr.country}</p>
+   590→                </div>
+   591→              </label>
+   592→            ))}
+   593→          </RadioGroup>
+   594→        ) : (
+   595→          <p className="text-sm text-muted-foreground py-4">{t('checkout.noSavedAddresses', lang)}</p>
+   596→        )}
+   597→      </div>
+   598→
+   599→      {/* Add New Address */}
+   600→      <Collapsible open={showNewAddressForm} onOpenChange={setShowNewAddressForm}>
+   601→        <CollapsibleTrigger asChild>
+   602→          <Button variant="outline" className="w-full border-dashed border-blue-300 text-blue-600 hover:bg-blue-50">
+   603→            <Plus className="size-4 mr-2" />
+   604→            {t('checkout.addAddress', lang)}
+   605→            {!showNewAddressForm && <ChevronDown className="size-4 ml-2" />}
+   606→          </Button>
+   607→        </CollapsibleTrigger>
+   608→        <CollapsibleContent className="mt-4">
+   609→          <Card>
+   610→            <CardContent className="p-4 space-y-4">
+   611→              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+   612→                <div className="space-y-2">
+   613→                  <Label>{t('client.labelField', lang)}</Label>
+   614→                  <Input
+   615→                    placeholder={lang === 'fr' ? 'Maison' : 'Home'}
+   616→                    value={newAddress.label}
+   617→                    onChange={(e) => setNewAddress((p) => ({ ...p, label: e.target.value }))}
+   618→                  />
+   619→                </div>
+   620→                <div className="space-y-2">
+   621→                  <Label>{t('client.firstNameField', lang)} *</Label>
+   622→                  <Input
+   623→                    placeholder={lang === 'fr' ? 'Jean' : 'John'}
+   624→                    value={newAddress.firstName}
+   625→                    onChange={(e) => { setNewAddress((p) => ({ ...p, firstName: e.target.value })); setAddressErrors((p) => ({ ...p, firstName: '' })); }}
+   626→                  />
+   627→                  {addressErrors.firstName && <p className="text-xs text-red-500">{addressErrors.firstName}</p>}
+   628→                </div>
+   629→                <div className="space-y-2">
+   630→                  <Label>{t('client.lastNameField', lang)} *</Label>
+   631→                  <Input
+   632→                    placeholder={lang === 'fr' ? 'Dupont' : 'Doe'}
+   633→                    value={newAddress.lastName}
+   634→                    onChange={(e) => { setNewAddress((p) => ({ ...p, lastName: e.target.value })); setAddressErrors((p) => ({ ...p, lastName: '' })); }}
+   635→                  />
+   636→                  {addressErrors.lastName && <p className="text-xs text-red-500">{addressErrors.lastName}</p>}
+   637→                </div>
+   638→                <div className="space-y-2">
+   639→                  <Label>{t('client.phoneField', lang)}</Label>
+   640→                  <Input
+   641→                    placeholder="+33 6 12 34 56 78"
+   642→                    value={newAddress.phone}
+   643→                    onChange={(e) => setNewAddress((p) => ({ ...p, phone: e.target.value }))}
+   644→                  />
+   645→                </div>
+   646→                <div className="space-y-2 md:col-span-2">
+   647→                  <Label>{t('client.streetField', lang)} *</Label>
+   648→                  <Input
+   649→                    placeholder={lang === 'fr' ? '123 Rue de la Paix' : '123 Main Street'}
+   650→                    value={newAddress.street}
+   651→                    onChange={(e) => { setNewAddress((p) => ({ ...p, street: e.target.value })); setAddressErrors((p) => ({ ...p, street: '' })); }}
+   652→                  />
+   653→                  {addressErrors.street && <p className="text-xs text-red-500">{addressErrors.street}</p>}
+   654→                </div>
+   655→                <div className="space-y-2">
+   656→                  <Label>{t('client.cityField', lang)} *</Label>
+   657→                  <Input
+   658→                    placeholder={lang === 'fr' ? 'Paris' : 'New York'}
+   659→                    value={newAddress.city}
+   660→                    onChange={(e) => { setNewAddress((p) => ({ ...p, city: e.target.value })); setAddressErrors((p) => ({ ...p, city: '' })); }}
+   661→                  />
+   662→                  {addressErrors.city && <p className="text-xs text-red-500">{addressErrors.city}</p>}
+   663→                </div>
+   664→                <div className="space-y-2">
+   665→                  <Label>{t('client.stateField', lang)}</Label>
+   666→                  <Input
+   667→                    placeholder={lang === 'fr' ? 'Île-de-France' : 'NY'}
+   668→                    value={newAddress.state}
+   669→                    onChange={(e) => setNewAddress((p) => ({ ...p, state: e.target.value }))}
+   670→                  />
+   671→                </div>
+   672→                <div className="space-y-2">
+   673→                  <Label>{t('client.zipCodeField', lang)} *</Label>
+   674→                  <Input
+   675→                    placeholder={lang === 'fr' ? '75001' : '10001'}
+   676→                    value={newAddress.zipCode}
+   677→                    onChange={(e) => { setNewAddress((p) => ({ ...p, zipCode: e.target.value })); setAddressErrors((p) => ({ ...p, zipCode: '' })); }}
+   678→                  />
+   679→                  {addressErrors.zipCode && <p className="text-xs text-red-500">{addressErrors.zipCode}</p>}
+   680→                </div>
+   681→                <div className="space-y-2">
+   682→                  <Label>{t('client.countryField', lang)}</Label>
+   683→                  <Input
+   684→                    value={newAddress.country}
+   685→                    onChange={(e) => setNewAddress((p) => ({ ...p, country: e.target.value }))}
+   686→                  />
+   687→                </div>
+   688→              </div>
+   689→              <div className="flex items-center gap-2">
+   690→                <Checkbox
+   691→                  id="default-addr"
+   692→                  checked={newAddress.isDefault}
+   693→                  onCheckedChange={(v) => setNewAddress((p) => ({ ...p, isDefault: v as boolean }))}
+   694→                />
+   695→                <Label htmlFor="default-addr" className="text-sm font-normal cursor-pointer">
+   696→                  {t('checkout.saveAsDefault', lang)}
+   697→                </Label>
+   698→              </div>
+   699→              <Button
+   700→                onClick={handleSaveAddress}
+   701→                disabled={savingAddress}
+   702→                className="bg-blue-600 hover:bg-blue-700 text-white"
+   703→              >
+   704→                {savingAddress ? <Loader2 className="size-4 animate-spin mr-2" /> : <Plus className="size-4 mr-2" />}
+   705→                {t('checkout.saveAddress', lang)}
+   706→              </Button>
+   707→            </CardContent>
+   708→          </Card>
+   709→        </CollapsibleContent>
+   710→      </Collapsible>
+   711→
+   712→      {/* Shipping Method */}
+   713→      <div>
+   714→        <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingMethod', lang)}</h3>
+   715→        {isLoadingShipping ? (
+   716→          <div className="flex items-center justify-center py-8">
+   717→            <Loader2 className="size-6 animate-spin text-blue-600" />
+   718→          </div>
+   719→        ) : shippingMethods.length > 0 ? (
+   720→          <RadioGroup value={selectedShippingMethodId} onValueChange={setSelectedShippingMethodId} className="space-y-3">
+   721→            {shippingMethods.map((method) => (
+   722→              <label
+   723→                key={method.id}
+   724→                htmlFor={`ship-${method.id}`}
+   725→                className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+   726→                  selectedShippingMethodId === method.id
+   727→                    ? 'border-blue-600 bg-blue-50/50'
+   728→                    : 'border-muted hover:border-blue-200'
+   729→                }`}
+   730→              >
+   731→                <RadioGroupItem value={method.id} id={`ship-${method.id}`} />
+   732→                <Truck className="size-5 text-muted-foreground" />
+   733→                <div className="flex-1">
+   734→                  <p className="font-medium">{method.name}</p>
+   735→                  <p className="text-sm text-muted-foreground">
+   736→                    {method.description && `${method.description} · `}
+   737→                    {method.estimatedDays} {t('checkout.businessDays', lang)}
+   738→                  </p>
+   739→                </div>
+   740→                <span className="font-semibold">
+   741→                  {method.price === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(method.price)}
+   742→                </span>
+   743→              </label>
+   744→            ))}
+   745→          </RadioGroup>
+   746→        ) : (
+   747→          <p className="text-sm text-muted-foreground py-4">{t('checkout.noShippingMethods', lang)}</p>
+   748→        )}
+   749→      </div>
+   750→
+   751→      <div className="flex justify-end">
+   752→        <Button onClick={handleStep1Next} className="bg-blue-600 hover:bg-blue-700 text-white">
+   753→          {t('checkout.continueToPayment', lang)}
+   754→          <ArrowRight className="size-4 ml-2" />
+   755→        </Button>
+   756→      </div>
+   757→    </div>
+   758→  );
+   759→
+   760→  // ====== STEP 2: PAYMENT ======
+   761→  const StepPayment = () => (
+   762→    <div className="space-y-6">
+   763→      <h3 className="text-lg font-semibold">{t('checkout.paymentInfo', lang)}</h3>
+   764→
+   765→      {/* Payment Method Selector */}
+   766→      <div>
+   767→        <Label className="text-sm font-medium mb-3 block">{t('checkout.selectPaymentMethod', lang)}</Label>
+   768→        <RadioGroup value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v as 'card' | 'mvola' | 'orange'); setMobileNumberError(''); setPaymentErrors({}); }} className="space-y-3">
+   769→          {/* Credit Card Option */}
+   770→          <label
+   771→            htmlFor="pay-card"
+   772→            className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+   773→              paymentMethod === 'card'
+   774→                ? 'border-blue-600 bg-blue-50/50'
+   775→                : 'border-muted hover:border-blue-200'
+   776→            }`}
+   777→          >
+   778→            <RadioGroupItem value="card" id="pay-card" />
+   779→            <div className="flex items-center justify-center size-10 rounded-full bg-slate-100">
+   780→              <CreditCard className="size-5 text-slate-600" />
+   781→            </div>
+   782→            <div className="flex-1">
+   783→              <p className="font-medium">{t('checkout.creditCard', lang)}</p>
+   784→              <p className="text-xs text-muted-foreground">{t('checkout.payWithCard', lang)}</p>
+   785→            </div>
+   786→          </label>
+   787→
+   788→          {/* MVola Option */}
+   789→          <label
+   790→            htmlFor="pay-mvola"
+   791→            className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+   792→              paymentMethod === 'mvola'
+   793→                ? 'border-blue-600 bg-blue-50/50'
+   794→                : 'border-muted hover:border-blue-200'
+   795→            }`}
+   796→          >
+   797→            <RadioGroupItem value="mvola" id="pay-mvola" />
+   798→            <div className="flex items-center justify-center size-10 rounded-full bg-blue-100">
+   799→              <Phone className="size-5 text-blue-600" />
+   800→            </div>
+   801→            <div className="flex-1">
+   802→              <p className="font-medium text-blue-700">{t('checkout.mvola', lang)}</p>
+   803→              <p className="text-xs text-muted-foreground">{t('checkout.payWithMvola', lang)}</p>
+   804→            </div>
+   805→          </label>
+   806→
+   807→          {/* Orange Money Option */}
+   808→          <label
+   809→            htmlFor="pay-orange"
+   810→            className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
+   811→              paymentMethod === 'orange'
+   812→                ? 'border-orange-500 bg-orange-50/50'
+   813→                : 'border-muted hover:border-orange-200'
+   814→            }`}
+   815→          >
+   816→            <RadioGroupItem value="orange" id="pay-orange" />
+   817→            <div className="flex items-center justify-center size-10 rounded-full bg-orange-100">
+   818→              <Phone className="size-5 text-orange-500" />
+   819→            </div>
+   820→            <div className="flex-1">
+   821→              <p className="font-medium text-orange-600">{t('checkout.orangeMoney', lang)}</p>
+   822→              <p className="text-xs text-muted-foreground">{t('checkout.payWithOrange', lang)}</p>
+   823→            </div>
+   824→          </label>
+   825→        </RadioGroup>
+   826→      </div>
+   827→
+   828→      {/* Credit Card Form */}
+   829→      {paymentMethod === 'card' && (
+   830→        <Card>
+   831→          <CardContent className="p-6 space-y-4">
+   832→            <div className="space-y-2">
+   833→              <Label htmlFor="card-number">{t('checkout.cardNumber', lang)}</Label>
+   834→              <div className="relative">
+   835→                <CreditCard className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   836→                <Input
+   837→                  id="card-number"
+   838→                  placeholder="4242 4242 4242 4242"
+   839→                  value={cardNumber}
+   840→                  onChange={(e) => { setCardNumber(formatCardNumber(e.target.value)); setPaymentErrors((p) => ({ ...p, cardNumber: '' })); }}
+   841→                  className="pl-10"
+   842→                  maxLength={19}
+   843→                />
+   844→              </div>
+   845→              {paymentErrors.cardNumber && <p className="text-xs text-red-500">{paymentErrors.cardNumber}</p>}
+   846→            </div>
+   847→            <div className="grid grid-cols-2 gap-4">
+   848→              <div className="space-y-2">
+   849→                <Label htmlFor="card-expiry">{t('checkout.expiryDate', lang)}</Label>
+   850→                <Input
+   851→                  id="card-expiry"
+   852→                  placeholder="MM/YY"
+   853→                  value={cardExpiry}
+   854→                  onChange={(e) => { setCardExpiry(formatExpiry(e.target.value)); setPaymentErrors((p) => ({ ...p, cardExpiry: '' })); }}
+   855→                  maxLength={5}
+   856→                />
+   857→                {paymentErrors.cardExpiry && <p className="text-xs text-red-500">{paymentErrors.cardExpiry}</p>}
+   858→              </div>
+   859→              <div className="space-y-2">
+   860→                <Label htmlFor="card-cvv">{t('checkout.cvv', lang)}</Label>
+   861→                <Input
+   862→                  id="card-cvv"
+   863→                  placeholder="123"
+   864→                  value={cardCvv}
+   865→                  onChange={(e) => { setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4)); setPaymentErrors((p) => ({ ...p, cardCvv: '' })); }}
+   866→                  maxLength={4}
+   867→                  type="password"
+   868→                />
+   869→                {paymentErrors.cardCvv && <p className="text-xs text-red-500">{paymentErrors.cardCvv}</p>}
+   870→              </div>
+   871→            </div>
+   872→            <div className="space-y-2">
+   873→              <Label htmlFor="card-name">{t('checkout.cardholderName', lang)}</Label>
+   874→              <Input
+   875→                id="card-name"
+   876→                placeholder={lang === 'fr' ? 'Jean Dupont' : 'John Doe'}
+   877→                value={cardName}
+   878→                onChange={(e) => { setCardName(e.target.value); setPaymentErrors((p) => ({ ...p, cardName: '' })); }}
+   879→              />
+   880→              {paymentErrors.cardName && <p className="text-xs text-red-500">{paymentErrors.cardName}</p>}
+   881→            </div>
+   882→            <div className="flex items-center gap-2 pt-2">
+   883→              <Lock className="size-4 text-blue-600" />
+   884→              <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
+   885→            </div>
+   886→          </CardContent>
+   887→        </Card>
+   888→      )}
+   889→
+   890→      {/* MVola Form */}
+   891→      {paymentMethod === 'mvola' && (
+   892→        <Card className="border-blue-200">
+   893→          <CardContent className="p-6 space-y-4">
+   894→            <div className="flex items-center gap-3 mb-2">
+   895→              <div className="flex items-center justify-center size-10 rounded-full bg-blue-100">
+   896→                <Phone className="size-5 text-blue-600" />
+   897→              </div>
+   898→              <div>
+   899→                <p className="font-semibold text-blue-700">{t('checkout.mvola', lang)}</p>
+   900→                <p className="text-xs text-muted-foreground">{t('checkout.payWithMvola', lang)}</p>
+   901→              </div>
+   902→            </div>
+   903→            <div className="space-y-2">
+   904→              <Label htmlFor="mvola-number">{t('checkout.mobileNumber', lang)}</Label>
+   905→              <div className="relative">
+   906→                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-blue-500" />
+   907→                <Input
+   908→                  id="mvola-number"
+   909→                  placeholder="034 XX XXX XX"
+   910→                  value={mobileNumber}
+   911→                  onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
+   912→                  className="pl-10 border-blue-200 focus:border-blue-500"
+   913→                  maxLength={15}
+   914→                />
+   915→              </div>
+   916→              {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
+   917→            </div>
+   918→            <div className="flex items-start gap-2 rounded-md bg-amber-50 border border-amber-200 p-3">
+   919→              <AlertCircle className="size-4 text-amber-600 flex-shrink-0 mt-0.5" />
+   920→              <div>
+   921→                <p className="text-xs font-medium text-amber-800">{t('checkout.manualPaymentNote', lang)}</p>
+   922→                <p className="text-xs text-amber-700 mt-0.5">{t('checkout.manualPaymentNoteDesc', lang)}</p>
+   923→              </div>
+   924→            </div>
+   925→            <div className="flex items-center gap-2 rounded-md bg-blue-50 p-3">
+   926→              <MessageCircle className="size-4 text-blue-600 flex-shrink-0" />
+   927→              <span className="text-xs text-blue-700">{t('checkout.smsConfirmation', lang)}</span>
+   928→            </div>
+   929→            <div className="flex items-center gap-2 pt-1">
+   930→              <Lock className="size-4 text-blue-600" />
+   931→              <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
+   932→            </div>
+   933→          </CardContent>
+   934→        </Card>
+   935→      )}
+   936→
+   937→      {/* Orange Money Form */}
+   938→      {paymentMethod === 'orange' && (
+   939→        <Card className="border-orange-200">
+   940→          <CardContent className="p-6 space-y-4">
+   941→            <div className="flex items-center gap-3 mb-2">
+   942→              <div className="flex items-center justify-center size-10 rounded-full bg-orange-100">
+   943→                <Phone className="size-5 text-orange-500" />
+   944→              </div>
+   945→              <div>
+   946→                <p className="font-semibold text-orange-600">{t('checkout.orangeMoney', lang)}</p>
+   947→                <p className="text-xs text-muted-foreground">{t('checkout.payWithOrange', lang)}</p>
+   948→              </div>
+   949→            </div>
+   950→            <div className="space-y-2">
+   951→              <Label htmlFor="orange-number">{t('checkout.mobileNumber', lang)}</Label>
+   952→              <div className="relative">
+   953→                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-orange-400" />
+   954→                <Input
+   955→                  id="orange-number"
+   956→                  placeholder="032 XX XXX XX"
+   957→                  value={mobileNumber}
+   958→                  onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
+   959→                  className="pl-10 border-orange-200 focus:border-orange-500"
+   960→                  maxLength={15}
+   961→                />
+   962→              </div>
+   963→              {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
+   964→            </div>
+   965→            <div className="flex items-start gap-2 rounded-md bg-amber-50 border border-amber-200 p-3">
+   966→              <AlertCircle className="size-4 text-amber-600 flex-shrink-0 mt-0.5" />
+   967→              <div>
+   968→                <p className="text-xs font-medium text-amber-800">{t('checkout.manualPaymentNote', lang)}</p>
+   969→                <p className="text-xs text-amber-700 mt-0.5">{t('checkout.manualPaymentNoteDesc', lang)}</p>
+   970→              </div>
+   971→            </div>
+   972→            <div className="flex items-center gap-2 rounded-md bg-orange-50 p-3">
+   973→              <MessageCircle className="size-4 text-orange-500 flex-shrink-0" />
+   974→              <span className="text-xs text-orange-700">{t('checkout.smsConfirmation', lang)}</span>
+   975→            </div>
+   976→            <div className="flex items-center gap-2 pt-1">
+   977→              <Lock className="size-4 text-orange-500" />
+   978→              <span className="text-xs text-muted-foreground">{t('checkout.paymentEncrypted', lang)}</span>
+   979→            </div>
+   980→          </CardContent>
+   981→        </Card>
+   982→      )}
+   983→
+   984→      <div className="flex justify-between">
+   985→        <Button variant="outline" onClick={() => setCurrentStep(1)}>
+   986→          <ArrowLeft className="size-4 mr-2" />
+   987→          {t('checkout.backToShipping', lang)}
+   988→        </Button>
+   989→        <Button onClick={handleStep2Next} className="bg-blue-600 hover:bg-blue-700 text-white">
+   990→          {t('checkout.reviewOrder', lang)}
+   991→          <ArrowRight className="size-4 ml-2" />
+   992→        </Button>
+   993→      </div>
+   994→    </div>
+   995→  );
+   996→
+   997→  // ====== STEP 3: REVIEW ======
+   998→  const StepReview = () => (
+   999→    <div className="space-y-6">
+  1000→      <h3 className="text-lg font-semibold">{t('checkout.reviewYourOrder', lang)}</h3>
+  1001→
+  1002→      {/* Shipping Address */}
+  1003→      {selectedAddress && (
+  1004→        <Card>
+  1005→          <CardContent className="p-4">
+  1006→            <div className="flex items-start justify-between">
+  1007→              <div>
+  1008→                <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.shippingAddress', lang)}</p>
+  1009→                <p className="font-medium">{selectedAddress.firstName} {selectedAddress.lastName}</p>
+  1010→                <p className="text-sm text-muted-foreground">
+  1011→                  {selectedAddress.street}, {selectedAddress.city}{selectedAddress.state ? `, ${selectedAddress.state}` : ''} {selectedAddress.zipCode}
+  1012→                </p>
+  1013→                <p className="text-sm text-muted-foreground">{selectedAddress.country}</p>
+  1014→              </div>
+  1015→              <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(1)}>
+  1016→                {t('common.edit', lang)}
+  1017→              </Button>
+  1018→            </div>
+  1019→          </CardContent>
+  1020→        </Card>
+  1021→      )}
+  1022→
+  1023→      {/* Shipping Method */}
+  1024→      {selectedShippingMethod && (
+  1025→        <Card>
+  1026→          <CardContent className="p-4">
+  1027→            <div className="flex items-start justify-between">
+  1028→              <div>
+  1029→                <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.shippingMethod', lang)}</p>
+  1030→                <p className="font-medium">{selectedShippingMethod.name}</p>
+  1031→                <p className="text-sm text-muted-foreground">
+  1032→                  {selectedShippingMethod.estimatedDays} {t('checkout.businessDays', lang)} · {selectedShippingMethod.price === 0 ? t('cart.free', lang) : formatPrice(selectedShippingMethod.price)}
+  1033→                </p>
+  1034→              </div>
+  1035→              <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(1)}>
+  1036→                {t('common.edit', lang)}
+  1037→              </Button>
+  1038→            </div>
+  1039→          </CardContent>
+  1040→        </Card>
+  1041→      )}
+  1042→
+  1043→      {/* Payment Method */}
+  1044→      <Card>
+  1045→        <CardContent className="p-4">
+  1046→          <div className="flex items-start justify-between">
+  1047→            <div>
+  1048→              <p className="font-medium text-sm text-muted-foreground mb-1">{t('checkout.payment', lang)}</p>
+  1049→              <p className="font-medium">
+  1050→                {paymentMethod === 'card' && t('checkout.creditCard', lang)}
+  1051→                {paymentMethod === 'mvola' && t('checkout.mvola', lang)}
+  1052→                {paymentMethod === 'orange' && t('checkout.orangeMoney', lang)}
+  1053→              </p>
+  1054→              <p className="text-sm text-muted-foreground">
+  1055→                {paymentMethod === 'card' && (
+  1056→                  <>•••• •••• •••• {cardNumber.replace(/\s/g, '').slice(-4)}</>
+  1057→                )}
+  1058→                {paymentMethod === 'mvola' && (
+  1059→                  <span className="flex items-center gap-1">
+  1060→                    <Phone className="size-3 text-blue-600" />
+  1061→                    {mobileNumber.slice(0, -3).replace(/\d/g, '•')}{mobileNumber.slice(-3)}
+  1062→                  </span>
+  1063→                )}
+  1064→                {paymentMethod === 'orange' && (
+  1065→                  <span className="flex items-center gap-1">
+  1066→                    <Phone className="size-3 text-orange-500" />
+  1067→                    {mobileNumber.slice(0, -3).replace(/\d/g, '•')}{mobileNumber.slice(-3)}
+  1068→                  </span>
+  1069→                )}
+  1070→              </p>
+  1071→            </div>
+  1072→            <Button variant="ghost" size="sm" className="text-blue-600" onClick={() => setCurrentStep(2)}>
+  1073→              {t('common.edit', lang)}
+  1074→            </Button>
+  1075→          </div>
+  1076→        </CardContent>
+  1077→      </Card>
+  1078→
+  1079→      {/* Order Items */}
+  1080→      <Card>
+  1081→        <CardHeader className="pb-3">
+  1082→          <CardTitle className="text-base">{t('checkout.orderItemsCount', lang).replace('{n}', String(cartItems.length))}</CardTitle>
+  1083→        </CardHeader>
+  1084→        <CardContent className="space-y-3">
+  1085→          {cartItems.map((item) => {
+  1086→            const itemImages = parseImages(item.product.images);
+  1087→            const unitPrice = item.variant?.price || item.product.price;
+  1088→            return (
+  1089→              <div key={item.id} className="flex gap-3">
+  1090→                <div className="size-14 rounded-md overflow-hidden bg-muted flex-shrink-0">
+  1091→                  {itemImages[0] ? (
+  1092→                    <img src={itemImages[0]} alt={item.product.name} className="size-full object-cover" />
+  1093→                  ) : (
+  1094→                    <ShoppingBag className="size-6 text-muted-foreground/30 m-auto" />
+  1095→                  )}
+  1096→                </div>
+  1097→                <div className="flex-1 min-w-0">
+  1098→                  <p className="text-sm font-medium truncate">{item.product.name}</p>
+  1099→                  {item.variant && <p className="text-xs text-muted-foreground">{item.variant.name}</p>}
+  1100→                  <p className="text-xs text-muted-foreground">{t('checkout.qty', lang)}: {item.quantity} × {formatPrice(unitPrice)}</p>
+  1101→                </div>
+  1102→                <p className="text-sm font-medium flex-shrink-0">{formatPrice(unitPrice * item.quantity)}</p>
+  1103→              </div>
+  1104→            );
+  1105→          })}
+  1106→          <Separator />
+  1107→          <div className="space-y-1 text-sm">
+  1108→            <div className="flex justify-between">
+  1109→              <span className="text-muted-foreground">{t('cart.subtotal', lang)}</span>
+  1110→              <span>{formatPrice(cartTotal)}</span>
+  1111→            </div>
+  1112→            {discountAmount > 0 && (
+  1113→              <div className="flex justify-between">
+  1114→                <span className="text-blue-600">{t('cart.discount', lang)}</span>
+  1115→                <span className="text-blue-600">-{formatPrice(discountAmount)}</span>
+  1116→              </div>
+  1117→            )}
+  1118→            <div className="flex justify-between">
+  1119→              <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
+  1120→              <span>{shippingCost === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(shippingCost)}</span>
+  1121→            </div>
+  1122→
+  1123→            {/* Coupon Code in Review */}
+  1124→            {!appliedCoupon && (
+  1125→              <>
+  1126→                <Separator className="my-2" />
+  1127→                <div className="flex gap-2">
+  1128→                  <Input
+  1129→                    placeholder={t('cart.couponCode', lang)}
+  1130→                    value={couponCode}
+  1131→                    onChange={(e) => setCouponCode(e.target.value)}
+  1132→                    className="text-sm h-9"
+  1133→                    onKeyDown={(e) => e.key === 'Enter' && handleApplyCoupon()}
+  1134→                  />
+  1135→                  <Button
+  1136→                    variant="outline"
+  1137→                    size="sm"
+  1138→                    onClick={handleApplyCoupon}
+  1139→                    disabled={couponLoading || !couponCode.trim()}
+  1140→                    className="border-blue-200 text-blue-600 hover:bg-blue-50 h-9"
+  1141→                  >
+  1142→                    {couponLoading ? <Loader2 className="size-3 animate-spin" /> : t('cart.applyCoupon', lang)}
+  1143→                  </Button>
+  1144→                </div>
+  1145→              </>
+  1146→            )}
+  1147→            {appliedCoupon && (
+  1148→              <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">
+  1149→                <div className="flex items-center gap-2">
+  1150→                  <Tag className="size-4 text-blue-600" />
+  1151→                  <span className="text-sm font-medium text-blue-700">{appliedCoupon.code}</span>
+  1152→                  <span className="text-xs text-blue-600">(-{formatPrice(discountAmount)})</span>
+  1153→                </div>
+  1154→                <Button
+  1155→                  variant="ghost"
+  1156→                  size="icon"
+  1157→                  className="h-6 w-6 text-blue-600 hover:text-red-500"
+  1158→                  onClick={handleRemoveCoupon}
+  1159→                >
+  1160→                  <X className="size-3" />
+  1161→                </Button>
+  1162→              </div>
+  1163→            )}
+  1164→
+  1165→            <Separator />
+  1166→            <div className="flex justify-between font-bold text-lg pt-1">
+  1167→              <span>{t('cart.total', lang)}</span>
+  1168→              <span>{formatPrice(totalAmount)}</span>
+  1169→            </div>
+  1170→          </div>
+  1171→        </CardContent>
+  1172→      </Card>
+  1173→
+  1174→      <div className="flex justify-between">
+  1175→        <Button variant="outline" onClick={() => setCurrentStep(2)}>
+  1176→          <ArrowLeft className="size-4 mr-2" />
+  1177→          {t('checkout.backToPayment', lang)}
+  1178→        </Button>
+  1179→        <Button
+  1180→          onClick={handlePlaceOrder}
+  1181→          disabled={placingOrder}
+  1182→          className="bg-blue-600 hover:bg-blue-700 text-white h-12 px-8 text-base"
+  1183→        >
+  1184→          {placingOrder ? (
+  1185→            <Loader2 className="size-4 animate-spin mr-2" />
+  1186→          ) : (
+  1187→            <Lock className="size-4 mr-2" />
+  1188→          )}
+  1189→          {t('checkout.placeOrder', lang)} — {formatPrice(totalAmount)}
+  1190→        </Button>
+  1191→      </div>
+  1192→    </div>
+  1193→  );
+  1194→
+  1195→  // ====== STEP 4: CONFIRMATION ======
+  1196→  const StepConfirmation = () => {
+  1197→    const isMobilePayment = confirmedPaymentMethod === 'mvola' || confirmedPaymentMethod === 'orange';
+  1198→    const paymentMethodName = confirmedPaymentMethod === 'mvola'
+  1199→      ? t('checkout.mvola', lang)
+  1200→      : confirmedPaymentMethod === 'orange'
+  1201→        ? t('checkout.orangeMoney', lang)
+  1202→        : t('checkout.creditCard', lang);
+  1203→
+  1204→    // Build WhatsApp message with invoice
+  1205→    const invoiceMessage = isMobilePayment
+  1206→      ? encodeURIComponent(
+  1207→          `🧾 *MarketZone - Facture*\n\n` +
+  1208→          `📋 Commande: ${orderNumber}\n` +
+  1209→          `💰 Montant: ${formatPrice(confirmedTotalAmount)}\n` +
+  1210→          `📱 Paiement: ${paymentMethodName}\n` +
+  1211→          `📞 Mon numéro: ${confirmedMobileNumber}\n\n` +
+  1212→          `Je souhaite payer ma commande via ${paymentMethodName}.\n` +
+  1213→          `Merci de confirmer la réception du paiement. 🙏`
+  1214→        )
+  1215→      : '';
+  1216→
+  1217→    const whatsappLink = `https://wa.me/261387516480?text=${invoiceMessage}`;
+  1218→
+  1219→    const handleCopyNumber = () => {
+  1220→      navigator.clipboard.writeText(DEFAULT_PAYMENT_NUMBER.replace(/\s/g, ''));
+  1221→      setCopied(true);
+  1222→      setTimeout(() => setCopied(false), 2000);
+  1223→    };
+  1224→
+  1225→    return (
+  1226→      <div className="py-8 max-w-2xl mx-auto">
+  1227→        {/* Success Header */}
+  1228→        <div className="text-center mb-8">
+  1229→          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-blue-100 mb-6 animate-bounce">
+  1230→            <CheckCircle2 className="size-10 text-blue-600" />
+  1231→          </div>
+  1232→          <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-2">{t('checkout.orderPlacedSuccess', lang)}</h2>
+  1233→          <p className="text-muted-foreground">{t('checkout.thankYouPurchase', lang)}</p>
+  1234→        </div>
+  1235→
+  1236→        {/* Order Info Card */}
+  1237→        <Card className="mb-6">
+  1238→          <CardContent className="p-6 space-y-3">
+  1239→            <div className="flex justify-between text-sm">
+  1240→              <span className="text-muted-foreground">{t('checkout.orderNumberLabel', lang)}</span>
+  1241→              <span className="font-mono font-semibold text-blue-600">{orderNumber}</span>
+  1242→            </div>
+  1243→            <Separator />
+  1244→            <div className="flex justify-between text-sm">
+  1245→              <span className="text-muted-foreground">{t('checkout.estimatedDeliveryLabel', lang)}</span>
+  1246→              <span className="font-medium">{estimatedDelivery || `5-7 ${t('checkout.businessDays', lang)}`}</span>
+  1247→            </div>
+  1248→            <Separator />
+  1249→            <div className="flex justify-between text-sm">
+  1250→              <span className="text-muted-foreground">{t('checkout.paymentStatusLabel', lang)}</span>
+  1251→              {isMobilePayment ? (
+  1252→                <Badge className="bg-amber-100 text-amber-700">
+  1253→                  <Clock className="size-3 mr-1" />
+  1254→                  {t('checkout.awaitingPayment', lang)}
+  1255→                </Badge>
+  1256→              ) : (
+  1257→                <Badge className="bg-blue-100 text-blue-700">{t('checkout.processing', lang)}</Badge>
+  1258→              )}
+  1259→            </div>
+  1260→            <Separator />
+  1261→            <div className="flex justify-between text-sm">
+  1262→              <span className="text-muted-foreground">{t('checkout.paymentMethodLabel', lang)}</span>
+  1263→              <span className="font-medium flex items-center gap-1.5">
+  1264→                {confirmedPaymentMethod === 'mvola' && <Phone className="size-3.5 text-blue-600" />}
+  1265→                {confirmedPaymentMethod === 'orange' && <Phone className="size-3.5 text-orange-500" />}
+  1266→                {confirmedPaymentMethod === 'card' && <CreditCard className="size-3.5" />}
+  1267→                {paymentMethodName}
+  1268→              </span>
+  1269→            </div>
+  1270→            {isMobilePayment && confirmedMobileNumber && (
+  1271→              <>
+  1272→                <Separator />
+  1273→                <div className="flex justify-between text-sm">
+  1274→                  <span className="text-muted-foreground">{t('checkout.yourMobileNumber', lang)}</span>
+  1275→                  <span className="font-medium">{confirmedMobileNumber}</span>
+  1276→                </div>
+  1277→              </>
+  1278→            )}
+  1279→            <Separator />
+  1280→            <div className="flex justify-between font-semibold">
+  1281→              <span>{t('cart.total', lang)}</span>
+  1282→              <span className="text-blue-600 text-lg">{formatPrice(confirmedTotalAmount)}</span>
+  1283→            </div>
+  1284→          </CardContent>
+  1285→        </Card>
+  1286→
+  1287→        {/* Mobile Payment Instructions - ONLY for Mvola/Orange */}
+  1288→        {isMobilePayment && (
+  1289→          <Card className={`mb-6 border-2 ${confirmedPaymentMethod === 'mvola' ? 'border-blue-300 bg-blue-50/30' : 'border-orange-300 bg-orange-50/30'}`}>
+  1290→            <CardContent className="p-6">
+  1291→              {/* Header */}
+  1292→              <div className="flex items-center gap-3 mb-5">
+  1293→                <div className={`flex items-center justify-center size-12 rounded-full ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-100' : 'bg-orange-100'}`}>
+  1294→                  <AlertCircle className={`size-6 ${confirmedPaymentMethod === 'mvola' ? 'text-blue-600' : 'text-orange-500'}`} />
+  1295→                </div>
+  1296→                <div>
+  1297→                  <h3 className="font-bold text-lg">{t('checkout.paymentInstructions', lang)}</h3>
+  1298→                  <p className="text-sm text-muted-foreground">{t('checkout.paymentInstructionsDesc', lang)}</p>
+  1299→                </div>
+  1300→              </div>
+  1301→
+  1302→              {/* Step-by-step instructions */}
+  1303→              <div className="space-y-4 mb-6">
+  1304→                <div className="flex gap-3">
+  1305→                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 text-white' : 'bg-orange-500 text-white'}`}>
+  1306→                    1
+  1307→                  </div>
+  1308→                  <div>
+  1309→                    <p className="font-medium text-sm">{t('checkout.step1Title', lang)}</p>
+  1310→                    <p className="text-xs text-muted-foreground">{t('checkout.step1Desc', lang)}</p>
+  1311→                  </div>
+  1312→                </div>
+  1313→
+  1314→                <div className="flex gap-3">
+  1315→                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 text-white' : 'bg-orange-500 text-white'}`}>
+  1316→                    2
+  1317→                  </div>
+  1318→                  <div>
+  1319→                    <p className="font-medium text-sm">{t('checkout.step2Title', lang)}</p>
+  1320→                    <p className="text-xs text-muted-foreground">{t('checkout.step2Desc', lang)}</p>
+  1321→                    {/* Payment number display */}
+  1322→                    <div className={`mt-2 flex items-center gap-2 p-3 rounded-lg border ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-50 border-blue-200' : 'bg-orange-50 border-orange-200'}`}>
+  1323→                      <Phone className={`size-4 ${confirmedPaymentMethod === 'mvola' ? 'text-blue-600' : 'text-orange-500'}`} />
+  1324→                      <span className="font-mono font-bold text-base flex-1">{DEFAULT_PAYMENT_NUMBER}</span>
+  1325→                      <button
+  1326→                        onClick={handleCopyNumber}
+  1327→                        className={`p-1.5 rounded-md transition-colors ${copied ? 'bg-blue-200' : 'bg-white hover:bg-gray-100'}`}
+  1328→                        title={t('checkout.copyNumber', lang)}
+  1329→                      >
+  1330→                        {copied ? <Check className="size-3.5 text-blue-600" /> : <Copy className="size-3.5 text-muted-foreground" />}
+  1331→                      </button>
+  1332→                    </div>
+  1333→                  </div>
+  1334→                </div>
+  1335→
+  1336→                <div className="flex gap-3">
+  1337→                  <div className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 text-white' : 'bg-orange-500 text-white'}`}>
+  1338→                    3
+  1339→                  </div>
+  1340→                  <div>
+  1341→                    <p className="font-medium text-sm">{t('checkout.step3Title', lang)}</p>
+  1342→                    <p className="text-xs text-muted-foreground">{t('checkout.step3Desc', lang)}</p>
+  1343→                  </div>
+  1344→                </div>
+  1345→              </div>
+  1346→
+  1347→              {/* Amount to pay */}
+  1348→              <div className={`p-4 rounded-lg border-2 mb-5 ${confirmedPaymentMethod === 'mvola' ? 'border-blue-300 bg-blue-50' : 'border-orange-300 bg-orange-50'}`}>
+  1349→                <div className="flex items-center justify-between">
+  1350→                  <span className="font-medium">{t('checkout.amountToPay', lang)}</span>
+  1351→                  <span className="text-2xl font-bold text-blue-600">{formatPrice(confirmedTotalAmount)}</span>
+  1352→                </div>
+  1353→              </div>
+  1354→
+  1355→              {/* WhatsApp CTA Button */}
+  1356→              <a
+  1357→                href={whatsappLink}
+  1358→                target="_blank"
+  1359→                rel="noopener noreferrer"
+  1360→                className="w-full"
+  1361→              >
+  1362→                <Button
+  1363→                  className={`w-full text-white font-semibold text-base py-6 ${confirmedPaymentMethod === 'mvola' ? 'bg-blue-600 hover:bg-blue-700' : 'bg-orange-500 hover:bg-orange-600'}`}
+  1364→                >
+  1365→                  <MessageCircle className="size-5 mr-2" />
+  1366→                  {t('checkout.payViaWhatsApp', lang)}
+  1367→                </Button>
+  1368→              </a>
+  1369→              <p className="text-xs text-center text-muted-foreground mt-2">{t('checkout.whatsappNote', lang)}</p>
+  1370→            </CardContent>
+  1371→          </Card>
+  1372→        )}
+  1373→
+  1374→        {/* Invoice / Receipt Card - shown for ALL payment methods */}
+  1375→        <Card className="mb-6">
+  1376→          <CardHeader className="pb-3">
+  1377→            <div className="flex items-center gap-2">
+  1378→              <FileText className="size-4 text-blue-600" />
+  1379→              <CardTitle className="text-base">{t('checkout.invoiceTitle', lang)}</CardTitle>
+  1380→            </div>
+  1381→          </CardHeader>
+  1382→          <CardContent className="p-6 pt-0">
+  1383→            <div className="border rounded-lg p-4 space-y-3">
+  1384→              <div className="text-center pb-3 border-b">
+  1385→                <h4 className="font-bold text-lg">MarketZone</h4>
+  1386→                <p className="text-xs text-muted-foreground">{t('checkout.invoiceSubtitle', lang)}</p>
+  1387→              </div>
+  1388→              <div className="space-y-2 text-sm">
+  1389→                <div className="flex justify-between">
+  1390→                  <span className="text-muted-foreground">{t('checkout.invoiceOrderNumber', lang)}</span>
+  1391→                  <span className="font-mono font-semibold">{orderNumber}</span>
+  1392→                </div>
+  1393→                <div className="flex justify-between">
+  1394→                  <span className="text-muted-foreground">{t('checkout.invoiceDate', lang)}</span>
+  1395→                  <span>{new Date().toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US')}</span>
+  1396→                </div>
+  1397→                <div className="flex justify-between">
+  1398→                  <span className="text-muted-foreground">{t('checkout.invoiceCustomer', lang)}</span>
+  1399→                  <span>{user?.name}</span>
+  1400→                </div>
+  1401→                <div className="flex justify-between">
+  1402→                  <span className="text-muted-foreground">{t('checkout.invoicePaymentMethod', lang)}</span>
+  1403→                  <span>{paymentMethodName}</span>
+  1404→                </div>
+  1405→                {confirmedMobileNumber && (
+  1406→                  <div className="flex justify-between">
+  1407→                    <span className="text-muted-foreground">{t('checkout.invoicePhone', lang)}</span>
+  1408→                    <span>{confirmedMobileNumber}</span>
+  1409→                  </div>
+  1410→                )}
+  1411→              </div>
+  1412→              {isMobilePayment && (
+  1413→                <>
+  1414→                  <Separator />
+  1415→                  <div className="space-y-2 text-sm">
+  1416→                    <div className="flex justify-between">
+  1417→                      <span className="text-muted-foreground">{t('checkout.invoiceDestination', lang)}</span>
+  1418→                      <span className="font-mono">{DEFAULT_PAYMENT_NUMBER}</span>
+  1419→                    </div>
+  1420→                  </div>
+  1421→                </>
+  1422→              )}
+  1423→              <Separator />
+  1424→              <div className="flex justify-between font-bold text-lg pt-1">
+  1425→                <span>{t('checkout.amountToPay', lang)}</span>
+  1426→                <span className="text-blue-600">{formatPrice(confirmedTotalAmount)}</span>
+  1427→              </div>
+  1428→              <div className="text-center pt-2 border-t">
+  1429→                <p className="text-xs text-muted-foreground italic">{t('checkout.invoiceFooter', lang)}</p>
+  1430→              </div>
+  1431→            </div>
+  1432→          </CardContent>
+  1433→        </Card>
+  1434→
+  1435→        {/* Action Buttons */}
+  1436→        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+  1437→          <InvoiceDownload
+  1438→            order={{
+  1439→              orderNumber,
+  1440→              date: new Date().toISOString(),
+  1441→              customerName: user?.name || '',
+  1442→              items: confirmedCartItems.map(item => ({
+  1443→                name: item.product.name,
+  1444→                variantName: item.variant?.name,
+  1445→                quantity: item.quantity,
+  1446→                unitPrice: item.variant?.price || item.product.price,
+  1447→                totalPrice: (item.variant?.price || item.product.price) * item.quantity,
+  1448→              })),
+  1449→              subtotal: confirmedSubtotal,
+  1450→              shippingCost: confirmedShippingCost,
+  1451→              taxAmount: 0,
+  1452→              discountAmount: confirmedDiscountAmount,
+  1453→              totalAmount: confirmedTotalAmount,
+  1454→              paymentMethod: paymentMethodName,
+  1455→              shippingAddress: selectedAddress ? JSON.stringify(selectedAddress) : undefined,
+  1456→            }}
+  1457→            language={lang}
+  1458→          />
+  1459→          <Button
+  1460→            onClick={() => navigate('client-dashboard')}
+  1461→            className="bg-blue-600 hover:bg-blue-700 text-white"
+  1462→          >
+  1463→            <Package className="size-4 mr-2" />
+  1464→            {t('checkout.viewOrders', lang)}
+  1465→          </Button>
+  1466→          <Button variant="outline" onClick={() => navigate('home')}>
+  1467→            {t('cart.continueShopping', lang)}
+  1468→          </Button>
+  1469→        </div>
+  1470→      </div>
+  1471→    );
+  1472→  };
+  1473→
+  1474→  // ====== MAIN RENDER ======
+  1475→  return (
+  1476→    <div className="max-w-7xl mx-auto px-4 py-8">
+  1477→      {/* Breadcrumb-like header */}
+  1478→      <div className="flex items-center gap-2 text-sm text-muted-foreground mb-6">
+  1479→        <button onClick={() => navigate('cart')} className="hover:text-blue-600 transition-colors">
+  1480→          {t('nav.cart', lang)}
+  1481→        </button>
+  1482→        <ChevronRight className="size-3" />
+  1483→        <span className="text-foreground font-medium">{t('checkout.title', lang)}</span>
+  1484→      </div>
+  1485→
+  1486→      <StepIndicator />
+  1487→
+  1488→      {currentStep === 4 ? (
+  1489→        <StepConfirmation />
+  1490→      ) : (
+  1491→        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+  1492→          <div className="lg:col-span-2">
+  1493→            {currentStep === 1 && <StepShipping />}
+  1494→            {currentStep === 2 && <StepPayment />}
+  1495→            {currentStep === 3 && <StepReview />}
+  1496→          </div>
+  1497→          <div className="lg:col-span-1">
+  1498→            <div className="sticky top-4">
+  1499→              <OrderSummarySidebar />
+  1500→              <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground justify-center">
+  1501→                <ShieldCheck className="size-3 text-blue-600" />
+  1502→                <span>{t('checkout.secureEncryption', lang)}</span>
+  1503→              </div>
+  1504→            </div>
+  1505→          </div>
+  1506→        </div>
+  1507→      )}
+  1508→    </div>
+  1509→  );
+  1510→}
+  1511→

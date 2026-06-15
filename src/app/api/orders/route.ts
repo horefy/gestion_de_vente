@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { shippingAddressId, shippingMethodId, couponCode, paymentMethod, mobileNumber } = body;
+    const { shippingAddressId, shippingMethodId, couponCode, paymentMethod, mobileNumber, deliveryMode, shippingCost: clientShippingCost } = body;
 
     if (!shippingAddressId) {
       return NextResponse.json(
@@ -94,18 +94,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Get shipping method
-    let shippingCost = 0;
-    if (shippingMethodId) {
-      const shippingMethod = await db.shippingMethod.findUnique({
-        where: { id: shippingMethodId },
-      });
-      if (shippingMethod) {
-        shippingCost = shippingMethod.price;
-      }
-    }
-
-    // Calculate subtotal
+    // Calculate subtotal first
     let subtotal = 0;
     const orderItemsData = [];
 
@@ -129,9 +118,10 @@ export async function POST(request: Request) {
       });
     }
 
-    // Check coupon
+    // Check coupon first (for FREE_SHIPPING type)
     let discountAmount = 0;
     let couponId: string | null = null;
+    let freeShippingFromCoupon = false;
 
     if (couponCode) {
       const coupon = await db.coupon.findUnique({
@@ -150,6 +140,8 @@ export async function POST(request: Request) {
               }
             } else if (coupon.type === 'FIXED_AMOUNT') {
               discountAmount = coupon.value;
+            } else if (coupon.type === 'FREE_SHIPPING') {
+              freeShippingFromCoupon = true;
             }
 
             // Update coupon usage
@@ -159,6 +151,58 @@ export async function POST(request: Request) {
             });
           }
         }
+      }
+    }
+
+    // Calculate dynamic shipping cost based on seller settings and buyer address
+    let shippingCost = 0;
+    let computedDeliveryMode = deliveryMode || 'PROVINCE';
+
+    if (freeShippingFromCoupon) {
+      shippingCost = 0;
+      computedDeliveryMode = 'FREE';
+    } else {
+      // Get the primary seller's delivery settings
+      const primarySellerId = orderItemsData[0]?.sellerId;
+      if (primarySellerId) {
+        const seller = await db.seller.findUnique({
+          where: { id: primarySellerId },
+          select: {
+            shopCity: true,
+            shopProvince: true,
+            deliveryPriceCity: true,
+            deliveryPriceProvince: true,
+            freeDeliveryThreshold: true,
+          },
+        });
+
+        if (seller) {
+          const threshold = seller.freeDeliveryThreshold || 250000;
+
+          if (subtotal >= threshold) {
+            shippingCost = 0;
+            computedDeliveryMode = 'FREE';
+          } else if (seller.shopCity && address.city) {
+            const buyerCity = address.city.toLowerCase().trim();
+            const shopCity = seller.shopCity.toLowerCase().trim();
+
+            if (buyerCity === shopCity) {
+              shippingCost = seller.deliveryPriceCity || 15000;
+              computedDeliveryMode = 'VILLE';
+            } else {
+              shippingCost = seller.deliveryPriceProvince || 30000;
+              computedDeliveryMode = 'PROVINCE';
+            }
+          } else {
+            shippingCost = seller.deliveryPriceProvince || 30000;
+            computedDeliveryMode = 'PROVINCE';
+          }
+        } else {
+          // Use client-provided shipping cost as fallback
+          shippingCost = clientShippingCost || 0;
+        }
+      } else {
+        shippingCost = clientShippingCost || 0;
       }
     }
 

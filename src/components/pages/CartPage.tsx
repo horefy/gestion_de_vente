@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useStore } from '@/store/useStore';
 import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,8 @@ import {
   ArrowRight,
   Loader2,
   X,
+  MapPin,
+  Info,
 } from 'lucide-react';
 
 function parseImages(imagesJson: string): string[] {
@@ -58,13 +60,90 @@ export default function CartPage() {
   const [updatingItems, setUpdatingItems] = useState<Set<string>>(new Set());
   const [removeConfirm, setRemoveConfirm] = useState<{ open: boolean; itemId: string; itemName: string }>({ open: false, itemId: '', itemName: '' });
 
-  const shippingCost = appliedCoupon?.freeShipping
-    ? 0
-    : cartTotal >= 250000
-      ? 0
-      : cartTotal > 0
-        ? 25000
-        : 0;
+  // Dynamic shipping
+  const [shippingCost, setShippingCost] = useState(0);
+  const [deliveryMode, setDeliveryMode] = useState<string>('');
+  const [freeDeliveryThreshold, setFreeDeliveryThreshold] = useState(250000);
+  const [shippingLoading, setShippingLoading] = useState(false);
+
+  // Calculate shipping cost dynamically from API
+  useEffect(() => {
+    const calculateShipping = async () => {
+      if (cartItems.length === 0) {
+        setShippingCost(0);
+        setDeliveryMode('');
+        return;
+      }
+
+      if (appliedCoupon?.freeShipping) {
+        setShippingCost(0);
+        setDeliveryMode('FREE');
+        return;
+      }
+
+      setShippingLoading(true);
+      try {
+        // Get unique seller IDs from cart items
+        const sellerIds = [...new Set(cartItems.map(item => item.product.seller?.shopName).filter(Boolean))];
+        
+        // For simplicity with multi-seller carts, we calculate based on the first seller's rates
+        // In a more advanced implementation, we would calculate per seller
+        const firstItem = cartItems[0];
+        
+        // We need to get seller ID - it's not in the CartItemType directly
+        // Let's fetch from the cart API to get seller details
+        const token = localStorage.getItem('marketzone_auth_token');
+        const headers: Record<string, string> = {};
+        if (token) headers['x-auth-token'] = token;
+
+        const cartRes = await fetch('/api/cart', { credentials: 'include', headers });
+        const cartData = await cartRes.json();
+        
+        if (cartData.success && cartData.data?.items?.length > 0) {
+          // Get the seller ID from the first item
+          const sellerId = cartData.data.items[0]?.product?.seller?.id;
+          
+          if (sellerId) {
+            // Calculate shipping based on seller settings
+            const res = await fetch('/api/delivery/calculate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sellerId, cartTotal }),
+            });
+            const data = await res.json();
+            if (data.success && data.data) {
+              setShippingCost(data.data.shippingCost);
+              setDeliveryMode(data.data.deliveryMode);
+              setFreeDeliveryThreshold(data.data.freeDeliveryThreshold || 250000);
+            } else {
+              // Fallback: use default calculation
+              setShippingCost(cartTotal >= 250000 ? 0 : 25000);
+              setDeliveryMode(cartTotal >= 250000 ? 'FREE' : 'PROVINCE');
+              setFreeDeliveryThreshold(250000);
+            }
+          } else {
+            // No seller ID available, use default
+            setShippingCost(cartTotal >= 250000 ? 0 : 25000);
+            setDeliveryMode(cartTotal >= 250000 ? 'FREE' : 'PROVINCE');
+            setFreeDeliveryThreshold(250000);
+          }
+        } else {
+          setShippingCost(cartTotal >= 250000 ? 0 : 25000);
+          setDeliveryMode(cartTotal >= 250000 ? 'FREE' : 'PROVINCE');
+          setFreeDeliveryThreshold(250000);
+        }
+      } catch {
+        setShippingCost(cartTotal >= 250000 ? 0 : 25000);
+        setDeliveryMode(cartTotal >= 250000 ? 'FREE' : 'PROVINCE');
+        setFreeDeliveryThreshold(250000);
+      } finally {
+        setShippingLoading(false);
+      }
+    };
+
+    calculateShipping();
+  }, [cartItems, cartTotal, appliedCoupon?.freeShipping]);
+
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const totalAmount = cartTotal - discountAmount + shippingCost;
 
@@ -276,19 +355,32 @@ export default function CartPage() {
                   <span className="font-medium">{formatPrice(cartTotal)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">{t('cart.shipping', lang)}</span>
+                  <span className="text-muted-foreground flex items-center gap-1">
+                    <Truck className="size-3.5" />
+                    {t('cart.shipping', lang)}
+                  </span>
                   <span className="font-medium">
-                    {shippingCost === 0 ? (
+                    {shippingLoading ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : shippingCost === 0 ? (
                       <span className="text-blue-600">{t('cart.free', lang)}</span>
                     ) : (
                       formatPrice(shippingCost)
                     )}
                   </span>
                 </div>
-                {shippingCost > 0 && (
+                {shippingCost > 0 && deliveryMode && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <MapPin className="size-3" />
+                    {deliveryMode === 'VILLE'
+                      ? (lang === 'fr' ? 'Livraison en ville' : 'City delivery')
+                      : (lang === 'fr' ? 'Livraison en province' : 'Province delivery')}
+                  </div>
+                )}
+                {(shippingCost > 0 || (cartTotal < freeDeliveryThreshold && cartTotal > 0)) && (
                   <p className="text-xs text-blue-600">
                     <Truck className="size-3 inline mr-1" />
-                    {t('product.freeShippingOver', lang).replace('{amount}', formatPrice(250000))}
+                    {t('product.freeShippingOver', lang).replace('{amount}', formatPrice(freeDeliveryThreshold))}
                   </p>
                 )}
                 {discountAmount > 0 && (

@@ -44,6 +44,8 @@ import {
   ArrowDown,
   PackageCheck,
   Send,
+  MapPin,
+  Truck,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -82,6 +84,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
+import { Separator } from '@/components/ui/separator';
 
 // ============================================
 // TYPES
@@ -459,6 +462,20 @@ export default function SellerDashboard() {
   const [newCategoryDesc, setNewCategoryDesc] = useState('');
   const [savingNewCategory, setSavingNewCategory] = useState(false);
 
+  // Delivery Settings
+  const [deliverySettings, setDeliverySettings] = useState({
+    shopStreet: '',
+    shopCity: '',
+    shopProvince: '',
+    shopZipCode: '',
+    shopCountry: 'Madagascar',
+    deliveryPriceCity: 15000,
+    deliveryPriceProvince: 30000,
+    freeDeliveryThreshold: 250000,
+  });
+  const [savingDeliverySettings, setSavingDeliverySettings] = useState(false);
+  const [deliverySettingsLoaded, setDeliverySettingsLoaded] = useState(false);
+
   // Shorthand
   const fmt = (amount: number) => formatCurrency(amount, language);
   const fmtDate = (dateStr: string) => formatDate(dateStr, language);
@@ -493,6 +510,56 @@ export default function SellerDashboard() {
       toast.error(language === 'fr' ? 'Erreur réseau' : 'Network error');
     } finally {
       setSavingNewCategory(false);
+    }
+  };
+
+  // Fetch delivery settings
+  const fetchDeliverySettings = useCallback(async () => {
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/seller/settings', { credentials: 'include', headers });
+      const data = await res.json();
+      if (data.success && data.data) {
+        setDeliverySettings({
+          shopStreet: data.data.shopStreet || '',
+          shopCity: data.data.shopCity || '',
+          shopProvince: data.data.shopProvince || '',
+          shopZipCode: data.data.shopZipCode || '',
+          shopCountry: data.data.shopCountry || 'Madagascar',
+          deliveryPriceCity: data.data.deliveryPriceCity ?? 15000,
+          deliveryPriceProvince: data.data.deliveryPriceProvince ?? 30000,
+          freeDeliveryThreshold: data.data.freeDeliveryThreshold ?? 250000,
+        });
+        setDeliverySettingsLoaded(true);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  // Save delivery settings
+  const handleSaveDeliverySettings = async () => {
+    setSavingDeliverySettings(true);
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/seller/settings', {
+        method: 'PUT',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify(deliverySettings),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(language === 'fr' ? 'Paramètres de livraison enregistrés' : 'Delivery settings saved');
+      } else {
+        toast.error(data.error || (language === 'fr' ? 'Erreur lors de la sauvegarde' : 'Error saving settings'));
+      }
+    } catch {
+      toast.error(language === 'fr' ? 'Erreur réseau' : 'Network error');
+    } finally {
+      setSavingDeliverySettings(false);
     }
   };
 
@@ -670,6 +737,26 @@ export default function SellerDashboard() {
         const nlData = await nlRes.json();
         if (nlData.success && nlData.data) {
           setNewsletterStats(nlData.data);
+        }
+      } catch { /* silent */ }
+      // Fetch delivery settings
+      try {
+        const settingsHeaders: Record<string, string> = {};
+        if (authHeaders['x-auth-token']) settingsHeaders['x-auth-token'] = authHeaders['x-auth-token'];
+        const settingsRes = await fetch('/api/seller/settings', { credentials: 'include', headers: settingsHeaders });
+        const settingsData = await settingsRes.json();
+        if (settingsData.success && settingsData.data) {
+          setDeliverySettings({
+            shopStreet: settingsData.data.shopStreet || '',
+            shopCity: settingsData.data.shopCity || '',
+            shopProvince: settingsData.data.shopProvince || '',
+            shopZipCode: settingsData.data.shopZipCode || '',
+            shopCountry: settingsData.data.shopCountry || 'Madagascar',
+            deliveryPriceCity: settingsData.data.deliveryPriceCity ?? 15000,
+            deliveryPriceProvince: settingsData.data.deliveryPriceProvince ?? 30000,
+            freeDeliveryThreshold: settingsData.data.freeDeliveryThreshold ?? 250000,
+          });
+          setDeliverySettingsLoaded(true);
         }
       } catch { /* silent */ }
       setLoading(false);
@@ -2956,6 +3043,171 @@ export default function SellerDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Shop Address & Delivery Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <MapPin className="size-5 text-blue-600" />
+            {language === 'fr' ? 'Adresse du boutique & Livraison' : 'Shop Address & Delivery'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Shop Address Section */}
+          <div>
+            <h3 className="text-base font-semibold mb-3 flex items-center gap-2">
+              <Store className="size-4 text-blue-600" />
+              {language === 'fr' ? 'Adresse du boutique' : 'Shop Address'}
+            </h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              {language === 'fr'
+                ? "L'adresse de votre boutique détermine le mode de livraison (en ville ou en province) pour vos clients."
+                : "Your shop address determines the delivery mode (city or province) for your customers."}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <Label>{language === 'fr' ? 'Rue / Adresse' : 'Street / Address'}</Label>
+                <Input
+                  value={deliverySettings.shopStreet}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, shopStreet: e.target.value }))}
+                  placeholder={language === 'fr' ? 'Ex: Lot 123 Analakely' : 'e.g. Lot 123 Analakely'}
+                />
+              </div>
+              <div>
+                <Label>{language === 'fr' ? 'Ville *' : 'City *'}</Label>
+                <Input
+                  value={deliverySettings.shopCity}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, shopCity: e.target.value }))}
+                  placeholder={language === 'fr' ? 'Ex: Antananarivo' : 'e.g. Antananarivo'}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {language === 'fr'
+                    ? 'Les clients dans la même ville paieront le tarif "en ville"'
+                    : 'Customers in the same city will pay the "city" rate'}
+                </p>
+              </div>
+              <div>
+                <Label>{language === 'fr' ? 'Province / Région' : 'Province / Region'}</Label>
+                <Input
+                  value={deliverySettings.shopProvince}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, shopProvince: e.target.value }))}
+                  placeholder={language === 'fr' ? 'Ex: Analamanga' : 'e.g. Analamanga'}
+                />
+              </div>
+              <div>
+                <Label>{language === 'fr' ? 'Code postal' : 'Zip code'}</Label>
+                <Input
+                  value={deliverySettings.shopZipCode}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, shopZipCode: e.target.value }))}
+                  placeholder={language === 'fr' ? 'Ex: 101' : 'e.g. 101'}
+                />
+              </div>
+              <div>
+                <Label>{language === 'fr' ? 'Pays' : 'Country'}</Label>
+                <Input
+                  value={deliverySettings.shopCountry}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, shopCountry: e.target.value }))}
+                />
+              </div>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Delivery Pricing Section */}
+          <div>
+            <h3 className="text-base font-semibold mb-3 flex items-center gap-2">
+              <Truck className="size-4 text-blue-600" />
+              {language === 'fr' ? 'Tarifs de livraison' : 'Delivery Pricing'}
+            </h3>
+            <p className="text-sm text-muted-foreground mb-4">
+              {language === 'fr'
+                ? 'Définissez les prix de livraison en fonction de la zone de destination du client.'
+                : 'Set delivery prices based on the customer\'s destination zone.'}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <Label className="flex items-center gap-1">
+                  <PackageCheck className="size-3.5 text-blue-600" />
+                  {language === 'fr' ? 'Livraison en ville (Ar)' : 'City delivery (Ar)'}
+                </Label>
+                <Input
+                  type="number"
+                  value={deliverySettings.deliveryPriceCity}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, deliveryPriceCity: parseFloat(e.target.value) || 0 }))}
+                  min={0}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {language === 'fr'
+                    ? 'Même ville que votre boutique'
+                    : 'Same city as your shop'}
+                </p>
+              </div>
+              <div>
+                <Label className="flex items-center gap-1">
+                  <Truck className="size-3.5 text-orange-600" />
+                  {language === 'fr' ? 'Livraison en province (Ar)' : 'Province delivery (Ar)'}
+                </Label>
+                <Input
+                  type="number"
+                  value={deliverySettings.deliveryPriceProvince}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, deliveryPriceProvince: parseFloat(e.target.value) || 0 }))}
+                  min={0}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {language === 'fr'
+                    ? 'Hors de votre ville (province)'
+                    : 'Outside your city (province)'}
+                </p>
+              </div>
+              <div>
+                <Label className="flex items-center gap-1">
+                  <DollarSign className="size-3.5 text-green-600" />
+                  {language === 'fr' ? 'Livraison gratuite dès (Ar)' : 'Free delivery from (Ar)'}
+                </Label>
+                <Input
+                  type="number"
+                  value={deliverySettings.freeDeliveryThreshold}
+                  onChange={(e) => setDeliverySettings(s => ({ ...s, freeDeliveryThreshold: parseFloat(e.target.value) || 0 }))}
+                  min={0}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {language === 'fr'
+                    ? `Livraison gratuite si le total dépasse ce montant`
+                    : 'Free delivery if total exceeds this amount'}
+                </p>
+              </div>
+            </div>
+
+            {/* Preview */}
+            <div className="mt-4 p-4 bg-blue-50/50 rounded-lg border border-blue-100">
+              <p className="text-sm font-medium text-blue-800 mb-2">
+                {language === 'fr' ? 'Aperçu des tarifs :' : 'Pricing preview:'}
+              </p>
+              <div className="space-y-1 text-sm text-blue-700">
+                <p>• {language === 'fr' ? 'En ville' : 'City'}: <span className="font-semibold">{fmt(deliverySettings.deliveryPriceCity)}</span></p>
+                <p>• {language === 'fr' ? 'En province' : 'Province'}: <span className="font-semibold">{fmt(deliverySettings.deliveryPriceProvince)}</span></p>
+                <p>• {language === 'fr' ? 'Gratuit dès' : 'Free from'}: <span className="font-semibold">{fmt(deliverySettings.freeDeliveryThreshold)}</span></p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              onClick={handleSaveDeliverySettings}
+              disabled={savingDeliverySettings}
+              className="bg-blue-600 hover:bg-blue-700 text-white min-w-[180px]"
+            >
+              {savingDeliverySettings ? (
+                <Loader2 className="size-4 animate-spin mr-2" />
+              ) : (
+                <PackageCheck className="size-4 mr-2" />
+              )}
+              {language === 'fr' ? 'Enregistrer les paramètres' : 'Save settings'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 

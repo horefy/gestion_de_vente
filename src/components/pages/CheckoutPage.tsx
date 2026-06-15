@@ -98,6 +98,13 @@ export default function CheckoutPage() {
   const [isLoadingShipping, setIsLoadingShipping] = useState(false);
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
 
+  // Dynamic delivery calculation
+  const [deliveryInfo, setDeliveryInfo] = useState<{
+    shippingCost: number;
+    deliveryMode: string;
+    freeDeliveryThreshold: number;
+  }>({ shippingCost: 0, deliveryMode: 'PROVINCE', freeDeliveryThreshold: 250000 });
+
   // New address form
   const [newAddress, setNewAddress] = useState({
     label: '',
@@ -108,7 +115,7 @@ export default function CheckoutPage() {
     city: '',
     state: '',
     zipCode: '',
-    country: lang === 'fr' ? 'France' : 'United States',
+    country: lang === 'fr' ? 'Madagascar' : 'Madagascar',
     isDefault: false,
   });
   const [addressErrors, setAddressErrors] = useState<Record<string, string>>({});
@@ -200,6 +207,60 @@ export default function CheckoutPage() {
     }
   }, []);
 
+  // Calculate delivery cost dynamically based on selected address
+  const calculateDelivery = useCallback(async (addressId: string) => {
+    if (!addressId || cartItems.length === 0) return;
+    try {
+      const addr = addresses.find(a => a.id === addressId);
+      if (!addr) return;
+
+      // Get seller ID from cart
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
+      const cartRes = await fetch('/api/cart', { credentials: 'include', headers });
+      const cartData = await cartRes.json();
+
+      if (cartData.success && cartData.data?.items?.length > 0) {
+        const sellerId = cartData.data.items[0]?.product?.seller?.id;
+        if (sellerId) {
+          const deliveryRes = await fetch('/api/delivery/calculate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sellerId,
+              city: addr.city,
+              province: addr.state,
+              cartTotal,
+            }),
+          });
+          const deliveryData = await deliveryRes.json();
+          if (deliveryData.success && deliveryData.data) {
+            setDeliveryInfo({
+              shippingCost: appliedCoupon?.freeShipping ? 0 : deliveryData.data.shippingCost,
+              deliveryMode: appliedCoupon?.freeShipping ? 'FREE' : deliveryData.data.deliveryMode,
+              freeDeliveryThreshold: deliveryData.data.freeDeliveryThreshold || 250000,
+            });
+          }
+        }
+      }
+    } catch {
+      // fallback
+      setDeliveryInfo(prev => ({
+        ...prev,
+        shippingCost: appliedCoupon?.freeShipping ? 0 : (cartTotal >= prev.freeDeliveryThreshold ? 0 : 25000),
+        deliveryMode: appliedCoupon?.freeShipping ? 'FREE' : (cartTotal >= prev.freeDeliveryThreshold ? 'FREE' : 'PROVINCE'),
+      }));
+    }
+  }, [addresses, cartItems, cartTotal, appliedCoupon?.freeShipping]);
+
+  // Recalculate delivery when address or cart changes
+  useEffect(() => {
+    if (selectedAddressId) {
+      calculateDelivery(selectedAddressId);
+    }
+  }, [selectedAddressId, calculateDelivery]);
+
   useEffect(() => {
     if (!user) {
       toast.error(t('checkout.pleaseSignIn', lang));
@@ -218,10 +279,11 @@ export default function CheckoutPage() {
   }, [cartItems.length, currentStep, navigate]);
 
   // Computed values
-  const selectedShippingMethod = shippingMethods.find((m) => m.id === selectedShippingMethodId);
   const shippingCost = appliedCoupon?.freeShipping
     ? 0
-    : (selectedShippingMethod?.price || 0);
+    : deliveryInfo.shippingCost;
+  const deliveryMode = appliedCoupon?.freeShipping ? 'FREE' : deliveryInfo.deliveryMode;
+  const freeDeliveryThreshold = deliveryInfo.freeDeliveryThreshold;
   const discountAmount = appliedCoupon?.discountAmount || 0;
   const totalAmount = cartTotal - discountAmount + shippingCost;
 
@@ -317,7 +379,7 @@ export default function CheckoutPage() {
         await loadAddresses();
         if (data.data?.id) setSelectedAddressId(data.data.id);
         setShowNewAddressForm(false);
-        setNewAddress({ label: '', firstName: '', lastName: '', phone: '', street: '', city: '', state: '', zipCode: '', country: lang === 'fr' ? 'France' : 'United States', isDefault: false });
+        setNewAddress({ label: '', firstName: '', lastName: '', phone: '', street: '', city: '', state: '', zipCode: '', country: 'Madagascar', isDefault: false });
       } else {
         toast.error(data.error || t('checkout.failedSaveAddress', lang));
       }
@@ -331,10 +393,6 @@ export default function CheckoutPage() {
   const handleStep1Next = () => {
     if (!selectedAddressId) {
       toast.error(t('checkout.selectAddressError', lang));
-      return;
-    }
-    if (!selectedShippingMethodId) {
-      toast.error(t('checkout.selectShippingError', lang));
       return;
     }
     setCurrentStep(2);
@@ -357,17 +415,17 @@ export default function CheckoutPage() {
         credentials: 'include',
         body: JSON.stringify({
           shippingAddressId: selectedAddressId,
-          shippingMethodId: selectedShippingMethodId,
           paymentMethod: paymentMethod,
           mobileNumber: paymentMethod !== 'card' ? mobileNumber : undefined,
           couponCode: appliedCoupon?.code || undefined,
+          deliveryMode: deliveryMode,
+          shippingCost: shippingCost,
         }),
       });
       const data = await res.json();
       if (data.success && data.data) {
         setOrderNumber(data.data.orderNumber);
-        const method = shippingMethods.find((m) => m.id === selectedShippingMethodId);
-        const days = method?.estimatedDays || '5-7';
+        const days = deliveryMode === 'VILLE' ? '3-5' : '5-7';
         setEstimatedDelivery(`${days} ${t('checkout.businessDays', lang)}`);
         setConfirmedPaymentMethod(paymentMethod);
         setConfirmedMobileNumber(paymentMethod !== 'card' ? mobileNumber : '');
@@ -664,7 +722,7 @@ export default function CheckoutPage() {
                 <div className="space-y-2">
                   <Label>{t('client.stateField', lang)}</Label>
                   <Input
-                    placeholder={lang === 'fr' ? 'Île-de-France' : 'NY'}
+                    placeholder={lang === 'fr' ? 'Analamanga' : 'Analamanga'}
                     value={newAddress.state}
                     onChange={(e) => setNewAddress((p) => ({ ...p, state: e.target.value }))}
                   />
@@ -709,42 +767,73 @@ export default function CheckoutPage() {
         </CollapsibleContent>
       </Collapsible>
 
-      {/* Shipping Method */}
+      {/* Delivery Mode */}
       <div>
         <h3 className="text-lg font-semibold mb-4">{t('checkout.shippingMethod', lang)}</h3>
-        {isLoadingShipping ? (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="size-6 animate-spin text-blue-600" />
+        {!selectedAddressId ? (
+          <p className="text-sm text-muted-foreground py-4">
+            {lang === 'fr' ? "Sélectionnez une adresse pour voir les frais de livraison" : "Select an address to see delivery fees"}
+          </p>
+        ) : shippingCost === 0 && deliveryMode === 'FREE' ? (
+          <div className="p-4 rounded-lg border-2 border-green-200 bg-green-50/50">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center justify-center size-10 rounded-full bg-green-100">
+                <Truck className="size-5 text-green-600" />
+              </div>
+              <div className="flex-1">
+                <p className="font-medium text-green-800">
+                  {lang === 'fr' ? 'Livraison gratuite' : 'Free delivery'}
+                </p>
+                <p className="text-sm text-green-600">
+                  {lang === 'fr'
+                    ? `Votre commande dépasse ${formatPrice(freeDeliveryThreshold)} — livraison offerte !`
+                    : `Your order exceeds ${formatPrice(freeDeliveryThreshold)} — free delivery!`}
+                </p>
+              </div>
+              <span className="font-semibold text-green-600">{t('cart.free', lang)}</span>
+            </div>
           </div>
-        ) : shippingMethods.length > 0 ? (
-          <RadioGroup value={selectedShippingMethodId} onValueChange={setSelectedShippingMethodId} className="space-y-3">
-            {shippingMethods.map((method) => (
-              <label
-                key={method.id}
-                htmlFor={`ship-${method.id}`}
-                className={`flex items-center gap-4 p-4 rounded-lg border-2 cursor-pointer transition-all ${
-                  selectedShippingMethodId === method.id
-                    ? 'border-blue-600 bg-blue-50/50'
-                    : 'border-muted hover:border-blue-200'
-                }`}
-              >
-                <RadioGroupItem value={method.id} id={`ship-${method.id}`} />
-                <Truck className="size-5 text-muted-foreground" />
+        ) : (
+          <div className="space-y-3">
+            {/* Current delivery mode */}
+            <div className={`p-4 rounded-lg border-2 ${
+              deliveryMode === 'VILLE'
+                ? 'border-blue-200 bg-blue-50/50'
+                : 'border-orange-200 bg-orange-50/50'
+            }`}>
+              <div className="flex items-center gap-4">
+                <div className={`flex items-center justify-center size-10 rounded-full ${
+                  deliveryMode === 'VILLE' ? 'bg-blue-100' : 'bg-orange-100'
+                }`}>
+                  <Truck className={`size-5 ${deliveryMode === 'VILLE' ? 'text-blue-600' : 'text-orange-600'}`} />
+                </div>
                 <div className="flex-1">
-                  <p className="font-medium">{method.name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {method.description && `${method.description} · `}
-                    {method.estimatedDays} {t('checkout.businessDays', lang)}
+                  <p className={`font-medium ${deliveryMode === 'VILLE' ? 'text-blue-800' : 'text-orange-800'}`}>
+                    {deliveryMode === 'VILLE'
+                      ? (lang === 'fr' ? 'Livraison en ville' : 'City delivery')
+                      : (lang === 'fr' ? 'Livraison en province' : 'Province delivery')}
                   </p>
+                  <p className="text-sm text-muted-foreground">
+                    {deliveryMode === 'VILLE'
+                      ? (lang === 'fr' ? 'Même ville que le boutique' : 'Same city as the shop')
+                      : (lang === 'fr' ? 'Hors de la ville du boutique' : 'Outside the shop city')}
+                    {' · 3-7 '}{t('checkout.businessDays', lang)}
+                  </p>
+                  {shippingCost > 0 && cartTotal < freeDeliveryThreshold && (
+                    <p className="text-xs text-blue-600 mt-1">
+                      <Truck className="size-3 inline mr-1" />
+                      {lang === 'fr'
+                        ? `Livraison gratuite dès ${formatPrice(freeDeliveryThreshold)}`
+                        : `Free delivery from ${formatPrice(freeDeliveryThreshold)}`}
+                    </p>
+                  )}
                 </div>
                 <span className="font-semibold">
-                  {method.price === 0 ? <span className="text-blue-600">{t('cart.free', lang)}</span> : formatPrice(method.price)}
+                  {formatPrice(shippingCost)}
                 </span>
-              </label>
-            ))}
-          </RadioGroup>
-        ) : (
-          <p className="text-sm text-muted-foreground py-4">{t('checkout.noShippingMethods', lang)}</p>
+              </div>
+            </div>
+          </div>
         )}
       </div>
 

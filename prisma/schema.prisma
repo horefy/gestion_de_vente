@@ -103,6 +103,19 @@ model Seller {
   rating          Float    @default(0)
   totalSales      Int      @default(0)
   bankInfo        String?  // JSON stringifié pour les infos bancaires
+
+  // Shop Address
+  shopStreet      String?  // Rue du boutique
+  shopCity        String?  // Ville du boutique
+  shopProvince    String?  // Province / Région du boutique
+  shopZipCode     String?  // Code postal du boutique
+  shopCountry     String   @default("Madagascar") // Pays du boutique
+
+  // Delivery Settings
+  deliveryPriceCity      Float    @default(15000)  // Prix livraison en ville (même ville que le boutique)
+  deliveryPriceProvince  Float    @default(30000)  // Prix livraison en province
+  freeDeliveryThreshold  Float    @default(250000) // Livraison gratuite au-dessus de ce montant
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -432,7 +445,7 @@ model Address {
   city       String
   state      String?
   zipCode    String
-  country    String   @default("France")
+  country    String   @default("Madagascar")
   isDefault  Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

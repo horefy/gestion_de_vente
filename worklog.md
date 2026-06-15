@@ -54,3 +54,31 @@ Stage Summary:
 - Token auto-populates from API response (simulating email delivery)
 - Password reset clears sessions for security
 - Login form is pre-filled with email after successful reset
+
+---
+Task ID: 4
+Agent: main
+Task: Implement dynamic delivery pricing with shop address, city/province mode, and seller-configurable delivery prices
+
+Work Log:
+- Updated Prisma Seller model with: shopStreet, shopCity, shopProvince, shopZipCode, shopCountry, deliveryPriceCity (15000 Ar), deliveryPriceProvince (30000 Ar), freeDeliveryThreshold (250000 Ar)
+- Updated Address model default country from "France" to "Madagascar"
+- Created /api/delivery/calculate/route.ts - calculates shipping cost based on buyer city vs shop city
+- Created /api/seller/settings/route.ts - GET/PUT for seller delivery settings and shop address
+- Updated SellerDashboard settings tab with full shop address form and delivery pricing management
+- Added delivery settings state variables, fetch function, and save handler
+- Added Separator import and MapPin/Truck icon imports
+- Updated CartPage with dynamic shipping calculation from delivery API
+- Updated CheckoutPage with dynamic delivery mode display (VILLE/PROVINCE/FREE)
+- Removed dependency on static shipping methods from ShippingMethod table
+- Updated orders API POST to calculate shipping cost dynamically from seller settings
+- Added FREE_SHIPPING coupon type support in order creation
+- Tested all 3 delivery scenarios: same city (15,000 Ar), province (30,000 Ar), free delivery (>250,000 Ar)
+
+Stage Summary:
+- Free delivery if purchase value exceeds 250,000 Ar (configurable per seller)
+- Shop address determines delivery mode: same city = VILLE, different city = PROVINCE
+- Seller can configure: shop address, city delivery price, province delivery price, free delivery threshold
+- Delivery cost calculated dynamically based on buyer's shipping address vs seller's shop address
+- All APIs verified working: /api/delivery/calculate, /api/seller/settings, /api/orders
+- Default values: city = 15,000 Ar, province = 30,000 Ar, free threshold = 250,000 Ar
