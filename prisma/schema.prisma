@@ -35,12 +35,15 @@ model User {
   addresses      Address[]
   carts          Cart[]
   orders         Order[]
+  phone          String?
   reviews        Review[]
+  sellerReviews  SellerReview[]
   wishlist       Wishlist?
   notifications  Notification[]
   activityLogs   ActivityLog[]
   supportTickets SupportTicket[]
   comparisons    ProductComparison[]
+  couponMessages ClientCouponMessage[]
 
   @@map("users")
 }
@@ -124,6 +127,7 @@ model Seller {
   orders    OrderItem[]
   promotions Promotion[]
   coupons   Coupon[]
+  reviews   SellerReview[]
 
   @@map("sellers")
 }
@@ -549,6 +553,7 @@ model Coupon {
   sellerId String?
   seller   Seller?  @relation(fields: [sellerId], references: [id])
   orders   Order[]
+  clientMessages ClientCouponMessage[]
 
   @@map("coupons")
 }
@@ -656,4 +661,51 @@ model NewsletterSubscriber {
   updatedAt DateTime @updatedAt
 
   @@map("newsletter_subscribers")
+}
+
+// ============================================
+// SELLER / SHOP REVIEWS
+// ============================================
+
+model SellerReview {
+  id        String   @id @default(cuid())
+  sellerId  String
+  userId    String
+  rating    Int      // 1-5
+  title     String?
+  comment   String?
+  isVerified Boolean @default(false)
+  helpfulYes Int     @default(0)
+  helpfulNo  Int     @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([sellerId, userId])
+  @@map("seller_reviews")
+}
+
+// ============================================
+// CLIENT COUPON MESSAGES
+// ============================================
+
+model ClientCouponMessage {
+  id          String   @id @default(cuid())
+  userId      String
+  couponId    String?
+  couponCode  String?
+  motif       String   // WELCOME, LOYALTY, BIRTHDAY, SPECIAL_OFFER, RE_ENGAGEMENT, CUSTOM
+  customMotif String?  // Custom motif text when motif is CUSTOM
+  message     String?  // Personalized message from seller
+  isRead      Boolean  @default(false)
+  isClaimed   Boolean  @default(false) // Whether client used the coupon
+  claimedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coupon Coupon? @relation(fields: [couponId], references: [id])
+
+  @@map("client_coupon_messages")
 }

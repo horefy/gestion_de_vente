@@ -219,6 +219,7 @@ export default function CheckoutPage() {
       const headers: Record<string, string> = {};
       if (token) headers['x-auth-token'] = token;
       const cartRes = await fetch('/api/cart', { credentials: 'include', headers });
+      if (!cartRes.ok) throw new Error('Cart fetch failed');
       const cartData = await cartRes.json();
 
       if (cartData.success && cartData.data?.items?.length > 0) {
@@ -234,6 +235,7 @@ export default function CheckoutPage() {
               cartTotal,
             }),
           });
+          if (!deliveryRes.ok) throw new Error('Delivery calculate failed');
           const deliveryData = await deliveryRes.json();
           if (deliveryData.success && deliveryData.data) {
             setDeliveryInfo({
@@ -245,7 +247,7 @@ export default function CheckoutPage() {
         }
       }
     } catch {
-      // fallback
+      // fallback - compute locally based on known thresholds
       setDeliveryInfo(prev => ({
         ...prev,
         shippingCost: appliedCoupon?.freeShipping ? 0 : (cartTotal >= prev.freeDeliveryThreshold ? 0 : 25000),
@@ -995,11 +997,13 @@ export default function CheckoutPage() {
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-blue-500" />
                 <Input
                   id="mvola-number"
+                  type="tel"
                   placeholder="034 XX XXX XX"
                   value={mobileNumber}
                   onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
                   className="pl-10 border-blue-200 focus:border-blue-500"
                   maxLength={15}
+                  inputMode="tel"
                 />
               </div>
               {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}
@@ -1042,11 +1046,13 @@ export default function CheckoutPage() {
                 <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-orange-400" />
                 <Input
                   id="orange-number"
+                  type="tel"
                   placeholder="032 XX XXX XX"
                   value={mobileNumber}
                   onChange={(e) => { setMobileNumber(e.target.value); setMobileNumberError(''); }}
                   className="pl-10 border-orange-200 focus:border-orange-500"
                   maxLength={15}
+                  inputMode="tel"
                 />
               </div>
               {mobileNumberError && <p className="text-xs text-red-500">{mobileNumberError}</p>}

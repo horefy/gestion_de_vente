@@ -447,6 +447,17 @@ export default function SellerDashboard() {
     isActive: true,
   });
 
+  // Send coupon to client
+  const [sendCouponDialogOpen, setSendCouponDialogOpen] = useState(false);
+  const [sendCouponTarget, setSendCouponTarget] = useState<{ id: string; code: string } | null>(null);
+  const [sendCouponForm, setSendCouponForm] = useState({
+    userId: '',
+    motif: '',
+    customMotif: '',
+    message: '',
+  });
+  const [isSendingCoupon, setIsSendingCoupon] = useState(false);
+
   // Newsletter & Promo Broadcast
   const [newsletterStats, setNewsletterStats] = useState<NewsletterStats | null>(null);
   const [promoBroadcastForm, setPromoBroadcastForm] = useState({
@@ -2652,6 +2663,13 @@ export default function SellerDashboard() {
                                   <ToggleLeft className="size-4 text-muted-foreground" />
                                 )}
                               </Button>
+                              <Button variant="ghost" size="icon" className="size-8" onClick={() => {
+                                setSendCouponTarget({ id: coupon.id, code: coupon.code });
+                                setSendCouponForm({ userId: '', motif: '', customMotif: '', message: '' });
+                                setSendCouponDialogOpen(true);
+                              }} title={language === 'fr' ? 'Envoyer à un client' : 'Send to client'}>
+                                <Send className="size-4 text-purple-500" />
+                              </Button>
                               <Button variant="ghost" size="icon" className="size-8" onClick={() => openEditCoupon(coupon)} title={tr('common.edit')}>
                                 <Pencil className="size-4" />
                               </Button>
@@ -2797,6 +2815,116 @@ export default function SellerDashboard() {
               <Button className="bg-blue-600 hover:bg-blue-700 text-white" onClick={saveCoupon} disabled={savingCoupon}>
                 {savingCoupon ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
                 {editingCoupon ? tr('seller.saveChanges') : tr('seller.addCoupon')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Send Coupon to Client Dialog */}
+        <Dialog open={sendCouponDialogOpen} onOpenChange={setSendCouponDialogOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Send className="size-5 text-purple-600" />
+                {language === 'fr' ? 'Envoyer à un client' : 'Send to client'}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              {sendCouponTarget && (
+                <div className="p-3 bg-muted/50 rounded-lg flex items-center gap-2">
+                  <Tag className="size-4 text-blue-600" />
+                  <span className="text-sm text-muted-foreground">
+                    {language === 'fr' ? 'Code promo :' : 'Coupon code:'}
+                  </span>
+                  <span className="font-mono font-semibold text-sm">{sendCouponTarget.code}</span>
+                </div>
+              )}
+              <div>
+                <Label>{language === 'fr' ? 'ID du client' : 'Client ID'} *</Label>
+                <Input
+                  value={sendCouponForm.userId}
+                  onChange={(e) => setSendCouponForm(f => ({ ...f, userId: e.target.value }))}
+                  placeholder={language === 'fr' ? 'Entrez l\'ID du client' : 'Enter client ID'}
+                />
+              </div>
+              <div>
+                <Label>{language === 'fr' ? 'Motif' : 'Reason'} *</Label>
+                <Select value={sendCouponForm.motif} onValueChange={(v) => setSendCouponForm(f => ({ ...f, motif: v, customMotif: v !== 'CUSTOM' ? '' : f.customMotif }))}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={language === 'fr' ? 'Sélectionnez un motif' : 'Select a reason'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="WELCOME">{language === 'fr' ? 'Bienvenue' : 'Welcome'}</SelectItem>
+                    <SelectItem value="LOYALTY">{language === 'fr' ? 'Fidélité' : 'Loyalty'}</SelectItem>
+                    <SelectItem value="BIRTHDAY">{language === 'fr' ? 'Anniversaire' : 'Birthday'}</SelectItem>
+                    <SelectItem value="SPECIAL_OFFER">{language === 'fr' ? 'Offre spéciale' : 'Special Offer'}</SelectItem>
+                    <SelectItem value="RE_ENGAGEMENT">{language === 'fr' ? 'Réengagement' : 'Re-engagement'}</SelectItem>
+                    <SelectItem value="CUSTOM">{language === 'fr' ? 'Personnalisé' : 'Custom'}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {sendCouponForm.motif === 'CUSTOM' && (
+                <div>
+                  <Label>{language === 'fr' ? 'Motif personnalisé' : 'Custom reason'} *</Label>
+                  <Input
+                    value={sendCouponForm.customMotif}
+                    onChange={(e) => setSendCouponForm(f => ({ ...f, customMotif: e.target.value }))}
+                    placeholder={language === 'fr' ? 'Entrez le motif personnalisé' : 'Enter custom reason'}
+                  />
+                </div>
+              )}
+              <div>
+                <Label>{language === 'fr' ? 'Message personnel' : 'Personal message'}</Label>
+                <Textarea
+                  value={sendCouponForm.message}
+                  onChange={(e) => setSendCouponForm(f => ({ ...f, message: e.target.value }))}
+                  placeholder={language === 'fr' ? 'Ajoutez un message personnel (optionnel)' : 'Add a personal message (optional)'}
+                  rows={3}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setSendCouponDialogOpen(false)}>{tr('common.cancel')}</Button>
+              <Button
+                className="bg-purple-600 hover:bg-purple-700 text-white"
+                disabled={isSendingCoupon || !sendCouponForm.userId || !sendCouponForm.motif || (sendCouponForm.motif === 'CUSTOM' && !sendCouponForm.customMotif)}
+                onClick={async () => {
+                  setIsSendingCoupon(true);
+                  try {
+                    const token = localStorage.getItem('marketzone_auth_token');
+                    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+                    if (token) headers['x-auth-token'] = token;
+                    const res = await fetch('/api/coupon-messages', {
+                      method: 'POST',
+                      headers,
+                      credentials: 'include',
+                      body: JSON.stringify({
+                        userId: sendCouponForm.userId,
+                        couponId: sendCouponTarget?.id,
+                        couponCode: sendCouponTarget?.code,
+                        motif: sendCouponForm.motif,
+                        customMotif: sendCouponForm.motif === 'CUSTOM' ? sendCouponForm.customMotif : undefined,
+                        message: sendCouponForm.message || undefined,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                      throw new Error(data.error || 'Failed to send coupon');
+                    }
+                    toast.success(language === 'fr' ? 'Code promo envoyé !' : 'Coupon code sent!');
+                    setSendCouponDialogOpen(false);
+                    setSendCouponTarget(null);
+                    setSendCouponForm({ userId: '', motif: '', customMotif: '', message: '' });
+                  } catch (err: unknown) {
+                    const errorMsg = err instanceof Error ? err.message : (language === 'fr' ? 'Erreur lors de l\'envoi' : 'Failed to send');
+                    toast.error(errorMsg);
+                  } finally {
+                    setIsSendingCoupon(false);
+                  }
+                }}
+              >
+                {isSendingCoupon ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Send className="size-4 mr-2" />}
+                {language === 'fr' ? 'Envoyer' : 'Send'}
               </Button>
             </DialogFooter>
           </DialogContent>

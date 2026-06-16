@@ -66,6 +66,7 @@ export async function POST(request: Request) {
           role: user.role,
           image: user.image,
           isActive: user.isActive,
+          phone: user.phone,
         },
         token: sessionToken,
       },

@@ -179,6 +179,16 @@ export default function ProductDetailPage() {
   const [reviewComment, setReviewComment] = useState('');
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
+  // Helpful votes tracking
+  const [votedReviews, setVotedReviews] = useState<Set<string>>(new Set());
+
+  // Seller reviews
+  const [sellerReviews, setSellerReviews] = useState<any[]>([]);
+  const [sellerReviewDialogOpen, setSellerReviewDialogOpen] = useState(false);
+  const [sellerReviewRating, setSellerReviewRating] = useState(5);
+  const [sellerReviewComment, setSellerReviewComment] = useState('');
+  const [isSubmittingSellerReview, setIsSubmittingSellerReview] = useState(false);
+
   // Related products
   const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState(false);
@@ -257,6 +267,30 @@ export default function ProductDetailPage() {
     loadReviews();
     return () => { cancelled = true; };
   }, [productId, activeTab]);
+
+  // ============================================
+  // FETCH SELLER REVIEWS
+  // ============================================
+  useEffect(() => {
+    if (!product?.seller?.id || activeTab !== 'reviews') return;
+    let cancelled = false;
+
+    async function loadSellerReviews() {
+      try {
+        const res = await fetch(`/api/seller-reviews?sellerId=${product.seller.id}`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.success && data.data) {
+          setSellerReviews(data.data.reviews || data.data || []);
+        }
+      } catch {
+        // silent
+      }
+    }
+
+    loadSellerReviews();
+    return () => { cancelled = true; };
+  }, [product?.seller?.id, activeTab]);
 
   // ============================================
   // FETCH RELATED PRODUCTS
@@ -452,11 +486,94 @@ export default function ProductDetailPage() {
         if (product) {
           setProduct({ ...product, reviewCount: product.reviewCount + 1 });
         }
+        toast.success(lang === 'fr' ? 'Avis soumis avec succès !' : 'Review submitted successfully!');
+      } else {
+        toast.error(data.error || (lang === 'fr' ? 'Erreur lors de la soumission' : 'Error submitting review'));
       }
     } catch {
-      // silent
+      toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
     }
     setIsSubmittingReview(false);
+  };
+
+  const handleHelpfulVote = async (reviewId: string, vote: 'yes' | 'no') => {
+    if (votedReviews.has(reviewId)) {
+      toast.error(t('product.alreadyVoted', lang));
+      return;
+    }
+    if (!user) {
+      navigate('auth');
+      return;
+    }
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch(`/api/reviews/${reviewId}/helpful`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ vote }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setVotedReviews((prev) => new Set(prev).add(reviewId));
+        setAllReviews((prev) =>
+          prev.map((r) =>
+            r.id === reviewId
+              ? { ...r, helpfulYes: r.helpfulYes + (vote === 'yes' ? 1 : 0), helpfulNo: r.helpfulNo + (vote === 'no' ? 1 : 0) }
+              : r
+          )
+        );
+        toast.success(t('product.voteRecorded', lang));
+      } else {
+        toast.error(data.error || (lang === 'fr' ? 'Erreur lors du vote' : 'Error recording vote'));
+      }
+    } catch {
+      toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
+    }
+  };
+
+  const handleSubmitSellerReview = async () => {
+    if (!product || !user) return;
+    setIsSubmittingSellerReview(true);
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch('/api/seller-reviews', {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({
+          sellerId: product.seller.id,
+          rating: sellerReviewRating,
+          comment: sellerReviewComment,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSellerReviewDialogOpen(false);
+        setSellerReviewRating(5);
+        setSellerReviewComment('');
+        toast.success(t('product.shopReviewSubmitted', lang));
+        // Refresh seller reviews
+        try {
+          const srRes = await fetch(`/api/seller-reviews?sellerId=${product.seller.id}`);
+          const srData = await srRes.json();
+          if (srData.success && srData.data) {
+            setSellerReviews(srData.data.reviews || srData.data || []);
+          }
+        } catch {
+          // silent
+        }
+      } else {
+        toast.error(data.error || (lang === 'fr' ? 'Erreur lors de la soumission' : 'Error submitting review'));
+      }
+    } catch {
+      toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
+    }
+    setIsSubmittingSellerReview(false);
   };
 
   const handleImageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -676,6 +793,10 @@ export default function ProductDetailPage() {
             <Separator orientation="vertical" className="h-5" />
             <span className="text-sm text-muted-foreground">
               {product.salesCount} {t('product.sold', lang)}
+            </span>
+            <Separator orientation="vertical" className="h-5" />
+            <span className="text-sm text-muted-foreground">
+              {allReviews.reduce((sum, r) => sum + r.helpfulYes, 0)} {t('product.helpful', lang)}
             </span>
             <Separator orientation="vertical" className="h-5" />
             <button
@@ -1127,11 +1248,27 @@ export default function ProductDetailPage() {
                             </div>
                           )}
                           <div className="flex items-center gap-4 mt-3">
-                            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-blue-600 transition-colors">
+                            <button
+                              onClick={() => handleHelpfulVote(review.id, 'yes')}
+                              disabled={votedReviews.has(review.id)}
+                              className={`flex items-center gap-1 text-xs transition-colors ${
+                                votedReviews.has(review.id)
+                                  ? 'text-muted-foreground/50 cursor-not-allowed'
+                                  : 'text-muted-foreground hover:text-blue-600'
+                              }`}
+                            >
                               <ThumbsUp className="size-3" />
                               {review.helpfulYes} {t('product.helpful', lang)}
                             </button>
-                            <button className="flex items-center gap-1 text-xs text-muted-foreground hover:text-red-500 transition-colors">
+                            <button
+                              onClick={() => handleHelpfulVote(review.id, 'no')}
+                              disabled={votedReviews.has(review.id)}
+                              className={`flex items-center gap-1 text-xs transition-colors ${
+                                votedReviews.has(review.id)
+                                  ? 'text-muted-foreground/50 cursor-not-allowed'
+                                  : 'text-muted-foreground hover:text-red-500'
+                              }`}
+                            >
                               <ThumbsDown className="size-3" />
                               {review.helpfulNo} {t('product.notHelpful', lang)}
                             </button>
@@ -1140,7 +1277,7 @@ export default function ProductDetailPage() {
                             </button>
                           </div>
                           <p className="text-xs text-muted-foreground mt-2">
-                            {new Date(review.createdAt).toLocaleDateString(locale)}
+                            {new Date(review.createdAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US')}
                           </p>
                         </div>
                       </div>
@@ -1156,6 +1293,68 @@ export default function ProductDetailPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* Seller / Shop Reviews Section */}
+          <Card className="mt-6">
+            <CardContent className="p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+                <div className="flex items-center gap-3">
+                  <Avatar className="size-10 border border-blue-200">
+                    <AvatarImage src={product.seller.shopLogo || undefined} />
+                    <AvatarFallback className="bg-blue-100 text-blue-700 font-bold text-sm">
+                      {product.seller.shopName.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <h3 className="font-semibold text-foreground">{t('product.shopReviews', lang)}</h3>
+                    <p className="text-sm text-muted-foreground">{product.seller.shopName}</p>
+                  </div>
+                  <StarRating rating={product.seller.rating} size="sm" showCount count={sellerReviews.length} />
+                </div>
+                <Button
+                  className="bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                  onClick={() => {
+                    if (!user) { navigate('auth'); return; }
+                    setSellerReviewDialogOpen(true);
+                  }}
+                >
+                  <Store className="size-4" />
+                  {t('product.reviewThisShop', lang)}
+                </Button>
+              </div>
+
+              <Separator className="mb-4" />
+
+              {sellerReviews.length > 0 ? (
+                <div className="space-y-4 max-h-96 overflow-y-auto">
+                  {sellerReviews.map((sr: any) => (
+                    <div key={sr.id} className="flex items-start gap-3">
+                      <Avatar className="size-8">
+                        <AvatarImage src={sr.user?.image || undefined} />
+                        <AvatarFallback className="bg-blue-100 text-blue-700 text-xs font-semibold">
+                          {(sr.user?.name || 'U').charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-sm">{sr.user?.name || 'User'}</span>
+                          <StarRating rating={sr.rating} size="sm" />
+                        </div>
+                        {sr.comment && (
+                          <p className="text-sm text-muted-foreground mt-1">{sr.comment}</p>
+                        )}
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {new Date(sr.createdAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US')}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground text-center py-4">{t('product.noShopReviews', lang)}</p>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
@@ -1218,6 +1417,49 @@ export default function ProductDetailPage() {
             >
               {isSubmittingReview ? <Loader2 className="size-4 animate-spin mr-2" /> : null}
               {t('product.submitReview', lang)}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ========== SELLER REVIEW DIALOG ========== */}
+      <Dialog open={sellerReviewDialogOpen} onOpenChange={setSellerReviewDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('product.reviewThisShop', lang)}</DialogTitle>
+            <DialogDescription>{product.seller.shopName}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <button key={s} onClick={() => setSellerReviewRating(s)} className="p-0.5">
+                  <svg
+                    className={`size-7 ${s <= sellerReviewRating ? 'fill-blue-500 text-blue-500' : 'text-muted-foreground/30'}`}
+                    fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z" />
+                  </svg>
+                </button>
+              ))}
+            </div>
+            <Textarea
+              placeholder={t('product.shopReviewComment', lang)}
+              value={sellerReviewComment}
+              onChange={(e) => setSellerReviewComment(e.target.value)}
+              rows={4}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSellerReviewDialogOpen(false)}>
+              {t('common.cancel', lang)}
+            </Button>
+            <Button
+              onClick={handleSubmitSellerReview}
+              disabled={isSubmittingSellerReview || !sellerReviewComment.trim()}
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {isSubmittingSellerReview ? <Loader2 className="size-4 animate-spin mr-2" /> : null}
+              {t('product.submitShopReview', lang)}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -30,6 +30,13 @@ import {
   AlertTriangle,
   XCircle,
   Tag,
+  MessageSquare,
+  Gift,
+  Star,
+  ThumbsUp,
+  Copy,
+  Check,
+  Phone,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,6 +45,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Table,
   TableBody,
@@ -64,7 +72,7 @@ import {
 // ============================================
 // TYPES
 // ============================================
-type ClientTab = 'overview' | 'orders' | 'wishlist' | 'addresses' | 'profile' | 'notifications';
+type ClientTab = 'overview' | 'orders' | 'wishlist' | 'addresses' | 'profile' | 'notifications' | 'messages';
 
 interface OrderItem {
   id: string;
@@ -129,6 +137,30 @@ interface Address {
   isDefault: boolean;
 }
 
+interface CouponMessage {
+  id: string;
+  couponId: string | null;
+  couponCode: string | null;
+  motif: string;
+  customMotif: string | null;
+  message: string | null;
+  isRead: boolean;
+  isClaimed: boolean;
+  claimedAt: string | null;
+  createdAt: string;
+  coupon?: {
+    id: string;
+    code: string;
+    type: string;
+    value: number;
+    minPurchase: number;
+    maxDiscount: number | null;
+    startDate: string;
+    endDate: string;
+    isActive: boolean;
+  };
+}
+
 // ============================================
 // AUTH HELPER
 // ============================================
@@ -166,7 +198,7 @@ export default function ClientDashboard() {
     city: '',
     state: '',
     zipCode: '',
-    country: 'France',
+    country: 'Madagascar',
     isDefault: false,
   });
   const [savingAddress, setSavingAddress] = useState(false);
@@ -179,6 +211,15 @@ export default function ClientDashboard() {
     newPassword: '',
     confirmPassword: '',
   });
+
+  // Coupon messages
+  const [couponMessages, setCouponMessages] = useState<CouponMessage[]>([]);
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  // Phone edit
+  const [phoneValue, setPhoneValue] = useState((user as any)?.phone || '');
+  const [savingPhone, setSavingPhone] = useState(false);
 
   // ============================================
   // LOCALIZED HELPERS
@@ -278,6 +319,21 @@ export default function ClientDashboard() {
     }
   }, []);
 
+  const fetchCouponMessages = useCallback(async () => {
+    setIsLoadingMessages(true);
+    try {
+      const res = await fetch('/api/coupon-messages', {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (data.success) setCouponMessages(data.data || []);
+    } catch {
+      /* silent */
+    }
+    setIsLoadingMessages(false);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     async function loadAll() {
@@ -314,6 +370,13 @@ export default function ClientDashboard() {
     };
   }, []);
 
+  // Load coupon messages when messages tab is selected
+  useEffect(() => {
+    if (activeTab === 'messages') {
+      fetchCouponMessages();
+    }
+  }, [activeTab, fetchCouponMessages]);
+
   // ============================================
   // ADDRESS HANDLERS
   // ============================================
@@ -328,7 +391,7 @@ export default function ClientDashboard() {
       city: '',
       state: '',
       zipCode: '',
-      country: 'France',
+      country: 'Madagascar',
       isDefault: false,
     });
     setAddressDialogOpen(true);
@@ -429,6 +492,7 @@ export default function ClientDashboard() {
     { key: 'overview', icon: <LayoutDashboard className="size-4" />, labelKey: 'client.overview' },
     { key: 'orders', icon: <Package className="size-4" />, labelKey: 'client.myOrders' },
     { key: 'wishlist', icon: <Heart className="size-4" />, labelKey: 'client.wishlist' },
+    { key: 'messages', icon: <MessageSquare className="size-4" />, labelKey: 'client.messages' },
     { key: 'addresses', icon: <MapPin className="size-4" />, labelKey: 'client.addresses' },
     { key: 'profile', icon: <User className="size-4" />, labelKey: 'client.profile' },
     { key: 'notifications', icon: <Bell className="size-4" />, labelKey: 'notif.title' },
@@ -587,6 +651,8 @@ export default function ClientDashboard() {
         return renderOrders();
       case 'wishlist':
         return renderWishlist();
+      case 'messages':
+        return renderMessages();
       case 'addresses':
         return renderAddresses();
       case 'profile':
@@ -1088,6 +1154,242 @@ export default function ClientDashboard() {
   );
 
   // ============================================
+  // MESSAGES / COUPON CODES TAB
+  // ============================================
+  const renderMessages = () => {
+    const unreadMessages = couponMessages.filter(m => !m.isRead).length;
+    const motifLabels: Record<string, { labelFr: string; labelEn: string; color: string }> = {
+      WELCOME: { labelFr: 'Bienvenue', labelEn: 'Welcome', color: 'bg-green-100 text-green-700 border-green-200' },
+      LOYALTY: { labelFr: 'Fidélité', labelEn: 'Loyalty', color: 'bg-blue-100 text-blue-700 border-blue-200' },
+      BIRTHDAY: { labelFr: 'Anniversaire', labelEn: 'Birthday', color: 'bg-pink-100 text-pink-700 border-pink-200' },
+      SPECIAL_OFFER: { labelFr: 'Offre spéciale', labelEn: 'Special Offer', color: 'bg-purple-100 text-purple-700 border-purple-200' },
+      RE_ENGAGEMENT: { labelFr: 'Retour client', labelEn: 'Come Back', color: 'bg-orange-100 text-orange-700 border-orange-200' },
+      CUSTOM: { labelFr: 'Personnalisé', labelEn: 'Custom', color: 'bg-teal-100 text-teal-700 border-teal-200' },
+    };
+
+    const handleCopyCode = (code: string) => {
+      navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      toast.success(language === 'fr' ? 'Code copié !' : 'Code copied!');
+      setTimeout(() => setCopiedCode(null), 2000);
+    };
+
+    const handleMarkRead = async (id: string) => {
+      try {
+        await fetch(`/api/coupon-messages/${id}`, {
+          method: 'PUT',
+          headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({ action: 'read' }),
+        });
+        setCouponMessages(prev => prev.map(m => m.id === id ? { ...m, isRead: true } : m));
+      } catch { /* silent */ }
+    };
+
+    const handleClaimCoupon = async (id: string) => {
+      try {
+        const res = await fetch(`/api/coupon-messages/${id}`, {
+          method: 'PUT',
+          headers: getAuthHeaders(true),
+          credentials: 'include',
+          body: JSON.stringify({ action: 'claim' }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          setCouponMessages(prev => prev.map(m => m.id === id ? { ...m, isClaimed: true, claimedAt: new Date().toISOString() } : m));
+          toast.success(language === 'fr' ? 'Code promo réclamé !' : 'Coupon claimed!');
+        }
+      } catch { /* silent */ }
+    };
+
+    const getCouponDiscountText = (coupon: CouponMessage['coupon']) => {
+      if (!coupon) return '';
+      if (coupon.type === 'PERCENTAGE') return `-${coupon.value}%`;
+      if (coupon.type === 'FIXED_AMOUNT') return `-${formatCurrency(coupon.value)}`;
+      if (coupon.type === 'FREE_SHIPPING') return language === 'fr' ? 'Livraison gratuite' : 'Free shipping';
+      return '';
+    };
+
+    const isCouponExpired = (coupon: CouponMessage['coupon']) => {
+      if (!coupon) return true;
+      return new Date(coupon.endDate) < new Date();
+    };
+
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold flex items-center gap-2">
+              <Gift className="size-6 text-blue-600" />
+              {language === 'fr' ? 'Mes codes promo' : 'My promo codes'}
+            </h2>
+            <p className="text-muted-foreground">
+              {unreadMessages > 0
+                ? language === 'fr' ? `${unreadMessages} nouveau(x) code(s) promo` : `${unreadMessages} new promo code(s)`
+                : language === 'fr' ? 'Vos codes promotionnels reçus' : 'Your received promo codes'
+              }
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="text-blue-600 border-blue-200 hover:bg-blue-50"
+            onClick={fetchCouponMessages}
+          >
+            <Loader2 className={`size-4 mr-1 ${isLoadingMessages ? 'animate-spin' : ''}`} />
+            {language === 'fr' ? 'Actualiser' : 'Refresh'}
+          </Button>
+        </div>
+
+        {isLoadingMessages ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="size-8 animate-spin text-blue-600" />
+          </div>
+        ) : couponMessages.length === 0 ? (
+          <EmptyState
+            icon={<Gift className="size-16" strokeWidth={1} />}
+            title={language === 'fr' ? 'Aucun code promo' : 'No promo codes'}
+            description={language === 'fr' ? 'Vous n\'avez pas encore reçu de code promotionnel' : 'You haven\'t received any promo codes yet'}
+          />
+        ) : (
+          <div className="space-y-4 max-h-[calc(100vh-350px)] overflow-y-auto pr-1">
+            {couponMessages.map((msg) => {
+              const motifInfo = motifLabels[msg.motif] || motifLabels.CUSTOM;
+              const expired = isCouponExpired(msg.coupon);
+
+              return (
+                <Card
+                  key={msg.id}
+                  className={`overflow-hidden transition-all hover:shadow-md ${
+                    !msg.isRead ? 'border-blue-300 ring-1 ring-blue-100' : ''
+                  } ${expired ? 'opacity-60' : ''}`}
+                  onClick={() => { if (!msg.isRead) handleMarkRead(msg.id); }}
+                >
+                  <CardContent className="p-0">
+                    {/* Header with motif */}
+                    <div className={`px-5 py-3 flex items-center justify-between ${
+                      !msg.isRead ? 'bg-blue-50/50' : 'bg-muted/30'
+                    }`}>
+                      <div className="flex items-center gap-3">
+                        <Badge className={motifInfo.color}>
+                          {language === 'fr' ? motifInfo.labelFr : motifInfo.labelEn}
+                        </Badge>
+                        {msg.motif === 'CUSTOM' && msg.customMotif && (
+                          <span className="text-sm text-muted-foreground">— {msg.customMotif}</span>
+                        )}
+                        {!msg.isRead && (
+                          <div className="size-2 rounded-full bg-blue-500" />
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(msg.createdAt).toLocaleDateString(
+                          language === 'fr' ? 'fr-FR' : 'en-US',
+                          { year: 'numeric', month: 'short', day: 'numeric' }
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="px-5 py-4 space-y-3">
+                      {/* Message */}
+                      {msg.message && (
+                        <p className="text-sm text-muted-foreground">{msg.message}</p>
+                      )}
+
+                      {/* Coupon Code */}
+                      {(msg.couponCode || msg.coupon) && (
+                        <div className="flex items-center gap-3 p-3 rounded-lg bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-100">
+                          <div className="flex-1">
+                            <p className="text-xs font-medium text-muted-foreground mb-1">
+                              {language === 'fr' ? 'Code promo' : 'Promo code'}
+                            </p>
+                            <p className="font-mono text-lg font-bold text-blue-700 tracking-wider">
+                              {msg.couponCode || msg.coupon?.code}
+                            </p>
+                          </div>
+                          {msg.coupon && (
+                            <div className="text-right">
+                              <p className="text-xl font-bold text-green-600">
+                                {getCouponDiscountText(msg.coupon)}
+                              </p>
+                              {msg.coupon.minPurchase > 0 && (
+                                <p className="text-xs text-muted-foreground">
+                                  {language === 'fr' ? 'Min.' : 'Min.'} {formatCurrency(msg.coupon.minPurchase)}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="shrink-0"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyCode(msg.couponCode || msg.coupon?.code || '');
+                            }}
+                          >
+                            {copiedCode === (msg.couponCode || msg.coupon?.code)
+                              ? <Check className="size-4 text-green-600" />
+                              : <Copy className="size-4" />
+                            }
+                          </Button>
+                        </div>
+                      )}
+
+                      {/* Coupon validity */}
+                      {msg.coupon && (
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <span>
+                            {language === 'fr' ? 'Valide du' : 'Valid from'}{' '}
+                            {new Date(msg.coupon.startDate).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short' })}
+                            {' '}{language === 'fr' ? 'au' : 'to'}{' '}
+                            {new Date(msg.coupon.endDate).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'short' })}
+                          </span>
+                          {expired && (
+                            <Badge variant="secondary" className="text-xs bg-red-50 text-red-600">
+                              {language === 'fr' ? 'Expiré' : 'Expired'}
+                            </Badge>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Claim button */}
+                      {!msg.isClaimed && !expired && msg.couponCode && (
+                        <Button
+                          size="sm"
+                          className="bg-blue-600 hover:bg-blue-700 text-white"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleClaimCoupon(msg.id);
+                          }}
+                        >
+                          <CheckCircle className="size-4 mr-1" />
+                          {language === 'fr' ? 'Réclamer ce code' : 'Claim this code'}
+                        </Button>
+                      )}
+
+                      {msg.isClaimed && (
+                        <div className="flex items-center gap-2 text-sm text-green-600">
+                          <CheckCircle className="size-4" />
+                          <span>{language === 'fr' ? 'Code réclamé' : 'Code claimed'}</span>
+                          {msg.claimedAt && (
+                            <span className="text-xs text-muted-foreground">
+                              — {new Date(msg.claimedAt).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US')}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ============================================
   // ADDRESSES TAB
   // ============================================
   const renderAddresses = () => (
@@ -1203,7 +1505,8 @@ export default function ClientDashboard() {
               <Input
                 value={addressForm.phone}
                 onChange={(e) => setAddressForm((f) => ({ ...f, phone: e.target.value }))}
-                placeholder="+33 6 12 34 56 78"
+                placeholder="+261 34 12 345 67"
+                type="tel"
               />
             </div>
             <div>
@@ -1247,6 +1550,7 @@ export default function ClientDashboard() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="Madagascar">Madagascar</SelectItem>
                     <SelectItem value="France">France</SelectItem>
                     <SelectItem value="United States">United States</SelectItem>
                     <SelectItem value="United Kingdom">United Kingdom</SelectItem>
@@ -1339,16 +1643,49 @@ export default function ClientDashboard() {
                 <Input value={user?.email || ''} disabled className="bg-muted" />
               </div>
               <div>
-                <Label>{t('client.roleField', language)}</Label>
-                <Input value={user?.role || 'CLIENT'} disabled className="bg-muted" />
+                <Label className="flex items-center gap-1">
+                  <Phone className="size-3" />
+                  {language === 'fr' ? 'Téléphone' : 'Phone'}
+                </Label>
+                <div className="flex gap-2">
+                  <Input
+                    value={phoneValue}
+                    onChange={(e) => setPhoneValue(e.target.value)}
+                    placeholder="+261 34 12 345 67"
+                    className="flex-1"
+                  />
+                  <Button
+                    size="sm"
+                    className="bg-blue-600 hover:bg-blue-700 text-white shrink-0"
+                    disabled={savingPhone}
+                    onClick={async () => {
+                      setSavingPhone(true);
+                      try {
+                        const res = await fetch('/api/user/phone', {
+                          method: 'PUT',
+                          headers: getAuthHeaders(true),
+                          credentials: 'include',
+                          body: JSON.stringify({ phone: phoneValue }),
+                        });
+                        const data = await res.json();
+                        if (data.success) {
+                          toast.success(language === 'fr' ? 'Numéro mis à jour' : 'Phone updated');
+                        } else {
+                          toast.error(data.error || 'Error');
+                        }
+                      } catch {
+                        toast.error(language === 'fr' ? 'Erreur réseau' : 'Network error');
+                      }
+                      setSavingPhone(false);
+                    }}
+                  >
+                    {savingPhone ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+                  </Button>
+                </div>
               </div>
               <div>
-                <Label>{t('client.accountStatusField', language)}</Label>
-                <Input
-                  value={user?.isActive ? t('common.active', language) : t('common.inactive', language)}
-                  disabled
-                  className="bg-muted"
-                />
+                <Label>{t('client.roleField', language)}</Label>
+                <Input value={user?.role || 'CLIENT'} disabled className="bg-muted" />
               </div>
             </div>
 

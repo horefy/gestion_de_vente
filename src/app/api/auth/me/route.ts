@@ -21,6 +21,7 @@ export async function GET(request: Request) {
         role: user.role,
         image: user.image,
         isActive: user.isActive,
+        phone: user.phone,
       },
     });
   } catch (error) {
