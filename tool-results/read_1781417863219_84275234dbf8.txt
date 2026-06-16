@@ -1,0 +1,919 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback, useRef } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Input } from '@/components/ui/input';
+     8→import { Label } from '@/components/ui/label';
+     9→import { Card, CardContent, CardHeader } from '@/components/ui/card';
+    10→import { Checkbox } from '@/components/ui/checkbox';
+    11→import { Separator } from '@/components/ui/separator';
+    12→import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+    13→import { Textarea } from '@/components/ui/textarea';
+    14→import {
+    15→  Dialog,
+    16→  DialogContent,
+    17→  DialogDescription,
+    18→  DialogHeader,
+    19→  DialogTitle,
+    20→} from '@/components/ui/dialog';
+    21→import { toast } from 'sonner';
+    22→import {
+    23→  Mail,
+    24→  Lock,
+    25→  User,
+    26→  Eye,
+    27→  EyeOff,
+    28→  Store,
+    29→  ShoppingBag,
+    30→  ArrowRight,
+    31→  Loader2,
+    32→  Globe,
+    33→  Zap,
+    34→  AlertCircle,
+    35→  Sparkles,
+    36→} from 'lucide-react';
+    37→
+    38→// Google Identity Services types
+    39→interface CredentialResponse {
+    40→  credential: string;
+    41→  clientId?: string;
+    42→  select_by?: string;
+    43→}
+    44→
+    45→declare global {
+    46→  interface Window {
+    47→    google?: {
+    48→      accounts?: {
+    49→        id?: {
+    50→          initialize: (config: {
+    51→            client_id: string;
+    52→            callback: (response: CredentialResponse) => void;
+    53→            cancel_on_tap_outside?: boolean;
+    54→          }) => void;
+    55→          renderButton: (
+    56→            parent: HTMLElement,
+    57→            options: {
+    58→              theme?: 'outline' | 'filled_blue' | 'filled_black';
+    59→              size?: 'large' | 'medium' | 'small';
+    60→              width?: number;
+    61→              text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
+    62→              shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+    63→              logo_alignment?: 'left' | 'center';
+    64→            }
+    65→          ) => void;
+    66→          prompt: (callback?: (notification: { isNotDisplayed: () => boolean; isSkippedMoment: () => boolean }) => void) => void;
+    67→          disableAutoSelect: () => void;
+    68→        };
+    69→      };
+    70→    };
+    71→  }
+    72→}
+    73→
+    74→export default function AuthPage() {
+    75→  const { pageParams, navigate, setAuth, language, setLanguage } = useStore();
+    76→  const lang = language;
+    77→  const initialTab = pageParams?.mode === 'register' ? 'register' : 'login';
+    78→  const [activeTab, setActiveTab] = useState<'login' | 'register'>(initialTab);
+    79→
+    80→  // Login state
+    81→  const [loginEmail, setLoginEmail] = useState('');
+    82→  const [loginPassword, setLoginPassword] = useState('');
+    83→  const [loginRemember, setLoginRemember] = useState(false);
+    84→  const [loginLoading, setLoginLoading] = useState(false);
+    85→  const [showLoginPassword, setShowLoginPassword] = useState(false);
+    86→
+    87→  // Register state
+    88→  const [regName, setRegName] = useState('');
+    89→  const [regEmail, setRegEmail] = useState('');
+    90→  const [regPassword, setRegPassword] = useState('');
+    91→  const [regConfirmPassword, setRegConfirmPassword] = useState('');
+    92→  const [regRole, setRegRole] = useState<'CLIENT' | 'SELLER'>('CLIENT');
+    93→  const [regShopName, setRegShopName] = useState('');
+    94→  const [regShopDescription, setRegShopDescription] = useState('');
+    95→  const [regTerms, setRegTerms] = useState(false);
+    96→  const [regLoading, setRegLoading] = useState(false);
+    97→  const [showRegPassword, setShowRegPassword] = useState(false);
+    98→  const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
+    99→
+   100→  // Validation errors
+   101→  const [loginErrors, setLoginErrors] = useState<Record<string, string>>({});
+   102→  const [regErrors, setRegErrors] = useState<Record<string, string>>({});
+   103→
+   104→  // Google Sign-In state
+   105→  const [googleLoading, setGoogleLoading] = useState(false);
+   106→  const [googleClientId, setGoogleClientId] = useState<string | null>(null);
+   107→  const [googleConfigured, setGoogleConfigured] = useState(true); // assume true until we know
+   108→  const [googleConfigChecked, setGoogleConfigChecked] = useState(false);
+   109→  const googleScriptLoaded = useRef(false);
+   110→  const googleCallbackRef = useRef<((response: CredentialResponse) => void) | null>(null);
+   111→  const googleButtonRef = useRef<HTMLDivElement | null>(null);
+   112→
+   113→  // Quick Login Dialog state
+   114→  const [showSignInDialog, setShowSignInDialog] = useState(false);
+   115→  const [quickLoginEmail, setQuickLoginEmail] = useState('');
+   116→  const [quickLoginName, setQuickLoginName] = useState('');
+   117→  const [quickLoginLoading, setQuickLoginLoading] = useState(false);
+   118→  const [quickLoginErrors, setQuickLoginErrors] = useState<Record<string, string>>({});
+   119→
+   120→  const validateLogin = () => {
+   121→    const errors: Record<string, string> = {};
+   122→    if (!loginEmail.trim()) errors.email = t('auth.emailRequired', lang);
+   123→    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginEmail)) errors.email = t('auth.emailInvalid', lang);
+   124→    if (!loginPassword) errors.password = t('auth.passwordRequired', lang);
+   125→    setLoginErrors(errors);
+   126→    return Object.keys(errors).length === 0;
+   127→  };
+   128→
+   129→  const validateRegister = () => {
+   130→    const errors: Record<string, string> = {};
+   131→    if (!regName.trim()) errors.name = t('auth.nameRequired', lang);
+   132→    if (!regEmail.trim()) errors.email = t('auth.emailRequired', lang);
+   133→    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail)) errors.email = t('auth.emailInvalid', lang);
+   134→    if (!regPassword) errors.password = t('auth.passwordRequired', lang);
+   135→    else if (regPassword.length < 6) errors.password = t('auth.passwordMin', lang);
+   136→    if (regPassword !== regConfirmPassword) errors.confirmPassword = t('auth.passwordMismatch', lang);
+   137→    if (regRole === 'SELLER' && !regShopName.trim()) errors.shopName = t('auth.shopNameRequired', lang);
+   138→    if (!regTerms) errors.terms = t('auth.termsRequired', lang);
+   139→    setRegErrors(errors);
+   140→    return Object.keys(errors).length === 0;
+   141→  };
+   142→
+   143→  const validateQuickLogin = () => {
+   144→    const errors: Record<string, string> = {};
+   145→    if (!quickLoginEmail.trim()) errors.email = t('auth.emailRequired', lang);
+   146→    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(quickLoginEmail)) errors.email = t('auth.emailInvalid', lang);
+   147→    setQuickLoginErrors(errors);
+   148→    return Object.keys(errors).length === 0;
+   149→  };
+   150→
+   151→  // ---- Google Sign-In ----
+   152→  const handleGoogleCallback = useCallback(async (response: CredentialResponse) => {
+   153→    setGoogleLoading(true);
+   154→    try {
+   155→      const res = await fetch('/api/auth/google', {
+   156→        method: 'POST',
+   157→        headers: { 'Content-Type': 'application/json' },
+   158→        credentials: 'include',
+   159→        body: JSON.stringify({ idToken: response.credential }),
+   160→      });
+   161→      const data = await res.json();
+   162→      if (data.success && data.data) {
+   163→        setAuth(data.data.user, data.data.token);
+   164→        toast.success(t('auth.welcomeBack', lang), { description: t('auth.loggedIn', lang) });
+   165→        const role = data.data.user.role;
+   166→        if (role !== 'SELLER' && role !== 'ADMIN') {
+   167→          const { loadCart } = useStore.getState();
+   168→          await loadCart();
+   169→        }
+   170→        if (role === 'ADMIN') {
+   171→          navigate('admin-dashboard');
+   172→        } else if (role === 'SELLER') {
+   173→          navigate('seller-dashboard');
+   174→        } else {
+   175→          navigate('home');
+   176→        }
+   177→        setShowSignInDialog(false);
+   178→      } else {
+   179→        toast.error(t('auth.googleSignInFailed', lang), {
+   180→          description: data.error || t('auth.googleSignInFailedDesc', lang),
+   181→        });
+   182→      }
+   183→    } catch {
+   184→      toast.error(t('auth.googleSignInFailed', lang), {
+   185→        description: t('auth.somethingWentWrong', lang),
+   186→      });
+   187→    } finally {
+   188→      setGoogleLoading(false);
+   189→    }
+   190→  }, [lang, navigate, setAuth]);
+   191→
+   192→  // Keep the callback ref updated so Google's callback always uses the latest
+   193→  useEffect(() => {
+   194→    googleCallbackRef.current = handleGoogleCallback;
+   195→  }, [handleGoogleCallback]);
+   196→
+   197→  // Load Google Identity Services script
+   198→  useEffect(() => {
+   199→    if (googleScriptLoaded.current) return;
+   200→
+   201→    const script = document.createElement('script');
+   202→    script.src = 'https://accounts.google.com/gsi/client';
+   203→    script.async = true;
+   204→    script.defer = true;
+   205→    script.onload = () => {
+   206→      googleScriptLoaded.current = true;
+   207→    };
+   208→    document.head.appendChild(script);
+   209→
+   210→    return () => {
+   211→      // Don't remove the script on unmount to avoid reloading issues
+   212→    };
+   213→  }, []);
+   214→
+   215→  // Fetch Google Client ID from config API
+   216→  useEffect(() => {
+   217→    fetch('/api/auth/google/config')
+   218→      .then((res) => res.json())
+   219→      .then((data) => {
+   220→        if (data.clientId) {
+   221→          setGoogleClientId(data.clientId);
+   222→          setGoogleConfigured(true);
+   223→        } else {
+   224→          setGoogleConfigured(false);
+   225→        }
+   226→        setGoogleConfigChecked(true);
+   227→      })
+   228→      .catch(() => {
+   229→        setGoogleConfigured(false);
+   230→        setGoogleConfigChecked(true);
+   231→      });
+   232→  }, []);
+   233→
+   234→  // Render Google Sign-In button when dialog is open and Google is configured
+   235→  useEffect(() => {
+   236→    if (!showSignInDialog || !googleConfigured || !googleClientId || !googleScriptLoaded.current) return;
+   237→
+   238→    const timer = setTimeout(() => {
+   239→      if (!window.google?.accounts?.id || !googleButtonRef.current) return;
+   240→
+   241→      window.google.accounts.id.initialize({
+   242→        client_id: googleClientId,
+   243→        callback: (response: CredentialResponse) => {
+   244→          if (googleCallbackRef.current) {
+   245→            googleCallbackRef.current(response);
+   246→          }
+   247→        },
+   248→        cancel_on_tap_outside: true,
+   249→      });
+   250→
+   251→      // Clear any previous content
+   252→      googleButtonRef.current.innerHTML = '';
+   253→
+   254→      window.google.accounts.id.renderButton(googleButtonRef.current, {
+   255→        theme: 'outline',
+   256→        size: 'large',
+   257→        width: googleButtonRef.current.offsetWidth,
+   258→        text: 'continue_with',
+   259→        shape: 'rectangular',
+   260→      });
+   261→    }, 200);
+   262→
+   263→    return () => clearTimeout(timer);
+   264→  }, [showSignInDialog, googleConfigured, googleClientId]);
+   265→
+   266→  const handleGoogleSignInPrompt = async () => {
+   267→    if (!googleConfigured || !googleClientId) {
+   268→      toast.info(t('auth.googleNotConfigured', lang), {
+   269→        description: t('auth.googleNotConfiguredDesc', lang),
+   270→      });
+   271→      return;
+   272→    }
+   273→
+   274→    if (!window.google?.accounts?.id) {
+   275→      toast.error(t('auth.googleNotAvailable', lang));
+   276→      return;
+   277→    }
+   278→
+   279→    window.google.accounts.id.initialize({
+   280→      client_id: googleClientId,
+   281→      callback: (response: CredentialResponse) => {
+   282→        if (googleCallbackRef.current) {
+   283→          googleCallbackRef.current(response);
+   284→        }
+   285→      },
+   286→      cancel_on_tap_outside: true,
+   287→    });
+   288→
+   289→    window.google.accounts.id.prompt((notification) => {
+   290→      if (notification.isNotDisplayed()) {
+   291→        toast.info(t('auth.continueWithGoogle', lang));
+   292→      }
+   293→    });
+   294→  };
+   295→
+   296→  // ---- Quick Login (Passwordless) ----
+   297→  const handleQuickLogin = async () => {
+   298→    if (!validateQuickLogin()) return;
+   299→    setQuickLoginLoading(true);
+   300→    try {
+   301→      const res = await fetch('/api/auth/quick-login', {
+   302→        method: 'POST',
+   303→        headers: { 'Content-Type': 'application/json' },
+   304→        credentials: 'include',
+   305→        body: JSON.stringify({ email: quickLoginEmail, name: quickLoginName || undefined }),
+   306→      });
+   307→      const data = await res.json();
+   308→      if (data.success && data.data) {
+   309→        setAuth(data.data.user, data.data.token);
+   310→        const isNewUser = data.data.isNewUser;
+   311→        toast.success(isNewUser ? t('auth.quickLoginNewUser', lang) : t('auth.quickLoginSuccess', lang), {
+   312→          description: isNewUser ? t('auth.welcomeMarket', lang) : t('auth.loggedIn', lang),
+   313→        });
+   314→        const role = data.data.user.role;
+   315→        if (role !== 'SELLER' && role !== 'ADMIN') {
+   316→          const { loadCart } = useStore.getState();
+   317→          await loadCart();
+   318→        }
+   319→        if (role === 'ADMIN') {
+   320→          navigate('admin-dashboard');
+   321→        } else if (role === 'SELLER') {
+   322→          navigate('seller-dashboard');
+   323→        } else {
+   324→          navigate('home');
+   325→        }
+   326→        setShowSignInDialog(false);
+   327→      } else {
+   328→        toast.error(t('auth.quickLoginFailed', lang), {
+   329→          description: data.error || t('auth.somethingWentWrong', lang),
+   330→        });
+   331→      }
+   332→    } catch {
+   333→      toast.error(t('auth.quickLoginFailed', lang), {
+   334→        description: t('auth.somethingWentWrong', lang),
+   335→      });
+   336→    } finally {
+   337→      setQuickLoginLoading(false);
+   338→    }
+   339→  };
+   340→
+   341→  const openSignInDialog = () => {
+   342→    setQuickLoginEmail('');
+   343→    setQuickLoginName('');
+   344→    setQuickLoginErrors({});
+   345→    setShowSignInDialog(true);
+   346→  };
+   347→
+   348→  // ---- End Google/Quick Sign-In ----
+   349→
+   350→  const handleLogin = async () => {
+   351→    if (!validateLogin()) return;
+   352→    setLoginLoading(true);
+   353→    try {
+   354→      const res = await fetch('/api/auth/login', {
+   355→        method: 'POST',
+   356→        headers: { 'Content-Type': 'application/json' },
+   357→        credentials: 'include',
+   358→        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+   359→      });
+   360→      const data = await res.json();
+   361→      if (data.success && data.data) {
+   362→        setAuth(data.data.user, data.data.token);
+   363→        toast.success(t('auth.welcomeBack', lang), { description: t('auth.loggedIn', lang) });
+   364→        const role = data.data.user.role;
+   365→        if (role !== 'SELLER' && role !== 'ADMIN') {
+   366→          const { loadCart } = useStore.getState();
+   367→          await loadCart();
+   368→        }
+   369→        if (role === 'ADMIN') {
+   370→          navigate('admin-dashboard');
+   371→        } else if (role === 'SELLER') {
+   372→          navigate('seller-dashboard');
+   373→        } else {
+   374→          navigate('home');
+   375→        }
+   376→      } else {
+   377→        toast.error(t('auth.loginFailed', lang), { description: data.error || t('auth.invalidCredentials', lang) });
+   378→      }
+   379→    } catch {
+   380→      toast.error(t('auth.loginFailed', lang), { description: t('auth.somethingWentWrong', lang) });
+   381→    } finally {
+   382→      setLoginLoading(false);
+   383→    }
+   384→  };
+   385→
+   386→  const handleRegister = async () => {
+   387→    if (!validateRegister()) return;
+   388→    setRegLoading(true);
+   389→    try {
+   390→      const res = await fetch('/api/auth/register', {
+   391→        method: 'POST',
+   392→        headers: { 'Content-Type': 'application/json' },
+   393→        credentials: 'include',
+   394→        body: JSON.stringify({
+   395→          name: regName,
+   396→          email: regEmail,
+   397→          password: regPassword,
+   398→          role: regRole,
+   399→        }),
+   400→      });
+   401→      const data = await res.json();
+   402→      if (data.success && data.data) {
+   403→        setAuth(data.data.user, data.data.token);
+   404→
+   405→        if (regRole === 'SELLER' && regShopName) {
+   406→          try {
+   407→            const sellerRes = await fetch('/api/seller/register', {
+   408→              method: 'POST',
+   409→              headers: {
+   410→                'Content-Type': 'application/json',
+   411→                'x-auth-token': data.data.token,
+   412→              },
+   413→              credentials: 'include',
+   414→              body: JSON.stringify({ shopName: regShopName, shopDescription: regShopDescription }),
+   415→            });
+   416→            const sellerData = await sellerRes.json();
+   417→            if (sellerData.success) {
+   418→              try {
+   419→                const meRes = await fetch('/api/auth/me', {
+   420→                  headers: { 'x-auth-token': data.data.token },
+   421→                  credentials: 'include',
+   422→                });
+   423→                const meData = await meRes.json();
+   424→                if (meData.success && meData.data) {
+   425→                  setAuth(meData.data, data.data.token);
+   426→                }
+   427→              } catch {
+   428→                // Non-critical - user is already registered
+   429→              }
+   430→            } else {
+   431→              toast.warning(t('auth.shopRegPending', lang));
+   432→            }
+   433→          } catch {
+   434→            toast.warning(t('auth.shopRegPending', lang));
+   435→          }
+   436→        }
+   437→        toast.success(t('auth.accountCreated', lang), {
+   438→          description: t('auth.welcomeMarket', lang),
+   439→        });
+   440→        if (data.data.user.role === 'CLIENT') {
+   441→          const { loadCart } = useStore.getState();
+   442→          await loadCart();
+   443→        }
+   444→        const role = data.data.user.role;
+   445→        if (role === 'SELLER') {
+   446→          navigate('seller-dashboard');
+   447→        } else {
+   448→          navigate('home');
+   449→        }
+   450→      } else {
+   451→        toast.error(t('auth.registerFailed', lang), { description: data.error || t('auth.registerFailed', lang) });
+   452→      }
+   453→    } catch (error) {
+   454→      console.error('Registration error:', error);
+   455→      toast.error(t('auth.registerFailed', lang), { description: t('auth.somethingWentWrong', lang) });
+   456→    } finally {
+   457→      setRegLoading(false);
+   458→    }
+   459→  };
+   460→
+   461→  return (
+   462→    <div className="min-h-[80vh] flex items-center justify-center px-4 py-12">
+   463→      <div className="w-full max-w-md">
+   464→        {/* Logo + Language Toggle */}
+   465→        <div className="text-center mb-8">
+   466→          <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl bg-emerald-600 mb-4">
+   467→            <Store className="size-7 text-white" />
+   468→          </div>
+   469→          <h1 className="text-2xl font-bold text-foreground">{t('auth.welcome', lang)}</h1>
+   470→          <p className="text-muted-foreground mt-1">{t('auth.subtitle', lang)}</p>
+   471→          {/* Language toggle */}
+   472→          <Button
+   473→            variant="ghost"
+   474→            size="sm"
+   475→            onClick={() => setLanguage(lang === 'fr' ? 'en' : 'fr')}
+   476→            className="mt-3 gap-1.5 text-muted-foreground hover:text-emerald-600"
+   477→          >
+   478→            <Globe className="size-4" />
+   479→            {lang === 'fr' ? 'Français / English' : 'English / Français'}
+   480→          </Button>
+   481→        </div>
+   482→
+   483→        <Card className="border-0 shadow-lg">
+   484→          <CardHeader className="pb-0 pt-6 px-6">
+   485→            <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'login' | 'register')}>
+   486→              <TabsList className="w-full bg-muted/50">
+   487→                <TabsTrigger value="login" className="flex-1 data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
+   488→                  {t('auth.login', lang)}
+   489→                </TabsTrigger>
+   490→                <TabsTrigger value="register" className="flex-1 data-[state=active]:bg-emerald-600 data-[state=active]:text-white">
+   491→                  {t('auth.register', lang)}
+   492→                </TabsTrigger>
+   493→              </TabsList>
+   494→            </Tabs>
+   495→          </CardHeader>
+   496→
+   497→          <CardContent className="p-6">
+   498→            {activeTab === 'login' ? (
+   499→              /* ====== LOGIN FORM ====== */
+   500→              <div className="space-y-4">
+   501→                <div className="space-y-2">
+   502→                  <Label htmlFor="login-email">{t('auth.email', lang)}</Label>
+   503→                  <div className="relative">
+   504→                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   505→                    <Input
+   506→                      id="login-email"
+   507→                      type="email"
+   508→                      placeholder="you@example.com"
+   509→                      value={loginEmail}
+   510→                      onChange={(e) => { setLoginEmail(e.target.value); setLoginErrors((p) => ({ ...p, email: '' })); }}
+   511→                      className="pl-10"
+   512→                    />
+   513→                  </div>
+   514→                  {loginErrors.email && <p className="text-xs text-red-500">{loginErrors.email}</p>}
+   515→                </div>
+   516→
+   517→                <div className="space-y-2">
+   518→                  <Label htmlFor="login-password">{t('auth.password', lang)}</Label>
+   519→                  <div className="relative">
+   520→                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   521→                    <Input
+   522→                      id="login-password"
+   523→                      type={showLoginPassword ? 'text' : 'password'}
+   524→                      placeholder="••••••••"
+   525→                      value={loginPassword}
+   526→                      onChange={(e) => { setLoginPassword(e.target.value); setLoginErrors((p) => ({ ...p, password: '' })); }}
+   527→                      className="pl-10 pr-10"
+   528→                      onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
+   529→                    />
+   530→                    <button
+   531→                      type="button"
+   532→                      onClick={() => setShowLoginPassword(!showLoginPassword)}
+   533→                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+   534→                    >
+   535→                      {showLoginPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+   536→                    </button>
+   537→                  </div>
+   538→                  {loginErrors.password && <p className="text-xs text-red-500">{loginErrors.password}</p>}
+   539→                </div>
+   540→
+   541→                <div className="flex items-center justify-between">
+   542→                  <div className="flex items-center gap-2">
+   543→                    <Checkbox
+   544→                      id="remember"
+   545→                      checked={loginRemember}
+   546→                      onCheckedChange={(v) => setLoginRemember(v as boolean)}
+   547→                    />
+   548→                    <Label htmlFor="remember" className="text-sm font-normal cursor-pointer">{t('auth.rememberMe', lang)}</Label>
+   549→                  </div>
+   550→                  <button
+   551→                    type="button"
+   552→                    className="text-sm text-emerald-600 hover:text-emerald-700 font-medium"
+   553→                    onClick={() => toast.info(t('auth.forgotPassword', lang))}
+   554→                  >
+   555→                    {t('auth.forgotPassword', lang)}
+   556→                  </button>
+   557→                </div>
+   558→
+   559→                <Button
+   560→                  onClick={handleLogin}
+   561→                  disabled={loginLoading}
+   562→                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11"
+   563→                >
+   564→                  {loginLoading ? (
+   565→                    <Loader2 className="size-4 animate-spin mr-2" />
+   566→                  ) : (
+   567→                    <ArrowRight className="size-4 mr-2" />
+   568→                  )}
+   569→                  {t('auth.signIn', lang)}
+   570→                </Button>
+   571→
+   572→                <div className="relative my-6">
+   573→                  <Separator />
+   574→                  <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-card px-3 text-xs text-muted-foreground uppercase">
+   575→                    {t('auth.orContinueWith', lang)}
+   576→                  </span>
+   577→                </div>
+   578→
+   579→                <Button
+   580→                  variant="outline"
+   581→                  className="w-full h-11"
+   582→                  onClick={openSignInDialog}
+   583→                  disabled={googleLoading || !googleConfigChecked}
+   584→                >
+   585→                  {googleLoading || !googleConfigChecked ? (
+   586→                    <Loader2 className="size-5 mr-2 animate-spin" />
+   587→                  ) : (
+   588→                    <svg className="size-5 mr-2" viewBox="0 0 24 24">
+   589→                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
+   590→                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+   591→                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+   592→                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+   593→                    </svg>
+   594→                  )}
+   595→                  {!googleConfigChecked ? (lang === 'fr' ? 'Chargement...' : 'Loading...') : t('auth.continueWithGoogle', lang)}
+   596→                </Button>
+   597→
+   598→                <p className="text-center text-sm text-muted-foreground mt-4">
+   599→                  {t('auth.noAccount', lang)}{' '}
+   600→                  <button
+   601→                    type="button"
+   602→                    onClick={() => setActiveTab('register')}
+   603→                    className="text-emerald-600 hover:text-emerald-700 font-medium"
+   604→                  >
+   605→                    {t('auth.register', lang)}
+   606→                  </button>
+   607→                </p>
+   608→              </div>
+   609→            ) : (
+   610→              /* ====== REGISTER FORM ====== */
+   611→              <div className="space-y-4">
+   612→                <div className="space-y-2">
+   613→                  <Label htmlFor="reg-name">{t('auth.fullName', lang)}</Label>
+   614→                  <div className="relative">
+   615→                    <User className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   616→                    <Input
+   617→                      id="reg-name"
+   618→                      placeholder={lang === 'fr' ? 'Jean Dupont' : 'John Doe'}
+   619→                      value={regName}
+   620→                      onChange={(e) => { setRegName(e.target.value); setRegErrors((p) => ({ ...p, name: '' })); }}
+   621→                      className="pl-10"
+   622→                    />
+   623→                  </div>
+   624→                  {regErrors.name && <p className="text-xs text-red-500">{regErrors.name}</p>}
+   625→                </div>
+   626→
+   627→                <div className="space-y-2">
+   628→                  <Label htmlFor="reg-email">{t('auth.email', lang)}</Label>
+   629→                  <div className="relative">
+   630→                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   631→                    <Input
+   632→                      id="reg-email"
+   633→                      type="email"
+   634→                      placeholder="you@example.com"
+   635→                      value={regEmail}
+   636→                      onChange={(e) => { setRegEmail(e.target.value); setRegErrors((p) => ({ ...p, email: '' })); }}
+   637→                      className="pl-10"
+   638→                    />
+   639→                  </div>
+   640→                  {regErrors.email && <p className="text-xs text-red-500">{regErrors.email}</p>}
+   641→                </div>
+   642→
+   643→                <div className="space-y-2">
+   644→                  <Label htmlFor="reg-password">{t('auth.password', lang)}</Label>
+   645→                  <div className="relative">
+   646→                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   647→                    <Input
+   648→                      id="reg-password"
+   649→                      type={showRegPassword ? 'text' : 'password'}
+   650→                      placeholder={lang === 'fr' ? 'Au moins 6 caractères' : 'At least 6 characters'}
+   651→                      value={regPassword}
+   652→                      onChange={(e) => { setRegPassword(e.target.value); setRegErrors((p) => ({ ...p, password: '' })); }}
+   653→                      className="pl-10 pr-10"
+   654→                    />
+   655→                    <button
+   656→                      type="button"
+   657→                      onClick={() => setShowRegPassword(!showRegPassword)}
+   658→                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+   659→                    >
+   660→                      {showRegPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+   661→                    </button>
+   662→                  </div>
+   663→                  {regErrors.password && <p className="text-xs text-red-500">{regErrors.password}</p>}
+   664→                </div>
+   665→
+   666→                <div className="space-y-2">
+   667→                  <Label htmlFor="reg-confirm-password">{t('auth.confirmPassword', lang)}</Label>
+   668→                  <div className="relative">
+   669→                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   670→                    <Input
+   671→                      id="reg-confirm-password"
+   672→                      type={showRegConfirmPassword ? 'text' : 'password'}
+   673→                      placeholder={lang === 'fr' ? 'Répétez votre mot de passe' : 'Repeat your password'}
+   674→                      value={regConfirmPassword}
+   675→                      onChange={(e) => { setRegConfirmPassword(e.target.value); setRegErrors((p) => ({ ...p, confirmPassword: '' })); }}
+   676→                      className="pl-10 pr-10"
+   677→                    />
+   678→                    <button
+   679→                      type="button"
+   680→                      onClick={() => setShowRegConfirmPassword(!showRegConfirmPassword)}
+   681→                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+   682→                    >
+   683→                      {showRegConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+   684→                    </button>
+   685→                  </div>
+   686→                  {regErrors.confirmPassword && <p className="text-xs text-red-500">{regErrors.confirmPassword}</p>}
+   687→                </div>
+   688→
+   689→                {/* Role Selector */}
+   690→                <div className="space-y-2">
+   691→                  <Label>{t('auth.iWantTo', lang)}</Label>
+   692→                  <div className="grid grid-cols-2 gap-3">
+   693→                    <button
+   694→                      type="button"
+   695→                      onClick={() => { setRegRole('CLIENT'); setRegErrors((p) => ({ ...p, shopName: '' })); }}
+   696→                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
+   697→                        regRole === 'CLIENT'
+   698→                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+   699→                          : 'border-muted bg-card text-muted-foreground hover:border-emerald-300'
+   700→                      }`}
+   701→                    >
+   702→                      <ShoppingBag className="size-6" />
+   703→                      <span className="text-sm font-medium">{t('auth.shop', lang)}</span>
+   704→                      <span className="text-xs">{t('auth.shopDesc', lang)}</span>
+   705→                    </button>
+   706→                    <button
+   707→                      type="button"
+   708→                      onClick={() => setRegRole('SELLER')}
+   709→                      className={`flex flex-col items-center gap-2 p-4 rounded-lg border-2 transition-all ${
+   710→                        regRole === 'SELLER'
+   711→                          ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+   712→                          : 'border-muted bg-card text-muted-foreground hover:border-emerald-300'
+   713→                      }`}
+   714→                    >
+   715→                      <Store className="size-6" />
+   716→                      <span className="text-sm font-medium">{t('auth.sell', lang)}</span>
+   717→                      <span className="text-xs">{t('auth.sellDesc', lang)}</span>
+   718→                    </button>
+   719→                  </div>
+   720→                </div>
+   721→
+   722→                {/* Seller-specific fields */}
+   723→                {regRole === 'SELLER' && (
+   724→                  <div className="space-y-4 p-4 bg-emerald-50/50 rounded-lg border border-emerald-100">
+   725→                    <p className="text-sm font-medium text-emerald-700">{t('auth.shopInfo', lang)}</p>
+   726→                    <div className="space-y-2">
+   727→                      <Label htmlFor="shop-name">{t('auth.shopName', lang)}</Label>
+   728→                      <Input
+   729→                        id="shop-name"
+   730→                        placeholder={lang === 'fr' ? 'Ma super boutique' : 'My Awesome Shop'}
+   731→                        value={regShopName}
+   732→                        onChange={(e) => { setRegShopName(e.target.value); setRegErrors((p) => ({ ...p, shopName: '' })); }}
+   733→                      />
+   734→                      {regErrors.shopName && <p className="text-xs text-red-500">{regErrors.shopName}</p>}
+   735→                    </div>
+   736→                    <div className="space-y-2">
+   737→                      <Label htmlFor="shop-desc">{t('auth.shopDescription', lang)}</Label>
+   738→                      <Textarea
+   739→                        id="shop-desc"
+   740→                        placeholder={lang === 'fr' ? 'Parlez-nous de votre boutique...' : 'Tell us about your shop...'}
+   741→                        value={regShopDescription}
+   742→                        onChange={(e) => setRegShopDescription(e.target.value)}
+   743→                        rows={3}
+   744→                      />
+   745→                    </div>
+   746→                  </div>
+   747→                )}
+   748→
+   749→                {/* Terms */}
+   750→                <div className="flex items-start gap-2">
+   751→                  <Checkbox
+   752→                    id="terms"
+   753→                    checked={regTerms}
+   754→                    onCheckedChange={(v) => { setRegTerms(v as boolean); setRegErrors((p) => ({ ...p, terms: '' })); }}
+   755→                    className="mt-0.5"
+   756→                  />
+   757→                  <Label htmlFor="terms" className="text-sm font-normal leading-snug cursor-pointer">
+   758→                    {t('auth.termsAgree', lang)}{' '}
+   759→                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">{t('auth.termsOfService', lang)}</span>
+   760→                    {' '}{t('auth.and', lang)}{' '}
+   761→                    <span className="text-emerald-600 hover:text-emerald-700 cursor-pointer">{t('auth.privacyPolicy', lang)}</span>
+   762→                  </Label>
+   763→                </div>
+   764→                {regErrors.terms && <p className="text-xs text-red-500">{regErrors.terms}</p>}
+   765→
+   766→                <Button
+   767→                  onClick={handleRegister}
+   768→                  disabled={regLoading}
+   769→                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-11"
+   770→                >
+   771→                  {regLoading ? (
+   772→                    <Loader2 className="size-4 animate-spin mr-2" />
+   773→                  ) : (
+   774→                    <ArrowRight className="size-4 mr-2" />
+   775→                  )}
+   776→                  {t('auth.createAccount', lang)}
+   777→                </Button>
+   778→
+   779→                <p className="text-center text-sm text-muted-foreground mt-4">
+   780→                  {t('auth.hasAccount', lang)}{' '}
+   781→                  <button
+   782→                    type="button"
+   783→                    onClick={() => setActiveTab('login')}
+   784→                    className="text-emerald-600 hover:text-emerald-700 font-medium"
+   785→                  >
+   786→                    {t('auth.signIn', lang)}
+   787→                  </button>
+   788→                </p>
+   789→              </div>
+   790→            )}
+   791→          </CardContent>
+   792→        </Card>
+   793→      </div>
+   794→
+   795→      {/* ====== SIGN-IN OPTIONS DIALOG ====== */}
+   796→      <Dialog open={showSignInDialog} onOpenChange={setShowSignInDialog}>
+   797→        <DialogContent className="sm:max-w-md">
+   798→          <DialogHeader>
+   799→            <DialogTitle className="flex items-center gap-2">
+   800→              <Sparkles className="size-5 text-emerald-600" />
+   801→              {t('auth.signInOptions', lang)}
+   802→            </DialogTitle>
+   803→            <DialogDescription>
+   804→              {t('auth.chooseMethod', lang)}
+   805→            </DialogDescription>
+   806→          </DialogHeader>
+   807→
+   808→          <div className="space-y-4 mt-2">
+   809→            {/* Google Sign-In Section */}
+   810→            {googleConfigured && googleClientId ? (
+   811→              <div className="space-y-3">
+   812→                <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+   813→                  <svg className="size-5" viewBox="0 0 24 24">
+   814→                    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
+   815→                    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+   816→                    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+   817→                    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+   818→                  </svg>
+   819→                  {t('auth.googleSignInTitle', lang)}
+   820→                </div>
+   821→                <p className="text-xs text-muted-foreground">{t('auth.googleSignInDesc', lang)}</p>
+   822→                {/* Google rendered button container */}
+   823→                <div ref={googleButtonRef} className="w-full flex justify-center" />
+   824→                {googleLoading && (
+   825→                  <div className="flex items-center justify-center py-2">
+   826→                    <Loader2 className="size-5 animate-spin text-muted-foreground" />
+   827→                  </div>
+   828→                )}
+   829→              </div>
+   830→            ) : (
+   831→              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 space-y-2">
+   832→                <div className="flex items-center gap-2 text-sm font-medium text-amber-800">
+   833→                  <AlertCircle className="size-4" />
+   834→                  {t('auth.googleSetupNeeded', lang)}
+   835→                </div>
+   836→                <p className="text-xs text-amber-700">{t('auth.googleSetupNeededDesc', lang)}</p>
+   837→              </div>
+   838→            )}
+   839→
+   840→            {/* Divider */}
+   841→            <div className="relative">
+   842→              <Separator />
+   843→              <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-background px-3 text-xs text-muted-foreground uppercase">
+   844→                {lang === 'fr' ? 'ou' : 'or'}
+   845→              </span>
+   846→            </div>
+   847→
+   848→            {/* Quick Login (Passwordless) Section */}
+   849→            <div className="space-y-3">
+   850→              <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+   851→                <Zap className="size-4 text-emerald-600" />
+   852→                {t('auth.quickLoginTitle', lang)}
+   853→              </div>
+   854→              <p className="text-xs text-muted-foreground">{t('auth.quickLoginDesc', lang)}</p>
+   855→
+   856→              {/* No password badge */}
+   857→              <div className="flex items-center gap-2 px-3 py-2 rounded-md bg-emerald-50 border border-emerald-100">
+   858→                <Sparkles className="size-3.5 text-emerald-600" />
+   859→                <span className="text-xs font-medium text-emerald-700">{t('auth.quickLoginNoPassword', lang)}</span>
+   860→                <span className="text-xs text-emerald-600">— {t('auth.quickLoginNoPasswordDesc', lang)}</span>
+   861→              </div>
+   862→
+   863→              {/* Quick Login Form */}
+   864→              <div className="space-y-3">
+   865→                <div className="space-y-1.5">
+   866→                  <Label htmlFor="quick-email" className="text-sm">{t('auth.quickLoginEmail', lang)}</Label>
+   867→                  <div className="relative">
+   868→                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   869→                    <Input
+   870→                      id="quick-email"
+   871→                      type="email"
+   872→                      placeholder="you@example.com"
+   873→                      value={quickLoginEmail}
+   874→                      onChange={(e) => { setQuickLoginEmail(e.target.value); setQuickLoginErrors((p) => ({ ...p, email: '' })); }}
+   875→                      className="pl-10 h-10"
+   876→                      onKeyDown={(e) => e.key === 'Enter' && handleQuickLogin()}
+   877→                    />
+   878→                  </div>
+   879→                  {quickLoginErrors.email && <p className="text-xs text-red-500">{quickLoginErrors.email}</p>}
+   880→                  <p className="text-xs text-muted-foreground">{t('auth.quickLoginEmailHint', lang)}</p>
+   881→                </div>
+   882→
+   883→                <div className="space-y-1.5">
+   884→                  <Label htmlFor="quick-name" className="text-sm">{t('auth.quickLoginName', lang)}</Label>
+   885→                  <div className="relative">
+   886→                    <User className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+   887→                    <Input
+   888→                      id="quick-name"
+   889→                      type="text"
+   890→                      placeholder={t('auth.quickLoginNamePlaceholder', lang)}
+   891→                      value={quickLoginName}
+   892→                      onChange={(e) => setQuickLoginName(e.target.value)}
+   893→                      className="pl-10 h-10"
+   894→                      onKeyDown={(e) => e.key === 'Enter' && handleQuickLogin()}
+   895→                    />
+   896→                  </div>
+   897→                </div>
+   898→
+   899→                <Button
+   900→                  onClick={handleQuickLogin}
+   901→                  disabled={quickLoginLoading}
+   902→                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-10"
+   903→                >
+   904→                  {quickLoginLoading ? (
+   905→                    <Loader2 className="size-4 animate-spin mr-2" />
+   906→                  ) : (
+   907→                    <Zap className="size-4 mr-2" />
+   908→                  )}
+   909→                  {t('auth.quickLoginSubmit', lang)}
+   910→                </Button>
+   911→              </div>
+   912→            </div>
+   913→          </div>
+   914→        </DialogContent>
+   915→      </Dialog>
+   916→    </div>
+   917→  );
+   918→}
+   919→

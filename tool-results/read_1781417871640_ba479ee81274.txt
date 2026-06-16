@@ -1,0 +1,1495 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import EmptyState from '@/components/shared/EmptyState';
+     7→import InvoiceDownload from '@/components/shared/InvoiceDownload';
+     8→import {
+     9→  LayoutDashboard,
+    10→  Package,
+    11→  Heart,
+    12→  MapPin,
+    13→  User,
+    14→  ChevronRight,
+    15→  Menu,
+    16→  X,
+    17→  ShoppingBag,
+    18→  Clock,
+    19→  DollarSign,
+    20→  Eye,
+    21→  Plus,
+    22→  Pencil,
+    23→  Trash2,
+    24→  CheckCircle,
+    25→  Loader2,
+    26→  LogOut,
+    27→  Bell,
+    28→  AlertTriangle,
+    29→  XCircle,
+    30→  Tag,
+    31→} from 'lucide-react';
+    32→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+    33→import { Button } from '@/components/ui/button';
+    34→import { Badge } from '@/components/ui/badge';
+    35→import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+    36→import { Separator } from '@/components/ui/separator';
+    37→import { Input } from '@/components/ui/input';
+    38→import { Label } from '@/components/ui/label';
+    39→import {
+    40→  Table,
+    41→  TableBody,
+    42→  TableCell,
+    43→  TableHead,
+    44→  TableHeader,
+    45→  TableRow,
+    46→} from '@/components/ui/table';
+    47→import {
+    48→  Dialog,
+    49→  DialogContent,
+    50→  DialogHeader,
+    51→  DialogTitle,
+    52→  DialogFooter,
+    53→} from '@/components/ui/dialog';
+    54→import {
+    55→  Select,
+    56→  SelectContent,
+    57→  SelectItem,
+    58→  SelectTrigger,
+    59→  SelectValue,
+    60→} from '@/components/ui/select';
+    61→
+    62→// ============================================
+    63→// TYPES
+    64→// ============================================
+    65→type ClientTab = 'overview' | 'orders' | 'wishlist' | 'addresses' | 'profile' | 'notifications';
+    66→
+    67→interface OrderItem {
+    68→  id: string;
+    69→  productName: string;
+    70→  variantName?: string;
+    71→  quantity: number;
+    72→  unitPrice: number;
+    73→  totalPrice: number;
+    74→  status: string;
+    75→  product?: { id: string; name: string; slug: string; images: string };
+    76→  variant?: { id: string; name: string; attributes: string };
+    77→  seller?: { id: string; shopName: string; shopLogo?: string };
+    78→}
+    79→
+    80→interface Order {
+    81→  id: string;
+    82→  orderNumber: string;
+    83→  status: string;
+    84→  subtotal: number;
+    85→  shippingCost: number;
+    86→  taxAmount: number;
+    87→  discountAmount: number;
+    88→  totalAmount: number;
+    89→  shippingAddress: string;
+    90→  createdAt: string;
+    91→  items: OrderItem[];
+    92→  payment?: { id: string; status: string; method: string };
+    93→  coupon?: { id: string; code: string; type: string; value: number };
+    94→}
+    95→
+    96→interface WishlistProduct {
+    97→  id: string;
+    98→  productId: string;
+    99→  product: {
+   100→    id: string;
+   101→    name: string;
+   102→    slug: string;
+   103→    price: number;
+   104→    comparePrice?: number;
+   105→    images: string;
+   106→    rating: number;
+   107→    reviewCount: number;
+   108→    isActive: boolean;
+   109→    seller?: { id: string; shopName: string };
+   110→    category?: { id: string; name: string };
+   111→    variants?: { id: string; name: string; price: number }[];
+   112→    reviews?: { rating: number }[];
+   113→  };
+   114→}
+   115→
+   116→interface Address {
+   117→  id: string;
+   118→  label?: string;
+   119→  firstName: string;
+   120→  lastName: string;
+   121→  phone?: string;
+   122→  street: string;
+   123→  city: string;
+   124→  state?: string;
+   125→  zipCode: string;
+   126→  country: string;
+   127→  isDefault: boolean;
+   128→}
+   129→
+   130→// ============================================
+   131→// AUTH HELPER
+   132→// ============================================
+   133→function getAuthHeaders(contentType = false): Record<string, string> {
+   134→  const token = typeof window !== 'undefined' ? localStorage.getItem('marketzone_auth_token') : null;
+   135→  const headers: Record<string, string> = {};
+   136→  if (contentType) headers['Content-Type'] = 'application/json';
+   137→  if (token) headers['x-auth-token'] = token;
+   138→  return headers;
+   139→}
+   140→
+   141→// ============================================
+   142→// MAIN COMPONENT
+   143→// ============================================
+   144→export default function ClientDashboard() {
+   145→  const { user, navigate, language, logout, notifications, loadNotifications } = useStore();
+   146→  const [activeTab, setActiveTab] = useState<ClientTab>('overview');
+   147→
+   148→  // Data states
+   149→  const [orders, setOrders] = useState<Order[]>([]);
+   150→  const [wishlist, setWishlist] = useState<WishlistProduct[]>([]);
+   151→  const [addresses, setAddresses] = useState<Address[]>([]);
+   152→  const [loading, setLoading] = useState(true);
+   153→  const [expandedOrder, setExpandedOrder] = useState<string | null>(null);
+   154→
+   155→  // Address form
+   156→  const [addressDialogOpen, setAddressDialogOpen] = useState(false);
+   157→  const [editingAddress, setEditingAddress] = useState<Address | null>(null);
+   158→  const [addressForm, setAddressForm] = useState({
+   159→    label: '',
+   160→    firstName: '',
+   161→    lastName: '',
+   162→    phone: '',
+   163→    street: '',
+   164→    city: '',
+   165→    state: '',
+   166→    zipCode: '',
+   167→    country: 'France',
+   168→    isDefault: false,
+   169→  });
+   170→  const [savingAddress, setSavingAddress] = useState(false);
+   171→  const [sidebarOpen, setSidebarOpen] = useState(false);
+   172→
+   173→  // Password form
+   174→  const [passwordForm, setPasswordForm] = useState({
+   175→    currentPassword: '',
+   176→    newPassword: '',
+   177→    confirmPassword: '',
+   178→  });
+   179→
+   180→  // ============================================
+   181→  // LOCALIZED HELPERS
+   182→  // ============================================
+   183→  const formatCurrency = useCallback(
+   184→    (amount: number) => {
+   185→      const formatted = new Intl.NumberFormat(language === 'fr' ? 'fr-FR' : 'en-US', {
+   186→        minimumFractionDigits: 0,
+   187→        maximumFractionDigits: 0,
+   188→      }).format(amount);
+   189→      return language === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+   190→    },
+   191→    [language]
+   192→  );
+   193→
+   194→  const formatDate = useCallback(
+   195→    (dateStr: string) =>
+   196→      new Date(dateStr).toLocaleDateString(language === 'fr' ? 'fr-FR' : 'en-US', {
+   197→        year: 'numeric',
+   198→        month: 'short',
+   199→        day: 'numeric',
+   200→      }),
+   201→    [language]
+   202→  );
+   203→
+   204→  function getStatusColor(status: string) {
+   205→    switch (status) {
+   206→      case 'PENDING':
+   207→        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+   208→      case 'CONFIRMED':
+   209→        return 'bg-teal-100 text-teal-800 border-teal-200';
+   210→      case 'PROCESSING':
+   211→        return 'bg-purple-100 text-purple-800 border-purple-200';
+   212→      case 'SHIPPED':
+   213→        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+   214→      case 'DELIVERED':
+   215→        return 'bg-green-100 text-green-800 border-green-200';
+   216→      case 'CANCELLED':
+   217→        return 'bg-red-100 text-red-800 border-red-200';
+   218→      case 'REFUNDED':
+   219→        return 'bg-orange-100 text-orange-800 border-orange-200';
+   220→      default:
+   221→        return 'bg-gray-100 text-gray-800 border-gray-200';
+   222→    }
+   223→  }
+   224→
+   225→  function parseImages(images: string): string[] {
+   226→    try {
+   227→      const parsed = JSON.parse(images);
+   228→      return Array.isArray(parsed) ? parsed : [];
+   229→    } catch {
+   230→      return [];
+   231→    }
+   232→  }
+   233→
+   234→  // ============================================
+   235→  // FETCH DATA
+   236→  // ============================================
+   237→  const fetchOrders = useCallback(async () => {
+   238→    try {
+   239→      const res = await fetch('/api/orders', {
+   240→        credentials: 'include',
+   241→        headers: getAuthHeaders(),
+   242→      });
+   243→      const data = await res.json();
+   244→      if (data.success) setOrders(data.data || []);
+   245→    } catch {
+   246→      /* silent */
+   247→    }
+   248→  }, []);
+   249→
+   250→  const fetchWishlist = useCallback(async () => {
+   251→    try {
+   252→      const res = await fetch('/api/wishlist', {
+   253→        credentials: 'include',
+   254→        headers: getAuthHeaders(),
+   255→      });
+   256→      const data = await res.json();
+   257→      if (data.success && data.data?.items) {
+   258→        setWishlist(data.data.items);
+   259→      }
+   260→    } catch {
+   261→      /* silent */
+   262→    }
+   263→  }, []);
+   264→
+   265→  const fetchAddresses = useCallback(async () => {
+   266→    try {
+   267→      const res = await fetch('/api/addresses', {
+   268→        credentials: 'include',
+   269→        headers: getAuthHeaders(),
+   270→      });
+   271→      const data = await res.json();
+   272→      if (data.success) setAddresses(data.data || []);
+   273→    } catch {
+   274→      /* silent */
+   275→    }
+   276→  }, []);
+   277→
+   278→  useEffect(() => {
+   279→    let cancelled = false;
+   280→    async function loadAll() {
+   281→      const headers = getAuthHeaders();
+   282→      const [ordersRes, wishlistRes, addressesRes] = await Promise.all([
+   283→        fetch('/api/orders', { credentials: 'include', headers }),
+   284→        fetch('/api/wishlist', { credentials: 'include', headers }),
+   285→        fetch('/api/addresses', { credentials: 'include', headers }),
+   286→      ]);
+   287→      if (cancelled) return;
+   288→      try {
+   289→        const ordersData = await ordersRes.json();
+   290→        if (ordersData.success) setOrders(ordersData.data || []);
+   291→      } catch {
+   292→        /* silent */
+   293→      }
+   294→      try {
+   295→        const wishlistData = await wishlistRes.json();
+   296→        if (wishlistData.success && wishlistData.data?.items) setWishlist(wishlistData.data.items);
+   297→      } catch {
+   298→        /* silent */
+   299→      }
+   300→      try {
+   301→        const addressesData = await addressesRes.json();
+   302→        if (addressesData.success) setAddresses(addressesData.data || []);
+   303→      } catch {
+   304→        /* silent */
+   305→      }
+   306→      setLoading(false);
+   307→    }
+   308→    loadAll();
+   309→    return () => {
+   310→      cancelled = true;
+   311→    };
+   312→  }, []);
+   313→
+   314→  // ============================================
+   315→  // ADDRESS HANDLERS
+   316→  // ============================================
+   317→  const openAddAddress = () => {
+   318→    setEditingAddress(null);
+   319→    setAddressForm({
+   320→      label: '',
+   321→      firstName: '',
+   322→      lastName: '',
+   323→      phone: '',
+   324→      street: '',
+   325→      city: '',
+   326→      state: '',
+   327→      zipCode: '',
+   328→      country: 'France',
+   329→      isDefault: false,
+   330→    });
+   331→    setAddressDialogOpen(true);
+   332→  };
+   333→
+   334→  const openEditAddress = (addr: Address) => {
+   335→    setEditingAddress(addr);
+   336→    setAddressForm({
+   337→      label: addr.label || '',
+   338→      firstName: addr.firstName,
+   339→      lastName: addr.lastName,
+   340→      phone: addr.phone || '',
+   341→      street: addr.street,
+   342→      city: addr.city,
+   343→      state: addr.state || '',
+   344→      zipCode: addr.zipCode,
+   345→      country: addr.country,
+   346→      isDefault: addr.isDefault,
+   347→    });
+   348→    setAddressDialogOpen(true);
+   349→  };
+   350→
+   351→  const saveAddress = async () => {
+   352→    setSavingAddress(true);
+   353→    try {
+   354→      const url = editingAddress ? `/api/addresses/${editingAddress.id}` : '/api/addresses';
+   355→      const method = editingAddress ? 'PUT' : 'POST';
+   356→      const res = await fetch(url, {
+   357→        method,
+   358→        headers: getAuthHeaders(true),
+   359→        credentials: 'include',
+   360→        body: JSON.stringify(addressForm),
+   361→      });
+   362→      const data = await res.json();
+   363→      if (data.success) {
+   364→        setAddressDialogOpen(false);
+   365→        fetchAddresses();
+   366→      }
+   367→    } catch {
+   368→      /* silent */
+   369→    }
+   370→    setSavingAddress(false);
+   371→  };
+   372→
+   373→  const deleteAddress = async (id: string) => {
+   374→    try {
+   375→      const res = await fetch(`/api/addresses/${id}`, {
+   376→        method: 'DELETE',
+   377→        credentials: 'include',
+   378→        headers: getAuthHeaders(),
+   379→      });
+   380→      if (res.ok) fetchAddresses();
+   381→    } catch {
+   382→      /* silent */
+   383→    }
+   384→  };
+   385→
+   386→  // ============================================
+   387→  // WISHLIST HANDLERS
+   388→  // ============================================
+   389→  const removeWishlistItem = async (productId: string) => {
+   390→    try {
+   391→      const res = await fetch('/api/wishlist/remove', {
+   392→        method: 'DELETE',
+   393→        headers: getAuthHeaders(true),
+   394→        credentials: 'include',
+   395→        body: JSON.stringify({ productId }),
+   396→      });
+   397→      if (res.ok) fetchWishlist();
+   398→    } catch {
+   399→      /* silent */
+   400→    }
+   401→  };
+   402→
+   403→  // ============================================
+   404→  // STATS
+   405→  // ============================================
+   406→  const totalOrders = orders.length;
+   407→  const pendingOrders = orders.filter(
+   408→    (o) => o.status === 'PENDING' || o.status === 'CONFIRMED' || o.status === 'PROCESSING'
+   409→  ).length;
+   410→  const wishlistCount = wishlist.length;
+   411→  const totalSpent = orders
+   412→    .filter((o) => o.status !== 'CANCELLED')
+   413→    .reduce((sum, o) => sum + o.totalAmount, 0);
+   414→  const recentOrders = orders.slice(0, 5);
+   415→
+   416→  // ============================================
+   417→  // NAVIGATION ITEMS (localized)
+   418→  // ============================================
+   419→  const navItems: { key: ClientTab; icon: React.ReactNode; labelKey: string }[] = [
+   420→    { key: 'overview', icon: <LayoutDashboard className="size-4" />, labelKey: 'client.overview' },
+   421→    { key: 'orders', icon: <Package className="size-4" />, labelKey: 'client.myOrders' },
+   422→    { key: 'wishlist', icon: <Heart className="size-4" />, labelKey: 'client.wishlist' },
+   423→    { key: 'addresses', icon: <MapPin className="size-4" />, labelKey: 'client.addresses' },
+   424→    { key: 'profile', icon: <User className="size-4" />, labelKey: 'client.profile' },
+   425→    { key: 'notifications', icon: <Bell className="size-4" />, labelKey: 'notif.title' },
+   426→  ];
+   427→
+   428→  // ============================================
+   429→  // STAT CARD COMPONENT
+   430→  // ============================================
+   431→  const StatCard = ({
+   432→    icon,
+   433→    label,
+   434→    value,
+   435→    color = 'emerald',
+   436→  }: {
+   437→    icon: React.ReactNode;
+   438→    label: string;
+   439→    value: string | number;
+   440→    color?: string;
+   441→  }) => {
+   442→    const colorMap: Record<string, string> = {
+   443→      emerald: 'bg-emerald-50 text-emerald-600',
+   444→      yellow: 'bg-yellow-50 text-yellow-600',
+   445→      purple: 'bg-purple-50 text-purple-600',
+   446→      orange: 'bg-orange-50 text-orange-600',
+   447→      green: 'bg-green-50 text-green-600',
+   448→    };
+   449→    return (
+   450→      <Card className="hover:shadow-md transition-shadow">
+   451→        <CardContent className="p-5">
+   452→          <div className="flex items-center gap-4">
+   453→            <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.emerald}`}>
+   454→              {icon}
+   455→            </div>
+   456→            <div className="min-w-0">
+   457→              <p className="text-sm text-muted-foreground truncate">{label}</p>
+   458→              <p className="text-2xl font-bold">{value}</p>
+   459→            </div>
+   460→          </div>
+   461→        </CardContent>
+   462→      </Card>
+   463→    );
+   464→  };
+   465→
+   466→  // ============================================
+   467→  // NOTIFICATIONS TAB
+   468→  // ============================================
+   469→  const renderNotifications = () => {
+   470→    const { notifications: storeNotifs, unreadCount: storeUnreadCount, markNotificationRead, markAllNotificationsRead, loadNotifications: refreshNotifs } = useStore.getState();
+   471→
+   472→    return (
+   473→      <div className="space-y-6">
+   474→        <div className="flex items-center justify-between">
+   475→          <div>
+   476→            <h2 className="text-2xl font-bold">{t('notif.title', language)}</h2>
+   477→            <p className="text-muted-foreground">
+   478→              {storeUnreadCount} {t('notif.unread', language)}
+   479→            </p>
+   480→          </div>
+   481→          {storeUnreadCount > 0 && (
+   482→            <Button
+   483→              variant="outline"
+   484→              size="sm"
+   485→              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+   486→              onClick={() => markAllNotificationsRead()}
+   487→            >
+   488→              <CheckCircle className="size-4 mr-1" />
+   489→              {t('notif.markAllRead', language)}
+   490→            </Button>
+   491→          )}
+   492→        </div>
+   493→
+   494→        {notifications.length === 0 ? (
+   495→          <EmptyState
+   496→            icon={<Bell className="size-16" strokeWidth={1} />}
+   497→            title={t('notif.noNotifications', language)}
+   498→            description=""
+   499→          />
+   500→        ) : (
+   501→          <div className="space-y-3 max-h-[calc(100vh-350px)] overflow-y-auto pr-1">
+   502→            {notifications.map((notification) => {
+   503→              const notifIcon = (() => {
+   504→                switch (notification.type) {
+   505→                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+   506→                  case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
+   507→                  case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
+   508→                  case 'ERROR': return <XCircle className="size-5 text-red-600" />;
+   509→                  case 'PROMO': return <Tag className="size-5 text-purple-600" />;
+   510→                  default: return <Bell className="size-5 text-gray-600" />;
+   511→                }
+   512→              })();
+   513→
+   514→              return (
+   515→                <Card
+   516→                  key={notification.id}
+   517→                  className={`cursor-pointer hover:shadow-md transition-all ${
+   518→                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+   519→                  }`}
+   520→                  onClick={async () => {
+   521→                    if (!notification.isRead) {
+   522→                      await markNotificationRead(notification.id);
+   523→                      refreshNotifs();
+   524→                    }
+   525→                  }}
+   526→                >
+   527→                  <CardContent className="p-4">
+   528→                    <div className="flex items-start gap-3">
+   529→                      <div className={`shrink-0 mt-0.5 ${!notification.isRead ? '' : 'opacity-50'}`}>
+   530→                        {notifIcon}
+   531→                      </div>
+   532→                      <div className="flex-1 min-w-0">
+   533→                        <div className="flex items-center gap-2">
+   534→                          <p className={`text-sm ${!notification.isRead ? 'font-semibold' : 'font-medium text-muted-foreground'}`}>
+   535→                            {notification.title}
+   536→                          </p>
+   537→                          {!notification.isRead && (
+   538→                            <div className="size-2 rounded-full bg-emerald-500 shrink-0" />
+   539→                          )}
+   540→                        </div>
+   541→                        <p className="text-sm text-muted-foreground mt-1">
+   542→                          {notification.message}
+   543→                        </p>
+   544→                        <p className="text-xs text-muted-foreground/70 mt-2">
+   545→                          {new Date(notification.createdAt).toLocaleDateString(
+   546→                            language === 'fr' ? 'fr-FR' : 'en-US',
+   547→                            { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+   548→                          )}
+   549→                        </p>
+   550→                      </div>
+   551→                    </div>
+   552→                  </CardContent>
+   553→                </Card>
+   554→              );
+   555→            })}
+   556→          </div>
+   557→        )}
+   558→      </div>
+   559→    );
+   560→  };
+   561→
+   562→  // ============================================
+   563→  // RENDER CONTENT
+   564→  // ============================================
+   565→  const renderContent = () => {
+   566→    if (loading) {
+   567→      return (
+   568→        <div className="flex items-center justify-center py-32">
+   569→          <Loader2 className="size-8 animate-spin text-emerald-600" />
+   570→        </div>
+   571→      );
+   572→    }
+   573→
+   574→    switch (activeTab) {
+   575→      case 'overview':
+   576→        return renderOverview();
+   577→      case 'orders':
+   578→        return renderOrders();
+   579→      case 'wishlist':
+   580→        return renderWishlist();
+   581→      case 'addresses':
+   582→        return renderAddresses();
+   583→      case 'profile':
+   584→        return renderProfile();
+   585→      case 'notifications':
+   586→        return renderNotifications();
+   587→    }
+   588→  };
+   589→
+   590→  // ============================================
+   591→  // OVERVIEW TAB
+   592→  // ============================================
+   593→  const renderOverview = () => (
+   594→    <div className="space-y-6">
+   595→      {/* Welcome */}
+   596→      <div>
+   597→        <h2 className="text-2xl font-bold">
+   598→          {t('client.welcomeBack', language)},{' '}
+   599→          <span className="text-emerald-600">{user?.name || 'User'}</span> !
+   600→        </h2>
+   601→        <p className="text-muted-foreground mt-1">{t('client.accountSummary', language)}</p>
+   602→      </div>
+   603→
+   604→      {/* Stats Grid */}
+   605→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+   606→        <StatCard
+   607→          icon={<Package className="size-5" />}
+   608→          label={t('client.totalOrders', language)}
+   609→          value={totalOrders}
+   610→          color="emerald"
+   611→        />
+   612→        <StatCard
+   613→          icon={<Clock className="size-5" />}
+   614→          label={t('client.pendingOrders', language)}
+   615→          value={pendingOrders}
+   616→          color="yellow"
+   617→        />
+   618→        <StatCard
+   619→          icon={<Heart className="size-5" />}
+   620→          label={t('client.wishlistItems', language)}
+   621→          value={wishlistCount}
+   622→          color="purple"
+   623→        />
+   624→        <StatCard
+   625→          icon={<DollarSign className="size-5" />}
+   626→          label={t('client.totalSpent', language)}
+   627→          value={formatCurrency(totalSpent)}
+   628→          color="orange"
+   629→        />
+   630→      </div>
+   631→
+   632→      {/* Recent Orders */}
+   633→      <Card>
+   634→        <CardHeader className="pb-3">
+   635→          <div className="flex items-center justify-between">
+   636→            <CardTitle className="text-lg">{t('client.recentOrders', language)}</CardTitle>
+   637→            <Button
+   638→              variant="ghost"
+   639→              size="sm"
+   640→              className="text-emerald-600 hover:text-emerald-700"
+   641→              onClick={() => setActiveTab('orders')}
+   642→            >
+   643→              {t('client.viewAll', language)} <ChevronRight className="size-4 ml-1" />
+   644→            </Button>
+   645→          </div>
+   646→        </CardHeader>
+   647→        <CardContent>
+   648→          {recentOrders.length === 0 ? (
+   649→            <EmptyState
+   650→              icon={<Package className="size-12" strokeWidth={1} />}
+   651→              title={t('client.noOrders', language)}
+   652→              description={t('client.noOrdersDesc', language)}
+   653→              actionLabel={t('client.browseProducts', language)}
+   654→              onAction={() => navigate('home')}
+   655→            />
+   656→          ) : (
+   657→            <div className="overflow-x-auto">
+   658→              <Table>
+   659→                <TableHeader>
+   660→                  <TableRow>
+   661→                    <TableHead>{t('client.orderNumber', language)}</TableHead>
+   662→                    <TableHead>{t('client.date', language)}</TableHead>
+   663→                    <TableHead>{t('client.items', language)}</TableHead>
+   664→                    <TableHead>{t('client.totalAmount', language)}</TableHead>
+   665→                    <TableHead>{t('client.status', language)}</TableHead>
+   666→                  </TableRow>
+   667→                </TableHeader>
+   668→                <TableBody>
+   669→                  {recentOrders.map((order) => (
+   670→                    <TableRow
+   671→                      key={order.id}
+   672→                      className="cursor-pointer hover:bg-muted/50"
+   673→                      onClick={() => {
+   674→                        setActiveTab('orders');
+   675→                        setExpandedOrder(order.id);
+   676→                      }}
+   677→                    >
+   678→                      <TableCell className="font-medium text-emerald-700">
+   679→                        {order.orderNumber}
+   680→                      </TableCell>
+   681→                      <TableCell className="text-muted-foreground">
+   682→                        {formatDate(order.createdAt)}
+   683→                      </TableCell>
+   684→                      <TableCell>{order.items?.length || 0}</TableCell>
+   685→                      <TableCell className="font-medium">
+   686→                        {formatCurrency(order.totalAmount)}
+   687→                      </TableCell>
+   688→                      <TableCell>
+   689→                        <Badge className={`${getStatusColor(order.status)} border text-xs`}>
+   690→                          {t(`status.${order.status}`, language)}
+   691→                        </Badge>
+   692→                      </TableCell>
+   693→                    </TableRow>
+   694→                  ))}
+   695→                </TableBody>
+   696→              </Table>
+   697→            </div>
+   698→          )}
+   699→        </CardContent>
+   700→      </Card>
+   701→
+   702→      {/* Quick Links */}
+   703→      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+   704→        {[
+   705→          {
+   706→            labelKey: 'client.myOrders',
+   707→            icon: <Package className="size-5" />,
+   708→            desc: t('client.trackAndManage', language),
+   709→            tab: 'orders' as ClientTab,
+   710→          },
+   711→          {
+   712→            labelKey: 'client.wishlist',
+   713→            icon: <Heart className="size-5" />,
+   714→            desc: `${wishlistCount} ${t('client.itemsSaved', language)}`,
+   715→            tab: 'wishlist' as ClientTab,
+   716→          },
+   717→          {
+   718→            labelKey: 'client.addresses',
+   719→            icon: <MapPin className="size-5" />,
+   720→            desc: `${addresses.length} ${t('client.savedAddresses', language)}`,
+   721→            tab: 'addresses' as ClientTab,
+   722→          },
+   723→        ].map((item) => (
+   724→          <Card
+   725→            key={item.labelKey}
+   726→            className="cursor-pointer hover:shadow-md hover:border-emerald-200 transition-all"
+   727→            onClick={() => setActiveTab(item.tab)}
+   728→          >
+   729→            <CardContent className="p-5 flex items-center gap-4">
+   730→              <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">{item.icon}</div>
+   731→              <div>
+   732→                <p className="font-semibold">{t(item.labelKey, language)}</p>
+   733→                <p className="text-sm text-muted-foreground">{item.desc}</p>
+   734→              </div>
+   735→              <ChevronRight className="size-4 text-muted-foreground ml-auto" />
+   736→            </CardContent>
+   737→          </Card>
+   738→        ))}
+   739→      </div>
+   740→    </div>
+   741→  );
+   742→
+   743→  // ============================================
+   744→  // ORDERS TAB
+   745→  // ============================================
+   746→  const renderOrders = () => (
+   747→    <div className="space-y-6">
+   748→      <div className="flex items-center justify-between">
+   749→        <div>
+   750→          <h2 className="text-2xl font-bold">{t('client.myOrders', language)}</h2>
+   751→          <p className="text-muted-foreground">
+   752→            {orders.length} {t('client.ordersPlaced', language)}
+   753→          </p>
+   754→        </div>
+   755→      </div>
+   756→
+   757→      {orders.length === 0 ? (
+   758→        <EmptyState
+   759→          icon={<Package className="size-16" strokeWidth={1} />}
+   760→          title={t('client.noOrders', language)}
+   761→          description={t('client.noOrdersDesc', language)}
+   762→          actionLabel={t('client.startShopping', language)}
+   763→          onAction={() => navigate('home')}
+   764→        />
+   765→      ) : (
+   766→        <div className="space-y-4 max-h-[calc(100vh-350px)] overflow-y-auto pr-1">
+   767→          {orders.map((order) => (
+   768→            <Card key={order.id} className="overflow-hidden">
+   769→              {/* Order Header */}
+   770→              <div
+   771→                className="flex flex-col sm:flex-row sm:items-center justify-between p-4 bg-muted/30 cursor-pointer hover:bg-muted/50 transition-colors gap-2"
+   772→                onClick={() => setExpandedOrder(expandedOrder === order.id ? null : order.id)}
+   773→              >
+   774→                <div className="flex items-center gap-4">
+   775→                  <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+   776→                    <Package className="size-5" />
+   777→                  </div>
+   778→                  <div>
+   779→                    <p className="font-semibold text-emerald-700">{order.orderNumber}</p>
+   780→                    <p className="text-sm text-muted-foreground">
+   781→                      {formatDate(order.createdAt)}
+   782→                    </p>
+   783→                  </div>
+   784→                </div>
+   785→                <div className="flex items-center gap-4">
+   786→                  <Badge className={`${getStatusColor(order.status)} border text-xs`}>
+   787→                    {t(`status.${order.status}`, language)}
+   788→                  </Badge>
+   789→                  <span className="font-semibold">{formatCurrency(order.totalAmount)}</span>
+   790→                  <ChevronRight
+   791→                    className={`size-4 text-muted-foreground transition-transform ${expandedOrder === order.id ? 'rotate-90' : ''}`}
+   792→                  />
+   793→                </div>
+   794→              </div>
+   795→
+   796→              {/* Expanded Detail */}
+   797→              {expandedOrder === order.id && (
+   798→                <CardContent className="p-4 space-y-4">
+   799→                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+   800→                    <div>
+   801→                      <p className="text-muted-foreground">{t('client.subtotal', language)}</p>
+   802→                      <p className="font-medium">{formatCurrency(order.subtotal)}</p>
+   803→                    </div>
+   804→                    <div>
+   805→                      <p className="text-muted-foreground">{t('client.shippingCost', language)}</p>
+   806→                      <p className="font-medium">{formatCurrency(order.shippingCost)}</p>
+   807→                    </div>
+   808→                    <div>
+   809→                      <p className="text-muted-foreground">{t('client.taxAmount', language)}</p>
+   810→                      <p className="font-medium">{formatCurrency(order.taxAmount)}</p>
+   811→                    </div>
+   812→                    <div>
+   813→                      <p className="text-muted-foreground">{t('client.totalAmount', language)}</p>
+   814→                      <p className="font-bold text-emerald-700">
+   815→                        {formatCurrency(order.totalAmount)}
+   816→                      </p>
+   817→                    </div>
+   818→                  </div>
+   819→
+   820→                  {order.discountAmount > 0 && (
+   821→                    <div className="text-sm bg-emerald-50 text-emerald-700 px-3 py-2 rounded-lg inline-flex items-center gap-2">
+   822→                      <CheckCircle className="size-4" />
+   823→                      {t('client.discountApplied', language)}: -{formatCurrency(order.discountAmount)}
+   824→                      {order.coupon && (
+   825→                        <span className="font-mono text-xs">({order.coupon.code})</span>
+   826→                      )}
+   827→                    </div>
+   828→                  )}
+   829→
+   830→                  <Separator />
+   831→
+   832→                  {/* Order Items */}
+   833→                  <div className="space-y-3">
+   834→                    <p className="text-sm font-semibold">
+   835→                      {t('client.orderItems', language)} ({order.items?.length || 0})
+   836→                    </p>
+   837→                    {order.items?.map((item) => {
+   838→                      const imgs = item.product ? parseImages(item.product.images) : [];
+   839→                      return (
+   840→                        <div key={item.id} className="flex items-center gap-3 text-sm">
+   841→                          <div className="w-12 h-12 rounded-lg bg-muted overflow-hidden shrink-0">
+   842→                            {imgs[0] ? (
+   843→                              <img
+   844→                                src={imgs[0]}
+   845→                                alt={item.productName}
+   846→                                className="w-full h-full object-cover"
+   847→                              />
+   848→                            ) : (
+   849→                              <div className="w-full h-full flex items-center justify-center">
+   850→                                <Package className="size-5 text-muted-foreground" />
+   851→                              </div>
+   852→                            )}
+   853→                          </div>
+   854→                          <div className="flex-1 min-w-0">
+   855→                            <p className="font-medium truncate">{item.productName}</p>
+   856→                            {item.variantName && (
+   857→                              <p className="text-muted-foreground text-xs">{item.variantName}</p>
+   858→                            )}
+   859→                            {item.seller && (
+   860→                              <p className="text-muted-foreground text-xs">
+   861→                                {item.seller.shopName}
+   862→                              </p>
+   863→                            )}
+   864→                          </div>
+   865→                          <div className="text-right shrink-0">
+   866→                            <p className="font-medium">{formatCurrency(item.unitPrice)}</p>
+   867→                            <p className="text-muted-foreground text-xs">x{item.quantity}</p>
+   868→                          </div>
+   869→                        </div>
+   870→                      );
+   871→                    })}
+   872→                  </div>
+   873→
+   874→                  {/* Shipping Address */}
+   875→                  <Separator />
+   876→                  <div className="text-sm">
+   877→                    <p className="font-semibold mb-1 flex items-center gap-2">
+   878→                      <MapPin className="size-4 text-emerald-600" />{' '}
+   879→                      {t('client.shippingAddress', language)}
+   880→                    </p>
+   881→                    <p className="text-muted-foreground">
+   882→                      {(() => {
+   883→                        try {
+   884→                          return Object.values(JSON.parse(order.shippingAddress)).join(', ');
+   885→                        } catch {
+   886→                          return order.shippingAddress;
+   887→                        }
+   888→                      })()}
+   889→                    </p>
+   890→                  </div>
+   891→
+   892→                  {/* Payment */}
+   893→                  {order.payment && (
+   894→                    <div className="text-sm">
+   895→                      <p className="font-semibold mb-1">{t('client.payment', language)}</p>
+   896→                      <div className="flex items-center gap-2">
+   897→                        <Badge
+   898→                          className={`${getStatusColor(order.payment.status)} border text-xs`}
+   899→                        >
+   900→                          {t(`status.${order.payment.status}`, language)}
+   901→                        </Badge>
+   902→                        <span className="text-muted-foreground">{order.payment.method}</span>
+   903→                      </div>
+   904→                    </div>
+   905→                  )}
+   906→
+   907→                  {order.coupon && (
+   908→                    <div className="text-sm">
+   909→                      <p className="font-semibold mb-1">
+   910→                        {t('cart.couponCode', language)}
+   911→                      </p>
+   912→                      <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">
+   913→                        {order.coupon.code}
+   914→                      </Badge>
+   915→                    </div>
+   916→                  )}
+   917→
+   918→                  <div className="flex flex-wrap gap-2 pt-2">
+   919→                    <InvoiceDownload
+   920→                      order={{
+   921→                        orderNumber: order.orderNumber,
+   922→                        date: order.createdAt,
+   923→                        customerName: user?.name || '',
+   924→                        items: order.items.map(item => ({
+   925→                          name: item.productName,
+   926→                          variantName: item.variantName,
+   927→                          quantity: item.quantity,
+   928→                          unitPrice: item.unitPrice,
+   929→                          totalPrice: item.totalPrice,
+   930→                        })),
+   931→                        subtotal: order.subtotal,
+   932→                        shippingCost: order.shippingCost,
+   933→                        taxAmount: order.taxAmount,
+   934→                        discountAmount: order.discountAmount,
+   935→                        totalAmount: order.totalAmount,
+   936→                        paymentMethod: order.payment ? order.payment.method : '',
+   937→                        shippingAddress: order.shippingAddress,
+   938→                      }}
+   939→                      language={language}
+   940→                      size="sm"
+   941→                    />
+   942→                    <Button
+   943→                      variant="outline"
+   944→                      size="sm"
+   945→                      className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+   946→                      onClick={() => navigate('order-detail', { id: order.id })}
+   947→                    >
+   948→                      <Eye className="size-4 mr-1" /> {t('client.viewFullDetails', language)}
+   949→                    </Button>
+   950→                  </div>
+   951→                </CardContent>
+   952→              )}
+   953→            </Card>
+   954→          ))}
+   955→        </div>
+   956→      )}
+   957→    </div>
+   958→  );
+   959→
+   960→  // ============================================
+   961→  // WISHLIST TAB
+   962→  // ============================================
+   963→  const renderWishlist = () => (
+   964→    <div className="space-y-6">
+   965→      <div>
+   966→        <h2 className="text-2xl font-bold">{t('client.wishlist', language)}</h2>
+   967→        <p className="text-muted-foreground">
+   968→          {wishlist.length} {t('client.itemsSaved', language)}
+   969→        </p>
+   970→      </div>
+   971→
+   972→      {wishlist.length === 0 ? (
+   973→        <EmptyState
+   974→          icon={<Heart className="size-16" strokeWidth={1} />}
+   975→          title={t('client.noWishlist', language)}
+   976→          description={t('client.saveItems', language)}
+   977→          actionLabel={t('client.browseProducts', language)}
+   978→          onAction={() => navigate('home')}
+   979→        />
+   980→      ) : (
+   981→        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+   982→          {wishlist.map((item) => {
+   983→            const product = item.product;
+   984→            const imgs = parseImages(product.images);
+   985→            const avgRating = product.reviews?.length
+   986→              ? product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length
+   987→              : product.rating;
+   988→
+   989→            return (
+   990→              <Card key={item.id} className="overflow-hidden group hover:shadow-lg transition-all">
+   991→                {/* Image */}
+   992→                <div
+   993→                  className="relative aspect-square bg-muted overflow-hidden cursor-pointer"
+   994→                  onClick={() =>
+   995→                    navigate('product', { id: product.id, slug: product.slug })
+   996→                  }
+   997→                >
+   998→                  {imgs[0] ? (
+   999→                    <img
+  1000→                      src={imgs[0]}
+  1001→                      alt={product.name}
+  1002→                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+  1003→                    />
+  1004→                  ) : (
+  1005→                    <div className="w-full h-full flex items-center justify-center">
+  1006→                      <ShoppingBag className="size-12 text-muted-foreground/30" />
+  1007→                    </div>
+  1008→                  )}
+  1009→                  {!product.isActive && (
+  1010→                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+  1011→                      <Badge variant="destructive">{t('client.unavailable', language)}</Badge>
+  1012→                    </div>
+  1013→                  )}
+  1014→                  <Button
+  1015→                    variant="ghost"
+  1016→                    size="icon"
+  1017→                    className="absolute top-2 right-2 bg-white/80 hover:bg-white rounded-full size-8"
+  1018→                    onClick={(e) => {
+  1019→                      e.stopPropagation();
+  1020→                      removeWishlistItem(product.id);
+  1021→                    }}
+  1022→                  >
+  1023→                    <Heart className="size-4 fill-red-500 text-red-500" />
+  1024→                  </Button>
+  1025→                </div>
+  1026→
+  1027→                {/* Info */}
+  1028→                <CardContent className="p-4">
+  1029→                  <h3
+  1030→                    className="font-semibold text-sm line-clamp-2 cursor-pointer hover:text-emerald-600 transition-colors"
+  1031→                    onClick={() =>
+  1032→                      navigate('product', { id: product.id, slug: product.slug })
+  1033→                    }
+  1034→                  >
+  1035→                    {product.name}
+  1036→                  </h3>
+  1037→                  {product.seller && (
+  1038→                    <p className="text-xs text-muted-foreground mt-0.5">
+  1039→                      {product.seller.shopName}
+  1040→                    </p>
+  1041→                  )}
+  1042→                  <div className="flex items-center gap-2 mt-2">
+  1043→                    <span className="font-bold text-emerald-700">
+  1044→                      {formatCurrency(product.price)}
+  1045→                    </span>
+  1046→                    {product.comparePrice && product.comparePrice > product.price && (
+  1047→                      <span className="text-sm text-muted-foreground line-through">
+  1048→                        {formatCurrency(product.comparePrice)}
+  1049→                      </span>
+  1050→                    )}
+  1051→                  </div>
+  1052→                  {avgRating > 0 && (
+  1053→                    <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
+  1054→                      ★ {avgRating.toFixed(1)} ({product.reviewCount})
+  1055→                    </div>
+  1056→                  )}
+  1057→                  <div className="flex gap-2 mt-3">
+  1058→                    <Button
+  1059→                      size="sm"
+  1060→                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+  1061→                      onClick={() =>
+  1062→                        navigate('product', { id: product.id, slug: product.slug })
+  1063→                      }
+  1064→                    >
+  1065→                      {t('client.viewProduct', language)}
+  1066→                    </Button>
+  1067→                    <Button
+  1068→                      variant="outline"
+  1069→                      size="sm"
+  1070→                      className="text-red-600 border-red-200 hover:bg-red-50"
+  1071→                      onClick={() => removeWishlistItem(product.id)}
+  1072→                    >
+  1073→                      <Trash2 className="size-4" />
+  1074→                    </Button>
+  1075→                  </div>
+  1076→                </CardContent>
+  1077→              </Card>
+  1078→            );
+  1079→          })}
+  1080→        </div>
+  1081→      )}
+  1082→    </div>
+  1083→  );
+  1084→
+  1085→  // ============================================
+  1086→  // ADDRESSES TAB
+  1087→  // ============================================
+  1088→  const renderAddresses = () => (
+  1089→    <div className="space-y-6">
+  1090→      <div className="flex items-center justify-between">
+  1091→        <div>
+  1092→          <h2 className="text-2xl font-bold">{t('client.addresses', language)}</h2>
+  1093→          <p className="text-muted-foreground">
+  1094→            {addresses.length} {t('client.savedAddresses', language)}
+  1095→          </p>
+  1096→        </div>
+  1097→        <Button className="bg-emerald-600 hover:bg-emerald-700 text-white" onClick={openAddAddress}>
+  1098→          <Plus className="size-4 mr-2" /> {t('client.addAddress', language)}
+  1099→        </Button>
+  1100→      </div>
+  1101→
+  1102→      {addresses.length === 0 ? (
+  1103→        <EmptyState
+  1104→          icon={<MapPin className="size-16" strokeWidth={1} />}
+  1105→          title={t('client.noAddresses', language)}
+  1106→          description={t('client.addAddressForCheckout', language)}
+  1107→          actionLabel={t('client.addAddress', language)}
+  1108→          onAction={openAddAddress}
+  1109→        />
+  1110→      ) : (
+  1111→        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1112→          {addresses.map((addr) => (
+  1113→            <Card
+  1114→              key={addr.id}
+  1115→              className={`relative ${addr.isDefault ? 'border-emerald-300 ring-1 ring-emerald-200' : ''}`}
+  1116→            >
+  1117→              {addr.isDefault && (
+  1118→                <div className="absolute top-3 right-3">
+  1119→                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs">
+  1120→                    {t('client.defaultAddress', language)}
+  1121→                  </Badge>
+  1122→                </div>
+  1123→              )}
+  1124→              <CardContent className="p-5">
+  1125→                {addr.label && (
+  1126→                  <p className="font-semibold text-emerald-700 mb-1">{addr.label}</p>
+  1127→                )}
+  1128→                <p className="font-medium">
+  1129→                  {addr.firstName} {addr.lastName}
+  1130→                </p>
+  1131→                <p className="text-sm text-muted-foreground mt-1">{addr.street}</p>
+  1132→                <p className="text-sm text-muted-foreground">
+  1133→                  {addr.city}
+  1134→                  {addr.state ? `, ${addr.state}` : ''} {addr.zipCode}
+  1135→                </p>
+  1136→                <p className="text-sm text-muted-foreground">{addr.country}</p>
+  1137→                {addr.phone && (
+  1138→                  <p className="text-sm text-muted-foreground mt-1">{addr.phone}</p>
+  1139→                )}
+  1140→                <div className="flex gap-2 mt-4">
+  1141→                  <Button variant="outline" size="sm" onClick={() => openEditAddress(addr)}>
+  1142→                    <Pencil className="size-3 mr-1" /> {t('client.editAddress', language)}
+  1143→                  </Button>
+  1144→                  {!addr.isDefault && (
+  1145→                    <Button
+  1146→                      variant="outline"
+  1147→                      size="sm"
+  1148→                      className="text-red-600 border-red-200 hover:bg-red-50"
+  1149→                      onClick={() => deleteAddress(addr.id)}
+  1150→                    >
+  1151→                      <Trash2 className="size-3 mr-1" /> {t('client.deleteAddress', language)}
+  1152→                    </Button>
+  1153→                  )}
+  1154→                </div>
+  1155→              </CardContent>
+  1156→            </Card>
+  1157→          ))}
+  1158→        </div>
+  1159→      )}
+  1160→
+  1161→      {/* Address Form Dialog */}
+  1162→      <Dialog open={addressDialogOpen} onOpenChange={setAddressDialogOpen}>
+  1163→        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+  1164→          <DialogHeader>
+  1165→            <DialogTitle>
+  1166→              {editingAddress
+  1167→                ? t('client.editAddressTitle', language)
+  1168→                : t('client.addNewAddress', language)}
+  1169→            </DialogTitle>
+  1170→          </DialogHeader>
+  1171→          <div className="space-y-4 py-2">
+  1172→            <div>
+  1173→              <Label>{t('client.labelField', language)}</Label>
+  1174→              <Input
+  1175→                value={addressForm.label}
+  1176→                onChange={(e) => setAddressForm((f) => ({ ...f, label: e.target.value }))}
+  1177→                placeholder="Maison"
+  1178→              />
+  1179→            </div>
+  1180→            <div className="grid grid-cols-2 gap-4">
+  1181→              <div>
+  1182→                <Label>{t('client.firstNameField', language)} *</Label>
+  1183→                <Input
+  1184→                  value={addressForm.firstName}
+  1185→                  onChange={(e) => setAddressForm((f) => ({ ...f, firstName: e.target.value }))}
+  1186→                />
+  1187→              </div>
+  1188→              <div>
+  1189→                <Label>{t('client.lastNameField', language)} *</Label>
+  1190→                <Input
+  1191→                  value={addressForm.lastName}
+  1192→                  onChange={(e) => setAddressForm((f) => ({ ...f, lastName: e.target.value }))}
+  1193→                />
+  1194→              </div>
+  1195→            </div>
+  1196→            <div>
+  1197→              <Label>{t('client.phoneField', language)}</Label>
+  1198→              <Input
+  1199→                value={addressForm.phone}
+  1200→                onChange={(e) => setAddressForm((f) => ({ ...f, phone: e.target.value }))}
+  1201→                placeholder="+33 6 12 34 56 78"
+  1202→              />
+  1203→            </div>
+  1204→            <div>
+  1205→              <Label>{t('client.streetField', language)} *</Label>
+  1206→              <Input
+  1207→                value={addressForm.street}
+  1208→                onChange={(e) => setAddressForm((f) => ({ ...f, street: e.target.value }))}
+  1209→              />
+  1210→            </div>
+  1211→            <div className="grid grid-cols-2 gap-4">
+  1212→              <div>
+  1213→                <Label>{t('client.cityField', language)} *</Label>
+  1214→                <Input
+  1215→                  value={addressForm.city}
+  1216→                  onChange={(e) => setAddressForm((f) => ({ ...f, city: e.target.value }))}
+  1217→                />
+  1218→              </div>
+  1219→              <div>
+  1220→                <Label>{t('client.stateField', language)}</Label>
+  1221→                <Input
+  1222→                  value={addressForm.state}
+  1223→                  onChange={(e) => setAddressForm((f) => ({ ...f, state: e.target.value }))}
+  1224→                />
+  1225→              </div>
+  1226→            </div>
+  1227→            <div className="grid grid-cols-2 gap-4">
+  1228→              <div>
+  1229→                <Label>{t('client.zipCodeField', language)} *</Label>
+  1230→                <Input
+  1231→                  value={addressForm.zipCode}
+  1232→                  onChange={(e) => setAddressForm((f) => ({ ...f, zipCode: e.target.value }))}
+  1233→                />
+  1234→              </div>
+  1235→              <div>
+  1236→                <Label>{t('client.countryField', language)}</Label>
+  1237→                <Select
+  1238→                  value={addressForm.country}
+  1239→                  onValueChange={(v) => setAddressForm((f) => ({ ...f, country: v }))}
+  1240→                >
+  1241→                  <SelectTrigger>
+  1242→                    <SelectValue />
+  1243→                  </SelectTrigger>
+  1244→                  <SelectContent>
+  1245→                    <SelectItem value="France">France</SelectItem>
+  1246→                    <SelectItem value="United States">United States</SelectItem>
+  1247→                    <SelectItem value="United Kingdom">United Kingdom</SelectItem>
+  1248→                    <SelectItem value="Germany">Allemagne</SelectItem>
+  1249→                    <SelectItem value="Spain">Espagne</SelectItem>
+  1250→                    <SelectItem value="Italy">Italie</SelectItem>
+  1251→                    <SelectItem value="Canada">Canada</SelectItem>
+  1252→                  </SelectContent>
+  1253→                </Select>
+  1254→              </div>
+  1255→            </div>
+  1256→            <div className="flex items-center gap-2">
+  1257→              <input
+  1258→                type="checkbox"
+  1259→                id="isDefault"
+  1260→                checked={addressForm.isDefault}
+  1261→                onChange={(e) => setAddressForm((f) => ({ ...f, isDefault: e.target.checked }))}
+  1262→                className="rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+  1263→              />
+  1264→              <Label htmlFor="isDefault" className="cursor-pointer">
+  1265→                {t('client.setDefault', language)}
+  1266→              </Label>
+  1267→            </div>
+  1268→          </div>
+  1269→          <DialogFooter>
+  1270→            <Button variant="outline" onClick={() => setAddressDialogOpen(false)}>
+  1271→              {t('common.cancel', language)}
+  1272→            </Button>
+  1273→            <Button
+  1274→              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+  1275→              onClick={saveAddress}
+  1276→              disabled={savingAddress}
+  1277→            >
+  1278→              {savingAddress ? <Loader2 className="size-4 mr-2 animate-spin" /> : null}
+  1279→              {editingAddress
+  1280→                ? t('client.saveChanges', language)
+  1281→                : t('client.addAddress', language)}
+  1282→            </Button>
+  1283→          </DialogFooter>
+  1284→        </DialogContent>
+  1285→      </Dialog>
+  1286→    </div>
+  1287→  );
+  1288→
+  1289→  // ============================================
+  1290→  // PROFILE TAB
+  1291→  // ============================================
+  1292→  const renderProfile = () => (
+  1293→    <div className="space-y-6">
+  1294→      <h2 className="text-2xl font-bold">{t('client.myProfile', language)}</h2>
+  1295→
+  1296→      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  1297→        {/* Profile Card */}
+  1298→        <Card className="lg:col-span-1">
+  1299→          <CardContent className="p-6 flex flex-col items-center text-center">
+  1300→            <Avatar className="size-24 mb-4">
+  1301→              {user?.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
+  1302→              <AvatarFallback className="bg-emerald-100 text-emerald-700 text-2xl font-bold">
+  1303→                {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+  1304→              </AvatarFallback>
+  1305→            </Avatar>
+  1306→            <h3 className="text-lg font-bold">{user?.name}</h3>
+  1307→            <p className="text-sm text-muted-foreground">{user?.email}</p>
+  1308→            <Badge className="mt-2 bg-emerald-100 text-emerald-700 border-emerald-200">
+  1309→              {user?.role || 'CLIENT'}
+  1310→            </Badge>
+  1311→            <div className="w-full mt-4 space-y-2">
+  1312→              <Badge
+  1313→                className={`w-full justify-center ${user?.isActive ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-red-50 text-red-700 border-red-200'}`}
+  1314→              >
+  1315→                {user?.isActive ? t('common.active', language) : t('common.inactive', language)}
+  1316→              </Badge>
+  1317→            </div>
+  1318→          </CardContent>
+  1319→        </Card>
+  1320→
+  1321→        {/* Profile Details */}
+  1322→        <Card className="lg:col-span-2">
+  1323→          <CardHeader>
+  1324→            <CardTitle>{t('client.accountDetails', language)}</CardTitle>
+  1325→          </CardHeader>
+  1326→          <CardContent className="space-y-4">
+  1327→            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1328→              <div>
+  1329→                <Label>{t('client.fullNameField', language)}</Label>
+  1330→                <Input value={user?.name || ''} disabled className="bg-muted" />
+  1331→              </div>
+  1332→              <div>
+  1333→                <Label>{t('client.emailField', language)}</Label>
+  1334→                <Input value={user?.email || ''} disabled className="bg-muted" />
+  1335→              </div>
+  1336→              <div>
+  1337→                <Label>{t('client.roleField', language)}</Label>
+  1338→                <Input value={user?.role || 'CLIENT'} disabled className="bg-muted" />
+  1339→              </div>
+  1340→              <div>
+  1341→                <Label>{t('client.accountStatusField', language)}</Label>
+  1342→                <Input
+  1343→                  value={user?.isActive ? t('common.active', language) : t('common.inactive', language)}
+  1344→                  disabled
+  1345→                  className="bg-muted"
+  1346→                />
+  1347→              </div>
+  1348→            </div>
+  1349→
+  1350→            <Separator className="my-6" />
+  1351→
+  1352→            <CardTitle className="text-base">{t('client.changePassword', language)}</CardTitle>
+  1353→            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1354→              <div>
+  1355→                <Label>{t('client.currentPassword', language)}</Label>
+  1356→                <Input
+  1357→                  type="password"
+  1358→                  placeholder={t('client.passwordPlaceholder', language)}
+  1359→                  value={passwordForm.currentPassword}
+  1360→                  onChange={(e) =>
+  1361→                    setPasswordForm((f) => ({ ...f, currentPassword: e.target.value }))
+  1362→                  }
+  1363→                />
+  1364→              </div>
+  1365→              <div />
+  1366→              <div>
+  1367→                <Label>{t('client.newPassword', language)}</Label>
+  1368→                <Input
+  1369→                  type="password"
+  1370→                  placeholder={t('client.passwordPlaceholder', language)}
+  1371→                  value={passwordForm.newPassword}
+  1372→                  onChange={(e) =>
+  1373→                    setPasswordForm((f) => ({ ...f, newPassword: e.target.value }))
+  1374→                  }
+  1375→                />
+  1376→              </div>
+  1377→              <div>
+  1378→                <Label>{t('client.confirmNewPassword', language)}</Label>
+  1379→                <Input
+  1380→                  type="password"
+  1381→                  placeholder={t('client.confirmPasswordPlaceholder', language)}
+  1382→                  value={passwordForm.confirmPassword}
+  1383→                  onChange={(e) =>
+  1384→                    setPasswordForm((f) => ({ ...f, confirmPassword: e.target.value }))
+  1385→                  }
+  1386→                />
+  1387→              </div>
+  1388→            </div>
+  1389→            <div className="flex gap-2 pt-2">
+  1390→              <Button className="bg-emerald-600 hover:bg-emerald-700 text-white">
+  1391→                {t('client.updatePassword', language)}
+  1392→              </Button>
+  1393→            </div>
+  1394→          </CardContent>
+  1395→        </Card>
+  1396→      </div>
+  1397→    </div>
+  1398→  );
+  1399→
+  1400→  // ============================================
+  1401→  // MAIN LAYOUT
+  1402→  // ============================================
+  1403→  return (
+  1404→    <div className="flex min-h-[calc(100vh-200px)]">
+  1405→      {/* Mobile Overlay */}
+  1406→      {sidebarOpen && (
+  1407→        <div
+  1408→          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+  1409→          onClick={() => setSidebarOpen(false)}
+  1410→        />
+  1411→      )}
+  1412→
+  1413→      {/* Sidebar */}
+  1414→      <aside
+  1415→        className={`fixed lg:static inset-y-0 left-0 z-50 w-72 bg-background border-r transform transition-transform duration-200 lg:transform-none ${
+  1416→          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+  1417→        }`}
+  1418→      >
+  1419→        <div className="flex flex-col h-full">
+  1420→          {/* User Info */}
+  1421→          <div className="p-4 border-b">
+  1422→            <div className="flex items-center gap-3">
+  1423→              <Avatar className="size-10">
+  1424→                {user?.image ? <AvatarImage src={user.image} alt={user.name} /> : null}
+  1425→                <AvatarFallback className="bg-emerald-100 text-emerald-700 text-sm font-bold">
+  1426→                  {user?.name?.charAt(0)?.toUpperCase() || 'U'}
+  1427→                </AvatarFallback>
+  1428→              </Avatar>
+  1429→              <div className="flex-1 min-w-0">
+  1430→                <p className="font-semibold text-sm truncate">{user?.name}</p>
+  1431→                <p className="text-xs text-muted-foreground truncate">{user?.email}</p>
+  1432→              </div>
+  1433→              <Button
+  1434→                variant="ghost"
+  1435→                size="icon"
+  1436→                className="lg:hidden"
+  1437→                onClick={() => setSidebarOpen(false)}
+  1438→              >
+  1439→                <X className="size-4" />
+  1440→              </Button>
+  1441→            </div>
+  1442→          </div>
+  1443→
+  1444→          {/* Navigation */}
+  1445→          <div className="flex-1 p-3 space-y-1">
+  1446→            {navItems.map((item) => (
+  1447→              <button
+  1448→                key={item.key}
+  1449→                onClick={() => {
+  1450→                  setActiveTab(item.key);
+  1451→                  setSidebarOpen(false);
+  1452→                }}
+  1453→                className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+  1454→                  activeTab === item.key
+  1455→                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+  1456→                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+  1457→                }`}
+  1458→              >
+  1459→                {item.icon}
+  1460→                <span>{t(item.labelKey, language)}</span>
+  1461→                {activeTab === item.key && <ChevronRight className="ml-auto size-4" />}
+  1462→              </button>
+  1463→            ))}
+  1464→          </div>
+  1465→
+  1466→          {/* Logout */}
+  1467→          <div className="p-3 border-t">
+  1468→            <Button
+  1469→              variant="ghost"
+  1470→              className="w-full justify-start text-red-600 hover:text-red-700 hover:bg-red-50"
+  1471→              onClick={logout}
+  1472→            >
+  1473→              <LogOut className="size-4 mr-3" />
+  1474→              {t('nav.signOut', language)}
+  1475→            </Button>
+  1476→          </div>
+  1477→        </div>
+  1478→      </aside>
+  1479→
+  1480→      {/* Main Content */}
+  1481→      <main className="flex-1 min-w-0">
+  1482→        {/* Mobile Header */}
+  1483→        <div className="flex items-center gap-3 p-4 border-b lg:hidden">
+  1484→          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
+  1485→            <Menu className="size-5" />
+  1486→          </Button>
+  1487→          <h1 className="font-semibold">{t('client.dashboard', language)}</h1>
+  1488→        </div>
+  1489→
+  1490→        <div className="p-4 lg:p-6">{renderContent()}</div>
+  1491→      </main>
+  1492→    </div>
+  1493→  );
+  1494→}
+  1495→

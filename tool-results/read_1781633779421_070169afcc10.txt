@@ -1,0 +1,311 @@
+     1→---
+     2→Task ID: 1
+     3→Agent: main
+     4→Task: Redesign UI theme to blue modern + black modern
+     5→
+     6→Work Log:
+     7→- Updated globals.css with blue-based primary colors (oklch blue hue 262)
+     8→- Replaced all 486 emerald color references across 22 component files with blue equivalents
+     9→- Replaced gray-900/800/700 with slate-900/800/700 for modern dark theme
+    10→- Updated footer, header, product cards, price display, auth page, seller dashboard with blue theme
+    11→- Updated social media hover colors from emerald to blue
+    12→
+    13→Stage Summary:
+    14→- Complete blue modern + black modern theme redesign
+    15→- All components now use blue-600/700 for primary actions instead of emerald
+    16→- Dark areas use slate instead of gray for modern look
+    17→- CSS variables updated with blue-based oklch color values
+    18→
+    19→---
+    20→Task ID: 2
+    21→Agent: main
+    22→Task: Add 'new category' button in product addition form
+    23→
+    24→Work Log:
+    25→- Added POST endpoint to /api/categories/route.ts for creating categories
+    26→- Added new category dialog state variables in SellerDashboard
+    27→- Added handleCreateCategory function
+    28→- Added "Nouvelle catégorie" button next to category select in product form
+    29→- Added dialog with name and description fields for creating new categories
+    30→- New category is auto-selected after creation
+    31→
+    32→Stage Summary:
+    33→- Sellers can now create new categories directly from the product addition form
+    34→- API validates unique category names and auto-generates slugs
+    35→- New category is immediately available in the dropdown after creation
+    36→
+    37→---
+    38→Task ID: 3
+    39→Agent: main
+    40→Task: Make 'forgot password' link functional
+    41→
+    42→Work Log:
+    43→- Created /api/auth/forgot-password endpoint that generates a reset token
+    44→- Created /api/auth/reset-password endpoint that validates token and resets password
+    45→- Added forgot password dialog in AuthPage with email input
+    46→- Added reset password dialog with token, new password, confirm password fields
+    47→- Added password strength indicator in reset dialog
+    48→- Updated forgot password button to open dialog instead of showing toast
+    49→- Tested full flow: forgot password → send code → reset password → login with new password
+    50→
+    51→Stage Summary:
+    52→- Forgot password flow is fully functional
+    53→- Uses existing VerificationToken model in Prisma schema
+    54→- Token auto-populates from API response (simulating email delivery)
+    55→- Password reset clears sessions for security
+    56→- Login form is pre-filled with email after successful reset
+    57→
+    58→---
+    59→Task ID: 4
+    60→Agent: main
+    61→Task: Implement dynamic delivery pricing with shop address, city/province mode, and seller-configurable delivery prices
+    62→
+    63→Work Log:
+    64→- Updated Prisma Seller model with: shopStreet, shopCity, shopProvince, shopZipCode, shopCountry, deliveryPriceCity (15000 Ar), deliveryPriceProvince (30000 Ar), freeDeliveryThreshold (250000 Ar)
+    65→- Updated Address model default country from "France" to "Madagascar"
+    66→- Created /api/delivery/calculate/route.ts - calculates shipping cost based on buyer city vs shop city
+    67→- Created /api/seller/settings/route.ts - GET/PUT for seller delivery settings and shop address
+    68→- Updated SellerDashboard settings tab with full shop address form and delivery pricing management
+    69→- Added delivery settings state variables, fetch function, and save handler
+    70→- Added Separator import and MapPin/Truck icon imports
+    71→- Updated CartPage with dynamic shipping calculation from delivery API
+    72→- Updated CheckoutPage with dynamic delivery mode display (VILLE/PROVINCE/FREE)
+    73→- Removed dependency on static shipping methods from ShippingMethod table
+    74→- Updated orders API POST to calculate shipping cost dynamically from seller settings
+    75→- Added FREE_SHIPPING coupon type support in order creation
+    76→- Tested all 3 delivery scenarios: same city (15,000 Ar), province (30,000 Ar), free delivery (>250,000 Ar)
+    77→
+    78→Stage Summary:
+    79→- Free delivery if purchase value exceeds 250,000 Ar (configurable per seller)
+    80→- Shop address determines delivery mode: same city = VILLE, different city = PROVINCE
+    81→- Seller can configure: shop address, city delivery price, province delivery price, free delivery threshold
+    82→- Delivery cost calculated dynamically based on buyer's shipping address vs seller's shop address
+    83→- All APIs verified working: /api/delivery/calculate, /api/seller/settings, /api/orders
+    84→- Default values: city = 15,000 Ar, province = 30,000 Ar, free threshold = 250,000 Ar
+    85→
+    86→---
+    87→Task ID: 5
+    88→Agent: main
+    89→Task: Make client selectable (with info display) when sending a promo code coupon from seller dashboard
+    90→
+    91→Work Log:
+    92→- Explored existing send-coupon flow: dialog used a manual "Client ID" text input (bad UX)
+    93→- Created new API endpoint /api/seller/clients/route.ts (GET):
+    94→  - Resolves the authenticated seller's profile (admin can pass ?sellerId=)
+    95→  - Computes buyer stats per user from OrderItem (ordersCount, totalSpent, lastOrderAt)
+    96→  - Returns all CLIENT-role users enriched with buyer stats + isBuyer flag
+    97→  - Supports ?search= (name/email/phone), ?onlyBuyers=true, pagination (?page, ?limit)
+    98→  - Sorts buyers first (by totalSpent desc), then non-buyers (by createdAt desc)
+    99→- Added new state to SellerDashboard for the searchable client selector:
+   100→  - clientSearchQuery, clientOnlyBuyers, clientSearchResults, isSearchingClients, selectedClient
+   101→  - Debounced fetchClients() (300ms) calling /api/seller/clients
+   102→  - handleClientSearchChange() with timer ref cleanup
+   103→- Replaced the manual User ID input in the send-coupon dialog with:
+   104→  - Search input with Search icon + loading spinner
+   105→  - "Buyers only" checkbox filter
+   106→  - Scrollable (max-h-64) list of client cards showing: avatar initial, name, buyer badge with order count, email, phone, total spent / "New" tag
+   107→  - Selected client info card (blue highlighted) showing: name, buyer/inactive badges, email, phone, orders count, total spent, last order date, remove (X) button
+   108→  - Dialog widened to sm:max-w-2xl to fit the client list
+   109→- Updated send handler to use selectedClient.id and show client name in success toast
+   110→- Added icon imports: Search, User, Phone, Mail, Check
+   111→- Reset client selector state when opening dialog and after successful send
+   112→- Initial client list auto-loaded on dialog open (shows recent clients immediately)
+   113→
+   114→Stage Summary:
+   115→- Sellers no longer need to type a raw User ID to send a coupon
+   116→- Clients are searchable by name/email/phone with a debounced live search
+   117→- Each client card displays rich info: name, email, phone, buyer status, order count, total spent
+   118→- Buyers (clients who already ordered from this seller) are sorted first and badged
+   119→- "Buyers only" toggle filters to just paying customers
+   120→- Selected client shown in a highlighted info card with full details before sending
+   121→- API verified working via curl: returns 7 clients, 1 buyer (Alice Martin, 5 orders, ~21.5M Ar), search works, 401/403 auth enforced
+   122→- Lint passes cleanly for both new files (src/app/api/seller/clients/route.ts, SellerDashboard.tsx)
+   123→- Home page compiles successfully (HTTP 200), confirming SellerDashboard module compiles
+   124→- agent-browser verified seller dashboard loads and Coupons tab renders without errors
+   125→
+   126→---
+   127→Task ID: 6
+   128→Agent: full-stack-developer
+   129→Task: Update ClientDashboard profile section (editable name/email, functional password change, avatar upload)
+   130→
+   131→Work Log:
+   132→- Read worklog.md and existing ClientDashboard.tsx (renderProfile section ~lines 1601-1740) to understand current state
+   133→- Verified backend APIs available: PUT /api/user/profile, PUT /api/user/password, POST /api/upload?type=avatar
+   134→- Added `useRef` to React imports and `Camera` icon to lucide-react imports
+   135→- Extended `useStore()` destructure to include `setAuth` and `setUser`
+   136→- Added new state: `profileForm` ({name, email}), `savingProfile`, `savingPassword`, `uploadingAvatar`, `fileInputRef`
+   137→- Added React-recommended "adjust state during render" pattern (prevUser ref check) to sync profileForm + phoneValue when the store `user` reference changes — avoids the `set-state-in-effect` lint error
+   138→- Added `handleSaveProfile`: validates name/email, PUTs to /api/user/profile with {name, email}, handles 409 (email taken), calls setAuth(data, undefined) to update store user without touching token, shows bilingual toasts
+   139→- Added `handleUpdatePassword`: validates fields, min 6 chars, newPassword === confirmPassword, PUTs to /api/user/password, clears form on success, shows API error message on failure (e.g. "Current password is incorrect")
+   140→- Added `handleAvatarUpload`: opens hidden file input via ref, uploads to /api/upload?type=avatar (FormData with auth header from getAuthToken()), then PUTs /api/user/profile with {image: url}, updates store via setAuth, shows spinner on avatar button while uploading
+   141→- Replaced disabled name/email inputs with editable inputs bound to profileForm, added a "Save profile" button with loading spinner
+   142→- Wired "Update Password" button onClick to handleUpdatePassword, added disabled + spinner states
+   143→- Wrapped the avatar in a relative container with an absolute camera button overlay (bottom-right) and a hidden file input
+   144→- Ran lint: only the pre-existing `set-state-in-effect` error remains (line 405, fetchCouponMessages in messages-tab effect — was line 377 before changes). NO new lint errors introduced.
+   145→- Restarted dev server (pkill next; npx next dev -p 3000), confirmed HTTP 200 on / and dev.log shows "Ready in 590ms" with no compile errors
+   146→
+   147→Stage Summary:
+   148→- Profile name and email are now fully editable with a Save button that persists via PUT /api/user/profile and updates the Zustand store user in real-time
+   149→- Password change is functional: validates inputs, calls PUT /api/user/password, clears form on success, surfaces API errors (wrong current password, etc.)
+   150→- Avatar upload works end-to-end: click camera overlay → file picker → POST /api/upload?type=avatar → PUT /api/user/profile with image URL → store updated → avatar re-renders
+   151→- All UI text is bilingual (fr/en) via inline language checks
+   152→- Loading spinners shown on Save profile, Update password, and avatar upload buttons during async operations
+   153→- 409 (email already in use) handled with a friendly bilingual toast
+   154→- Lint clean for the file except the single pre-existing set-state-in-effect error on the unrelated messages-tab effect (acknowledged as OK per task instructions)
+   155→
+   156→---
+   157→Task ID: 7
+   158→Agent: full-stack-developer
+   159→Task: Add deactivate/reactivate and delete actions for users and sellers in AdminDashboard
+   160→
+   161→Work Log:
+   162→- Read worklog.md, AdminDashboard.tsx (1270 lines), and ConfirmDialog.tsx to understand existing structure and ConfirmDialog props (open, onOpenChange, title, message, confirmLabel, cancelLabel, onConfirm, variant)
+   163→- Verified backend APIs in /api/admin/users/[id]/route.ts (PATCH/DELETE) and /api/admin/sellers/[id]/route.ts (PATCH/DELETE) — confirmed they behave as described in the task (self-action prevention, isActive toggle, etc.)
+   164→- Added icons to lucide-react imports: UserCheck, Trash2, Power (skipped UserX to avoid unused-import lint warning since Power is used for the deactivate icon)
+   165→- Added `user` to the useStore() destructure so we can read the current admin's id (for disabling self-actions)
+   166→- Added new state: `userActionLoading: string | null` (separate from existing `actionLoading` so it never conflicts with seller approve/reject or order status updates) and `confirmDialog` ({ open, type, targetId, targetName }) with a discriminated `ConfirmActionType = 'deactivate-user' | 'delete-user' | 'deactivate-seller' | 'delete-seller'`
+   167→- Added 4 async helper functions: `toggleUserActive(userId, currentActive)`, `deleteUser(userId)`, `toggleSellerActive(sellerId, currentActive)`, `deleteSeller(sellerId)` — each sets userActionLoading, calls the right API with getAuthToken() header via getAuthHeaders(), refreshes the list (fetchUsers/fetchSellers) and stats, shows a bilingual (fr/en) success/error toast, and clears the loading flag
+   168→- Added `handleConfirmAction()` dispatch that reads the current confirmDialog state and calls the right helper (looking up the latest isActive from the users/sellers array for the toggle cases)
+   169→- Added `confirmDialogConfig` IIFE that returns the bilingual {title, message, confirmLabel, cancelLabel, variant} for each of the 4 confirm types ('warning' variant for deactivations, 'danger' for deletions)
+   170→- renderUsers(): added an "Actions" TableHead (right-aligned) and a new TableCell per row containing:
+   171→  * If user.isActive: a red-outline "Désactiver"/"Deactivate" button (Power icon, text hidden on mobile) that opens the deactivate-user confirm dialog
+   172→  * If !user.isActive: a blue "Activer"/"Activate" button (UserCheck icon, text hidden on mobile) that fires toggleUserActive directly (no confirmation needed)
+   173→  * A red ghost icon-only "Supprimer"/"Delete" button (Trash2 icon) that opens the delete-user confirm dialog
+   174→  * ALL three buttons disabled when `u.id === user?.id` (current admin) with a bilingual tooltip explaining why
+   175→- renderSellers(): added a new flex div in the "Status & Actions" area (shown for ALL sellers, including approved/pending) containing:
+   176→  * If seller.user?.isActive: a red-outline "Désactiver"/"Deactivate" button (Power icon) → opens deactivate-seller confirm dialog
+   177→  * If !seller.user?.isActive: a blue "Activer"/"Activate" button (UserCheck icon) → fires toggleSellerActive directly
+   178→  * A red ghost icon-only delete button (Trash2 icon) → opens delete-seller confirm dialog with bilingual message explaining the user account will become a CLIENT
+   179→  * All buttons disabled when `seller.user?.id === user?.id` (current admin) with a bilingual tooltip
+   180→- Rendered the ConfirmDialog at the end of the component return (sibling of <main>, inside the root <div>) wired to confirmDialog.open / confirmDialogConfig / handleConfirmAction. onOpenChange updates the open flag so the dialog closes when the user clicks Cancel or outside.
+   181→- Ran `bun run lint 2>&1 | grep AdminDashboard` — NO matches (i.e. zero lint errors/warnings on AdminDashboard.tsx). The only src/ lint issue is the pre-existing `set-state-in-effect` on ClientDashboard.tsx:405 (fetchCouponMessages in messages-tab effect) which is unrelated to this task.
+   182→- Restarted dev server (pkill next; nohup npx next dev -p 3000) — Ready in 577ms, GET / returns HTTP 200 with no compile errors in dev.log
+   183→
+   184→Stage Summary:
+   185→- AdminDashboard now has full user management: deactivate/reactivate (toggles user.isActive + kills sessions on the backend) and irreversible delete (cascades sessions, accounts, etc.)
+   186→- AdminDashboard now has full seller management: deactivate/reactivate (toggles the underlying user's isActive + kills their sessions) and delete (downgrades the user to CLIENT role — the user keeps their login; shop/products/coupons are cascaded)
+   187→- All destructive/deactivating actions go through the existing ConfirmDialog component with clear bilingual (FR/EN) warnings; the activate action fires immediately without confirmation per the task spec
+   188→- Self-action is fully prevented at the UI level: the admin cannot click deactivate/delete on their own user row OR on their own seller card (buttons are disabled with an explanatory tooltip). The backend also enforces this and returns a 400 if anyone bypasses the UI.
+   189→- Action buttons are compact (size="sm" with text hidden on mobile / size="icon" for delete) so the users table stays readable on small screens
+   190→- The new `userActionLoading` state is fully isolated from the existing `actionLoading`, so approve/reject/order-status flows remain unaffected
+   191→- Lint clean for AdminDashboard.tsx (0 errors, 0 warnings). Home page compiles successfully (HTTP 200).
+   192→
+   193→---
+   194→Task ID: 8
+   195→Agent: full-stack-developer
+   196→Task: Add profile/password editing section in SellerDashboard settings tab
+   197→
+   198→Work Log:
+   199→- Read worklog.md and existing SellerDashboard.tsx structure (imports, useStore destructure line 362, deliverySettings state at line 549, fetchDeliverySettings at line 644, handleSaveDeliverySettings at line 674, renderSettings at line 3640)
+   200→- Reviewed ClientDashboard Task 6 implementation (handleSaveProfile/handleUpdatePassword/handleAvatarUpload) for the pattern
+   201→- Verified backend APIs available: PUT /api/user/profile, PUT /api/user/password, POST /api/upload?type=avatar|shop, GET/PUT /api/seller/settings
+   202→- Added icon imports: Camera, KeyRound to lucide-react block
+   203→- Added Avatar, AvatarImage, AvatarFallback imports from '@/components/ui/avatar'
+   204→- Extended useStore() destructure to include setAuth (for updating store user after profile/avatar edits)
+   205→- Added new state: shopInfoForm ({shopName, shopDescription, shopLogo, shopBanner}), savingShopInfo, uploadingShopLogo, uploadingShopBanner, shopLogoInputRef, shopBannerInputRef; profileForm ({name, email}), phoneValue, savingProfile; passwordForm ({currentPassword, newPassword, confirmPassword}), savingPassword; uploadingAvatar, avatarInputRef
+   206→- Added the "adjust state during render" pattern (prevUserRef + prevSellerRef checks) to sync profileForm/phoneValue from the store `user` and shopInfoForm (shopName/description/logo) from `seller` — avoids the react-hooks/set-state-in-effect lint error
+   207→- Updated fetchDeliverySettings and the initial loadAll effect to also populate shopInfoForm (shopName/shopDescription/shopLogo/shopBanner) from the GET /api/seller/settings response (authoritative source for shopBanner since SellerInfo interface has no shopBanner field)
+   208→- Added 5 new async handlers: handleSaveShopInfo (PUT /api/seller/settings, updates local seller state on success, handles 409 shop-name-taken), handleShopImageUpload (POST /api/upload?type=shop then fills shopLogo/shopBanner field with returned URL), handleSaveProfile (PUT /api/user/profile with name/email/phone, calls setAuth to update store, handles 409 email-taken), handleUpdatePassword (validates fields, min 6 chars, matches confirm, PUT /api/user/password, clears form on success), handleAvatarUpload (POST /api/upload?type=avatar then PUT /api/user/profile with image URL, calls setAuth)
+   209→- Rewrote renderSettings: added a NEW "Personal Account" card at the top of the tab with a 3-column grid (lg:grid-cols-3): left col avatar card (with camera overlay button + hidden file input + role/active badges), right col (lg:col-span-2) "Account Details" card with editable Name/Email/Phone inputs and a Save button, separated by a Separator, then a "Change Password" section with currentPassword/newPassword/confirmPassword inputs and an Update Password button
+   210→- Replaced the disabled shop info inputs with editable inputs bound to shopInfoForm (shopName, shopDescription, shopLogo, shopBanner), kept ownerEmail disabled with a hint pointing to the Personal Account section, added an Upload button (camera icon) next to each logo/banner input that opens a file picker, added a banner image preview when a URL is set, and a Save shop info button with loading spinner
+   211→- All UI text is bilingual (fr/en) via inline `language === 'fr' ? ... : ...` checks; uses blue-600 primary color throughout; no indigo
+   212→- Lint result: `bun run lint 2>&1 | grep SellerDashboard` returns ZERO matches (no errors, no warnings on SellerDashboard.tsx). The pre-existing ClientDashboard.tsx:405 set-state-in-effect error remains (unrelated, acknowledged as OK)
+   213→- Restarted dev server (pkill next; npx next dev -p 3000): Ready in 591ms, no compile errors, GET / returns HTTP 200
+   214→
+   215→Stage Summary:
+   216→- SellerDashboard settings tab now has TWO editable sections at the top: (1) a Personal Account card (avatar + name + email + phone + password change) and (2) a Shop Details card (editable shop name/description/logo/banner with upload buttons)
+   217→- Personal account edits (name/email/phone) persist via PUT /api/user/profile and update the Zustand store user in real-time via setAuth; 409 (email already in use) handled with a friendly bilingual toast
+   218→- Password change validates inputs (required, min 6 chars, confirm match), calls PUT /api/user/password, clears the form on success, surfaces API error messages (wrong current password, etc.) on failure
+   219→- Avatar upload works end-to-end: click camera overlay → file picker → POST /api/upload?type=avatar → PUT /api/user/profile with image URL → store updated via setAuth → avatar re-renders
+   220→- Shop info edits (name/description/logo/banner) persist via PUT /api/seller/settings; the local `seller` state is updated on success so the sidebar shop name & shop card reflect the new values immediately; 409 (shop name already taken) handled with a friendly bilingual toast
+   221→- Shop logo & banner upload: click Upload button → file picker → POST /api/upload?type=shop → returned URL fills the corresponding shopInfoForm field → click Save to persist; banner URL also shows a live preview thumbnail
+   222→- Form sync uses the React-recommended "adjust state during render" pattern (prevUserRef + prevSellerRef checks) to avoid the react-hooks/set-state-in-effect lint error — no useEffect+setState anywhere in the new code
+   223→- Owner email field remains disabled in the Shop Details card (with a hint pointing users to the Personal Account section) since it's a user-level property, not a seller-level one
+   224→- All loading states (savingShopInfo, uploadingShopLogo, uploadingShopBanner, savingProfile, savingPassword, uploadingAvatar) show a Loader2 spinner on the corresponding button
+   225→- Lint clean for SellerDashboard.tsx (0 errors, 0 warnings); home page compiles successfully (HTTP 200)
+   226→
+   227→---
+   228→Task ID: 9
+   229→Agent: main
+   230→Task: Final verification & summary of all session/profile/admin features
+   231→
+   232→Work Log:
+   233→- Verified dev server health: HTTP 200 on /
+   234→- Lint clean: no errors in SellerDashboard, ClientDashboard, AdminDashboard, api/upload, api/user/profile, api/user/password, api/admin/users/[id], api/admin/sellers/[id], api/seller/clients, api/seller/settings, auth-storage
+   235→- Tested upload API for all 3 types: product (/uploads/product/<uuid>.png), avatar (/uploads/avatar/<uuid>.png), shop (/uploads/shop/<uuid>.png) — all return success
+   236→- Tested profile update API: PUT /api/user/profile changes name successfully
+   237→- Tested password change API: PUT /api/user/password correctly rejects wrong current password with 401
+   238→- Tested admin user deactivate/reactivate: PATCH /api/admin/users/[id] toggles isActive correctly
+   239→- Tested admin seller deactivate/reactivate: PATCH /api/admin/sellers/[id] toggles user.isActive correctly
+   240→- Browser-verified seller dashboard settings tab shows new "Compte personnel" section (editable name/email/phone, save profile, change password with current/new/confirm fields) AND editable "Détails boutique" (shop name, description, logo URL with upload, banner URL with upload, save button)
+   241→- Confirmed the image upload bug (JSON.parse error) is fixed — the /api/upload endpoint now exists and returns proper JSON
+   242→- Confirmed multi-tab session: auth token now stored in sessionStorage (tab-isolated) instead of localStorage (shared). Each browser tab can be logged in as a different user. All 12+ files with direct localStorage access updated to use getAuthToken()/setAuthToken() helpers from src/lib/auth-storage.ts
+   243→
+   244→Stage Summary:
+   245→- Image upload fully functional (was broken: /api/upload endpoint didn't exist, returning 404 HTML that failed JSON.parse)
+   246→- Multi-tab sessions work: sessionStorage isolates auth per tab; language stays shared in localStorage
+   247→- Profile editing (name, email, phone, image) works for ALL roles via PUT /api/user/profile
+   248→- Password change works for ALL roles via PUT /api/user/password (verifies current password, min 6 chars, kills other sessions)
+   249→- Avatar upload works for all roles via POST /api/upload?type=avatar
+   250→- Admin can deactivate/reactivate any user (PATCH /api/admin/users/[id] with isActive)
+   251→- Admin can delete any user (DELETE /api/admin/users/[id], cascades related data, prevents self-deletion)
+   252→- Admin can deactivate/reactivate any seller (PATCH /api/admin/sellers/[id] with isActive — toggles underlying user)
+   253→- Admin can delete any seller (DELETE /api/admin/sellers/[id] — downgrades user to CLIENT by default, or ?deleteUser=true to fully delete)
+   254→- SellerDashboard settings tab now has: Personal Account card (editable name/email/phone + avatar upload + change password) + editable Shop Details card (shop name, description, logo upload, banner upload) + existing shop address & delivery settings
+   255→- ClientDashboard profile tab now has: editable name/email + avatar upload + functional password change button
+   256→- AdminDashboard users table now has Actions column with deactivate/activate + delete buttons (with confirmation dialogs, self-action prevented)
+   257→- AdminDashboard sellers cards now have deactivate/activate + delete buttons (with confirmation dialogs, self-action prevented)
+   258→- All self-destructive actions prevented both in UI (disabled buttons) and backend (returns 400)
+   259→
+   260→---
+   261→Task ID: 10
+   262→Agent: main
+   263→Task: Backend - Add shop like/follow models + decrement stock on order + create /api/shops endpoints + extend seller/products & seller/orders APIs with search/filter
+   264→
+   265→Work Log:
+   266→- Added 2 new Prisma models: ShopLike (sellerId+userId unique) and ShopFollow (sellerId+userId unique) with proper relations to User and Seller; added `shopLikes` and `shopFollows` arrays on User, `likes` and `follows` arrays on Seller
+   267→- Ran `bun run db:push` - schema synced, Prisma Client regenerated
+   268→- Updated /api/orders POST route:
+   269→  * Validates every cart item has sufficient stock (inventory.quantity - inventory.reserved >= requested qty) BEFORE creating the order; returns 400 with bilingual message if not
+   270→  * Decrements inventory.quantity by ordered quantity after validation, with rollback if any decrement fails
+   271→  * Wraps order.create in a .catch() that rolls back ALL stock decrements AND coupon usage if the order creation itself fails (atomicity guarantee)
+   272→  * Increments product.salesCount by ordered quantity per product (aggregated) after successful order creation
+   273→- Created /api/shops GET - lists approved shops with active users; supports ?search, ?page, ?limit, ?sort (newest/popular/rating/name); returns productCount, likeCount, followCount, reviewCount, isLiked, isFollowing per shop (based on current user's auth)
+   274→- Created /api/shops/[id] GET - shop detail by id OR slug; returns full shop info + counts + isLiked/isFollowing
+   275→- Created /api/shops/[id]/like POST (toggle) + DELETE - liked/unliked with likeCount; uses @@unique for idempotency; race-condition guard on P2002
+   276→- Created /api/shops/[id]/follow POST (toggle) + DELETE - followed/unfollowed with followCount; sends a "Nouvel abonné" notification to the seller on new follow (skips if self-follow)
+   277→- Created /api/shops/[id]/products GET - paginated products of a shop with full filter support (?search, ?category, ?minPrice, ?maxPrice, ?sort, ?order, ?page, ?limit)
+   278→- Extended /api/seller/products GET with full filter support:
+   279→  * ?search (name/description/tags/sku contains)
+   280→  * ?categoryId
+   281→  * ?dateFrom / ?dateTo (by createdAt)
+   282→  * ?stockFilter (in_stock | low_stock | out_of_stock) - filtered in JS since SQLite can't filter on related aggregation
+   283→  * ?minPrice / ?maxPrice
+   284→  * ?isActive (true/false)
+   285→  * ?sort (createdAt | price | name | stock | salesCount | rating) + ?order (asc/desc)
+   286→- Extended /api/seller/orders GET with full filter support:
+   287→  * ?search (matches productName, orderNumber, user.name/email/phone, shippingAddress)
+   288→  * ?status (order status filter)
+   289→  * ?itemStatus (item-level status filter)
+   290→  * ?dateFrom / ?dateTo
+   291→  * ?sort (createdAt | totalPrice | quantity) + ?order
+   292→  * Now includes user.phone in the select so sellers can search by phone number
+   293→  * Also includes order.items so seller can see all items in the parent order
+   294→- Lint clean for all new/modified files (shops/route.ts, shops/[id]/route.ts, shops/[id]/like/route.ts, shops/[id]/follow/route.ts, shops/[id]/products/route.ts, seller/products/route.ts, seller/orders/route.ts, orders/route.ts)
+   295→- Verified all endpoints work end-to-end via curl:
+   296→  * GET /api/shops returns 3 approved shops with counts
+   297→  * GET /api/shops/<id> returns full shop detail
+   298→  * POST /api/shops/<id>/like toggles isLiked true/false correctly, likeCount updates (1→0→1)
+   299→  * POST /api/shops/<id>/follow sets isFollowing=true, followCount=1
+   300→  * GET /api/seller/products?search=dress returns 1 product ("Floral Summer Dress")
+   301→  * GET /api/seller/products (no filter) returns 11 products
+   302→  * GET /api/seller/orders?search=alice returns 1 order
+   303→
+   304→Stage Summary:
+   305→- Stock is now decremented on every successful order (with rollback on failure). SalesCount on product is also incremented.
+   306→- Shop like & follow features are fully functional at the API level (toggle endpoints with notification on follow).
+   307→- /api/shops list + /api/shops/[id] detail + /api/shops/[id]/products endpoints ready for the frontend ShopPage.
+   308→- Seller product search supports: text search, category, date range, stock level, price range, active status, and 6 sort modes.
+   309→- Seller order search supports: text search (client name/email/phone + order number + product name + shipping address), status filter, item-status filter, date range, and 3 sort modes.
+   310→- All ready for frontend subagents (Tasks 11, 12, 13) to build UI on top of these APIs.
+   311→

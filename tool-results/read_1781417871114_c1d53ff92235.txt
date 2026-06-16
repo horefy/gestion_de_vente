@@ -1,0 +1,1258 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import EmptyState from '@/components/shared/EmptyState';
+     7→import {
+     8→  LayoutDashboard,
+     9→  Users,
+    10→  Store,
+    11→  ShoppingBag,
+    12→  Package,
+    13→  ChevronRight,
+    14→  ChevronLeft,
+    15→  Menu,
+    16→  X,
+    17→  DollarSign,
+    18→  TrendingUp,
+    19→  Shield,
+    20→  CheckCircle,
+    21→  XCircle,
+    22→  Loader2,
+    23→  BarChart3,
+    24→  Activity,
+    25→  Eye,
+    26→  Star,
+    27→  Tag,
+    28→  Pencil,
+    29→  Bell,
+    30→  AlertTriangle,
+    31→} from 'lucide-react';
+    32→import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+    33→import { Button } from '@/components/ui/button';
+    34→import { Badge } from '@/components/ui/badge';
+    35→import {
+    36→  Table,
+    37→  TableBody,
+    38→  TableCell,
+    39→  TableHead,
+    40→  TableHeader,
+    41→  TableRow,
+    42→} from '@/components/ui/table';
+    43→import {
+    44→  Dialog,
+    45→  DialogContent,
+    46→  DialogHeader,
+    47→  DialogTitle,
+    48→} from '@/components/ui/dialog';
+    49→import {
+    50→  Select,
+    51→  SelectContent,
+    52→  SelectItem,
+    53→  SelectTrigger,
+    54→  SelectValue,
+    55→} from '@/components/ui/select';
+    56→import {
+    57→  BarChart,
+    58→  Bar,
+    59→  XAxis,
+    60→  YAxis,
+    61→  CartesianGrid,
+    62→  Tooltip,
+    63→  ResponsiveContainer,
+    64→  PieChart,
+    65→  Pie,
+    66→  Cell,
+    67→} from 'recharts';
+    68→
+    69→// ============================================
+    70→// TYPES
+    71→// ============================================
+    72→type AdminTab = 'overview' | 'users' | 'sellers' | 'orders' | 'products' | 'notifications';
+    73→
+    74→interface AdminStats {
+    75→  totalUsers: number;
+    76→  totalSellers: number;
+    77→  totalProducts: number;
+    78→  totalOrders: number;
+    79→  totalRevenue: number;
+    80→  pendingSellers: number;
+    81→  ordersByStatus: Record<string, number>;
+    82→  recentOrders: AdminOrder[];
+    83→  recentUsers: AdminUser[];
+    84→}
+    85→
+    86→interface AdminOrder {
+    87→  id: string;
+    88→  orderNumber: string;
+    89→  status: string;
+    90→  totalAmount: number;
+    91→  createdAt: string;
+    92→  user?: { id: string; name: string; email: string };
+    93→  items?: { id: string; productName: string; quantity: number; totalPrice: number }[];
+    94→  payment?: { status: string; method: string };
+    95→}
+    96→
+    97→interface AdminUser {
+    98→  id: string;
+    99→  name: string;
+   100→  email: string;
+   101→  role: string;
+   102→  image?: string;
+   103→  isActive: boolean;
+   104→  createdAt: string;
+   105→  _count?: { orders: number; reviews: number; seller: number };
+   106→}
+   107→
+   108→interface AdminSeller {
+   109→  id: string;
+   110→  shopName: string;
+   111→  shopSlug: string;
+   112→  shopLogo?: string;
+   113→  shopDescription?: string;
+   114→  commission: number;
+   115→  isApproved: boolean;
+   116→  isFeatured: boolean;
+   117→  rating: number;
+   118→  totalSales: number;
+   119→  createdAt: string;
+   120→  user?: { id: string; name: string; email: string; image?: string; isActive: boolean };
+   121→  _count?: { products: number };
+   122→}
+   123→
+   124→interface AdminProduct {
+   125→  id: string;
+   126→  name: string;
+   127→  slug: string;
+   128→  price: number;
+   129→  comparePrice?: number;
+   130→  images: string;
+   131→  isActive: boolean;
+   132→  rating: number;
+   133→  reviewCount: number;
+   134→  createdAt: string;
+   135→  category?: { id: string; name: string; slug: string };
+   136→  seller?: { id: string; shopName: string };
+   137→}
+   138→
+   139→// ============================================
+   140→// HELPERS
+   141→// ============================================
+   142→function formatCurrency(amount: number, lang: 'fr' | 'en') {
+   143→  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+   144→    minimumFractionDigits: 0,
+   145→    maximumFractionDigits: 0,
+   146→  }).format(amount);
+   147→  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+   148→}
+   149→
+   150→function formatDate(dateStr: string, lang: 'fr' | 'en') {
+   151→  const locale = lang === 'fr' ? 'fr-FR' : 'en-US';
+   152→  return new Date(dateStr).toLocaleDateString(locale, {
+   153→    year: 'numeric',
+   154→    month: 'short',
+   155→    day: 'numeric',
+   156→  });
+   157→}
+   158→
+   159→function getStatusColor(status: string) {
+   160→  switch (status) {
+   161→    case 'PENDING': return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+   162→    case 'CONFIRMED': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+   163→    case 'PROCESSING': return 'bg-purple-100 text-purple-800 border-purple-200';
+   164→    case 'SHIPPED': return 'bg-teal-100 text-teal-800 border-teal-200';
+   165→    case 'DELIVERED': return 'bg-green-100 text-green-800 border-green-200';
+   166→    case 'CANCELLED': return 'bg-red-100 text-red-800 border-red-200';
+   167→    case 'REFUNDED': return 'bg-orange-100 text-orange-800 border-orange-200';
+   168→    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+   169→  }
+   170→}
+   171→
+   172→function getRoleColor(role: string) {
+   173→  switch (role) {
+   174→    case 'ADMIN': return 'bg-red-100 text-red-800 border-red-200';
+   175→    case 'SELLER': return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+   176→    case 'CLIENT': return 'bg-emerald-100 text-emerald-700 border-emerald-200';
+   177→    default: return 'bg-gray-100 text-gray-800 border-gray-200';
+   178→  }
+   179→}
+   180→
+   181→function parseImages(images: string): string[] {
+   182→  try {
+   183→    const parsed = JSON.parse(images);
+   184→    return Array.isArray(parsed) ? parsed : [];
+   185→  } catch {
+   186→    return [];
+   187→  }
+   188→}
+   189→
+   190→const PIE_COLORS = ['#059669', '#0d9488', '#8b5cf6', '#f59e0b', '#ef4444', '#6b7280', '#f97316'];
+   191→
+   192→// ============================================
+   193→// NAV ITEM
+   194→// ============================================
+   195→function NavItem({
+   196→  icon,
+   197→  label,
+   198→  active,
+   199→  onClick,
+   200→  badge,
+   201→}: {
+   202→  icon: React.ReactNode;
+   203→  label: string;
+   204→  active: boolean;
+   205→  onClick: () => void;
+   206→  badge?: number;
+   207→}) {
+   208→  return (
+   209→    <button
+   210→      onClick={onClick}
+   211→      className={`flex items-center gap-3 w-full px-4 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${
+   212→        active
+   213→          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+   214→          : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+   215→      }`}
+   216→    >
+   217→      {icon}
+   218→      <span>{label}</span>
+   219→      {badge != null && badge > 0 && (
+   220→        <Badge className="ml-auto bg-emerald-100 text-emerald-700 border-emerald-200 text-xs px-1.5">{badge}</Badge>
+   221→      )}
+   222→      {active && !badge && <ChevronRight className="ml-auto size-4" />}
+   223→    </button>
+   224→  );
+   225→}
+   226→
+   227→// ============================================
+   228→// STAT CARD
+   229→// ============================================
+   230→function StatCard({
+   231→  icon,
+   232→  label,
+   233→  value,
+   234→  subtitle,
+   235→  color = 'emerald',
+   236→}: {
+   237→  icon: React.ReactNode;
+   238→  label: string;
+   239→  value: string | number;
+   240→  subtitle?: string;
+   241→  color?: string;
+   242→}) {
+   243→  const colorMap: Record<string, string> = {
+   244→    emerald: 'bg-emerald-50 text-emerald-600',
+   245→    teal: 'bg-teal-50 text-teal-600',
+   246→    purple: 'bg-purple-50 text-purple-600',
+   247→    orange: 'bg-orange-50 text-orange-600',
+   248→    green: 'bg-green-50 text-green-600',
+   249→    yellow: 'bg-yellow-50 text-yellow-600',
+   250→    red: 'bg-red-50 text-red-600',
+   251→  };
+   252→  return (
+   253→    <Card className="hover:shadow-md transition-shadow">
+   254→      <CardContent className="p-5">
+   255→        <div className="flex items-center gap-4">
+   256→          <div className={`p-2.5 rounded-xl ${colorMap[color] || colorMap.emerald}`}>
+   257→            {icon}
+   258→          </div>
+   259→          <div className="min-w-0">
+   260→            <p className="text-sm text-muted-foreground truncate">{label}</p>
+   261→            <p className="text-2xl font-bold">{value}</p>
+   262→            {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+   263→          </div>
+   264→        </div>
+   265→      </CardContent>
+   266→    </Card>
+   267→  );
+   268→}
+   269→
+   270→// ============================================
+   271→// MAIN COMPONENT
+   272→// ============================================
+   273→export default function AdminDashboard() {
+   274→  const { navigate, language, notifications, loadNotifications } = useStore();
+   275→  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+   276→
+   277→  // Data states
+   278→  const [stats, setStats] = useState<AdminStats | null>(null);
+   279→  const [users, setUsers] = useState<AdminUser[]>([]);
+   280→  const [sellers, setSellers] = useState<AdminSeller[]>([]);
+   281→  const [orders, setOrders] = useState<AdminOrder[]>([]);
+   282→  const [products, setProducts] = useState<AdminProduct[]>([]);
+   283→  const [loading, setLoading] = useState(true);
+   284→  const [actionLoading, setActionLoading] = useState<string | null>(null);
+   285→
+   286→  // Product detail dialog
+   287→  const [productDetailDialogOpen, setProductDetailDialogOpen] = useState(false);
+   288→  const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(null);
+   289→  const [detailImageIndex, setDetailImageIndex] = useState(0);
+   290→  const [sidebarOpen, setSidebarOpen] = useState(false);
+   291→
+   292→  // Helper to get auth headers
+   293→  const getAuthHeaders = useCallback((contentType = false) => {
+   294→    const token = localStorage.getItem('marketzone_auth_token');
+   295→    const headers: Record<string, string> = {};
+   296→    if (token) headers['x-auth-token'] = token;
+   297→    if (contentType) headers['Content-Type'] = 'application/json';
+   298→    return headers;
+   299→  }, []);
+   300→
+   301→  // Fetch stats
+   302→  const fetchStats = useCallback(async () => {
+   303→    try {
+   304→      const res = await fetch('/api/admin/stats', {
+   305→        credentials: 'include',
+   306→        headers: getAuthHeaders(),
+   307→      });
+   308→      const data = await res.json();
+   309→      if (data.success) setStats(data.data);
+   310→    } catch { /* silent */ }
+   311→  }, [getAuthHeaders]);
+   312→
+   313→  // Fetch users
+   314→  const fetchUsers = useCallback(async () => {
+   315→    try {
+   316→      const res = await fetch('/api/admin/users', {
+   317→        credentials: 'include',
+   318→        headers: getAuthHeaders(),
+   319→      });
+   320→      const data = await res.json();
+   321→      if (data.success) setUsers(data.data?.users || []);
+   322→    } catch { /* silent */ }
+   323→  }, [getAuthHeaders]);
+   324→
+   325→  // Fetch sellers
+   326→  const fetchSellers = useCallback(async () => {
+   327→    try {
+   328→      const res = await fetch('/api/admin/sellers', {
+   329→        credentials: 'include',
+   330→        headers: getAuthHeaders(),
+   331→      });
+   332→      const data = await res.json();
+   333→      if (data.success) setSellers(data.data || []);
+   334→    } catch { /* silent */ }
+   335→  }, [getAuthHeaders]);
+   336→
+   337→  // Fetch orders
+   338→  const fetchOrders = useCallback(async () => {
+   339→    try {
+   340→      const res = await fetch('/api/admin/orders', {
+   341→        credentials: 'include',
+   342→        headers: getAuthHeaders(),
+   343→      });
+   344→      const data = await res.json();
+   345→      if (data.success) setOrders(data.data?.orders || []);
+   346→    } catch { /* silent */ }
+   347→  }, [getAuthHeaders]);
+   348→
+   349→  // Fetch all products
+   350→  const fetchProducts = useCallback(async () => {
+   351→    try {
+   352→      const res = await fetch('/api/products?limit=50&includeInactive=true', { credentials: 'include', headers: authHeaders });
+   353→      const data = await res.json();
+   354→      if (data.success) setProducts(data.data?.products || data.data || []);
+   355→    } catch { /* silent */ }
+   356→  }, []);
+   357→
+   358→  useEffect(() => {
+   359→    let cancelled = false;
+   360→    async function loadAll() {
+   361→      const authHeaders = getAuthHeaders();
+   362→      const [statsRes, usersRes, sellersRes, ordersRes, productsRes] = await Promise.all([
+   363→        fetch('/api/admin/stats', { credentials: 'include', headers: authHeaders }),
+   364→        fetch('/api/admin/users', { credentials: 'include', headers: authHeaders }),
+   365→        fetch('/api/admin/sellers', { credentials: 'include', headers: authHeaders }),
+   366→        fetch('/api/admin/orders', { credentials: 'include', headers: authHeaders }),
+   367→        fetch('/api/products?limit=50&includeInactive=true', { credentials: 'include', headers: authHeaders }),
+   368→      ]);
+   369→      if (cancelled) return;
+   370→      try {
+   371→        const statsData = await statsRes.json();
+   372→        if (statsData.success) setStats(statsData.data);
+   373→      } catch { /* silent */ }
+   374→      try {
+   375→        const usersData = await usersRes.json();
+   376→        if (usersData.success) setUsers(usersData.data?.users || []);
+   377→      } catch { /* silent */ }
+   378→      try {
+   379→        const sellersData = await sellersRes.json();
+   380→        if (sellersData.success) setSellers(sellersData.data || []);
+   381→      } catch { /* silent */ }
+   382→      try {
+   383→        const ordersData = await ordersRes.json();
+   384→        if (ordersData.success) setOrders(ordersData.data?.orders || []);
+   385→      } catch { /* silent */ }
+   386→      try {
+   387→        const productsData = await productsRes.json();
+   388→        if (productsData.success) setProducts(productsData.data?.products || productsData.data || []);
+   389→      } catch { /* silent */ }
+   390→      setLoading(false);
+   391→    }
+   392→    loadAll();
+   393→    return () => { cancelled = true; };
+   394→  }, [getAuthHeaders]);
+   395→
+   396→  // Seller approval
+   397→  const approveSeller = async (sellerId: string, approved: boolean) => {
+   398→    setActionLoading(sellerId);
+   399→    try {
+   400→      const res = await fetch(`/api/admin/sellers/${sellerId}/approve`, {
+   401→        method: 'PUT',
+   402→        headers: getAuthHeaders(true),
+   403→        credentials: 'include',
+   404→        body: JSON.stringify({ approved }),
+   405→      });
+   406→      if (res.ok) {
+   407→        fetchSellers();
+   408→        fetchStats();
+   409→      }
+   410→    } catch { /* silent */ }
+   411→    setActionLoading(null);
+   412→  };
+   413→
+   414→  // Order status update
+   415→  const updateOrderStatus = async (orderId: string, status: string) => {
+   416→    setActionLoading(orderId);
+   417→    try {
+   418→      const res = await fetch(`/api/orders/${orderId}/status`, {
+   419→        method: 'PUT',
+   420→        headers: getAuthHeaders(true),
+   421→        credentials: 'include',
+   422→        body: JSON.stringify({ status }),
+   423→      });
+   424→      if (res.ok) {
+   425→        fetchOrders();
+   426→        fetchStats();
+   427→      }
+   428→    } catch { /* silent */ }
+   429→    setActionLoading(null);
+   430→  };
+   431→
+   432→  // Chart data for orders by status — translate status names
+   433→  const ordersByStatusData = stats?.ordersByStatus
+   434→    ? Object.entries(stats.ordersByStatus).map(([status, count]) => ({
+   435→        name: t(`status.${status}`, language),
+   436→        value: count as number,
+   437→      }))
+   438→    : [];
+   439→
+   440→  // Revenue bar chart data from recent orders (by date)
+   441→  const revenueByDateData = (() => {
+   442→    if (!orders.length) return [];
+   443→    const grouped: Record<string, number> = {};
+   444→    orders.forEach((order) => {
+   445→      const date = formatDate(order.createdAt, language);
+   446→      grouped[date] = (grouped[date] || 0) + order.totalAmount;
+   447→    });
+   448→    return Object.entries(grouped)
+   449→      .map(([date, revenue]) => ({ date, revenue }))
+   450→      .slice(-10);
+   451→  })();
+   452→
+   453→  // Currency formatter bound to current language
+   454→  const fc = (amount: number) => formatCurrency(amount, language);
+   455→  // Date formatter bound to current language
+   456→  const fd = (dateStr: string) => formatDate(dateStr, language);
+   457→
+   458→  // Nav items
+   459→  const navItems: { key: AdminTab; icon: React.ReactNode; label: string; badge?: number }[] = [
+   460→    { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: t('admin.overview', language) },
+   461→    { key: 'users', icon: <Users className="size-4" />, label: t('admin.users', language), badge: stats?.totalUsers },
+   462→    { key: 'sellers', icon: <Store className="size-4" />, label: t('admin.sellers', language), badge: stats?.pendingSellers },
+   463→    { key: 'orders', icon: <ShoppingBag className="size-4" />, label: t('admin.orders', language), badge: stats?.totalOrders },
+   464→    { key: 'products', icon: <Package className="size-4" />, label: t('admin.products', language), badge: stats?.totalProducts },
+   465→    { key: 'notifications', icon: <Bell className="size-4" />, label: t('notif.title', language) },
+   466→  ];
+   467→
+   468→  // ============================================
+   469→  // RENDER CONTENT
+   470→  // ============================================
+   471→  const renderContent = () => {
+   472→    if (loading) {
+   473→      return (
+   474→        <div className="flex items-center justify-center py-32">
+   475→          <Loader2 className="size-8 animate-spin text-emerald-600" />
+   476→        </div>
+   477→      );
+   478→    }
+   479→
+   480→    switch (activeTab) {
+   481→      case 'overview':
+   482→        return renderOverview();
+   483→      case 'users':
+   484→        return renderUsers();
+   485→      case 'sellers':
+   486→        return renderSellers();
+   487→      case 'orders':
+   488→        return renderOrders();
+   489→      case 'products':
+   490→        return renderProducts();
+   491→      case 'notifications':
+   492→        return renderNotifications();
+   493→    }
+   494→  };
+   495→
+   496→  // ============================================
+   497→  // OVERVIEW
+   498→  // ============================================
+   499→  const renderOverview = () => (
+   500→    <div className="space-y-6">
+   501→      {/* Header */}
+   502→      <div>
+   503→        <h2 className="text-2xl font-bold">
+   504→          <Shield className="size-7 inline-block text-emerald-600 mr-2 -mt-1" />
+   505→          {t('admin.dashboard', language)}
+   506→        </h2>
+   507→        <p className="text-muted-foreground mt-1">{t('admin.platformOverview', language)}</p>
+   508→      </div>
+   509→
+   510→      {/* Stats Grid */}
+   511→      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+   512→        <StatCard icon={<Users className="size-5" />} label={t('admin.totalUsers', language)} value={stats?.totalUsers || 0} color="emerald" />
+   513→        <StatCard icon={<Store className="size-5" />} label={t('admin.totalSellers', language)} value={stats?.totalSellers || 0} subtitle={`${stats?.pendingSellers || 0} ${t('admin.pendingCount', language)}`} color="teal" />
+   514→        <StatCard icon={<Package className="size-5" />} label={t('admin.totalProducts', language)} value={stats?.totalProducts || 0} color="purple" />
+   515→        <StatCard icon={<ShoppingBag className="size-5" />} label={t('admin.totalOrders', language)} value={stats?.totalOrders || 0} color="orange" />
+   516→        <StatCard icon={<DollarSign className="size-5" />} label={t('admin.totalRevenue', language)} value={fc(stats?.totalRevenue || 0)} color="green" />
+   517→        <StatCard icon={<TrendingUp className="size-5" />} label={t('admin.commissionEarned', language)} value={fc((stats?.totalRevenue || 0) * 0.1)} subtitle={t('admin.averageCommission', language)} color="yellow" />
+   518→      </div>
+   519→
+   520→      {/* Charts */}
+   521→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+   522→        {/* Revenue Chart */}
+   523→        <Card>
+   524→          <CardHeader className="pb-2">
+   525→            <CardTitle className="text-lg flex items-center gap-2">
+   526→              <BarChart3 className="size-5 text-emerald-600" /> {t('admin.revenueRecent', language)}
+   527→            </CardTitle>
+   528→          </CardHeader>
+   529→          <CardContent>
+   530→            {revenueByDateData.length === 0 ? (
+   531→              <div className="h-64 flex items-center justify-center text-muted-foreground">{t('admin.noDataAvailable', language)}</div>
+   532→            ) : (
+   533→              <div className="h-64">
+   534→                <ResponsiveContainer width="100%" height="100%">
+   535→                  <BarChart data={revenueByDateData} margin={{ top: 5, right: 20, left: 20, bottom: 5 }}>
+   536→                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+   537→                    <XAxis dataKey="date" tick={{ fontSize: 10 }} />
+   538→                    <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => language === 'fr' ? `${v} Ar` : `${v} MGA`} />
+   539→                    <Tooltip formatter={(value: number) => fc(value)} />
+   540→                    <Bar dataKey="revenue" fill="#059669" radius={[4, 4, 0, 0]} />
+   541→                  </BarChart>
+   542→                </ResponsiveContainer>
+   543→              </div>
+   544→            )}
+   545→          </CardContent>
+   546→        </Card>
+   547→
+   548→        {/* Orders by Status Pie */}
+   549→        <Card>
+   550→          <CardHeader className="pb-2">
+   551→            <CardTitle className="text-lg flex items-center gap-2">
+   552→              <Activity className="size-5 text-emerald-600" /> {t('admin.ordersByStatus', language)}
+   553→            </CardTitle>
+   554→          </CardHeader>
+   555→          <CardContent>
+   556→            {ordersByStatusData.length === 0 ? (
+   557→              <div className="h-64 flex items-center justify-center text-muted-foreground">{t('admin.noDataAvailable', language)}</div>
+   558→            ) : (
+   559→              <div className="h-64">
+   560→                <ResponsiveContainer width="100%" height="100%">
+   561→                  <PieChart>
+   562→                    <Pie
+   563→                      data={ordersByStatusData}
+   564→                      cx="50%"
+   565→                      cy="50%"
+   566→                      innerRadius={50}
+   567→                      outerRadius={80}
+   568→                      paddingAngle={3}
+   569→                      dataKey="value"
+   570→                      label={({ name, value }) => `${name}: ${value}`}
+   571→                    >
+   572→                      {ordersByStatusData.map((_entry, index) => (
+   573→                        <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+   574→                      ))}
+   575→                    </Pie>
+   576→                    <Tooltip />
+   577→                  </PieChart>
+   578→                </ResponsiveContainer>
+   579→              </div>
+   580→            )}
+   581→          </CardContent>
+   582→        </Card>
+   583→      </div>
+   584→
+   585→      {/* Recent Activity */}
+   586→      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+   587→        {/* Recent Orders */}
+   588→        <Card>
+   589→          <CardHeader className="pb-3">
+   590→            <div className="flex items-center justify-between">
+   591→              <CardTitle className="text-lg">{t('admin.recentOrders', language)}</CardTitle>
+   592→              <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('orders')}>
+   593→                {t('home.viewAll', language)} <ChevronRight className="size-4 ml-1" />
+   594→              </Button>
+   595→            </div>
+   596→          </CardHeader>
+   597→          <CardContent>
+   598→            {!stats?.recentOrders?.length ? (
+   599→              <p className="text-muted-foreground text-sm text-center py-8">{t('admin.noOrdersYet', language)}</p>
+   600→            ) : (
+   601→              <div className="space-y-3 max-h-80 overflow-y-auto">
+   602→                {stats.recentOrders.slice(0, 5).map((order) => (
+   603→                  <div key={order.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
+   604→                    <div className="p-2 rounded-lg bg-emerald-50 text-emerald-600">
+   605→                      <ShoppingBag className="size-4" />
+   606→                    </div>
+   607→                    <div className="flex-1 min-w-0">
+   608→                      <p className="font-medium text-sm">{order.orderNumber}</p>
+   609→                      <p className="text-xs text-muted-foreground">{order.user?.name || t('admin.unknown', language)}</p>
+   610→                    </div>
+   611→                    <div className="text-right">
+   612→                      <p className="font-semibold text-sm">{fc(order.totalAmount)}</p>
+   613→                      <Badge className={`${getStatusColor(order.status)} border text-xs`}>{t(`status.${order.status}`, language)}</Badge>
+   614→                    </div>
+   615→                  </div>
+   616→                ))}
+   617→              </div>
+   618→            )}
+   619→          </CardContent>
+   620→        </Card>
+   621→
+   622→        {/* Recent Users */}
+   623→        <Card>
+   624→          <CardHeader className="pb-3">
+   625→            <div className="flex items-center justify-between">
+   626→              <CardTitle className="text-lg">{t('admin.recentUsers', language)}</CardTitle>
+   627→              <Button variant="ghost" size="sm" className="text-emerald-600 hover:text-emerald-700" onClick={() => setActiveTab('users')}>
+   628→                {t('home.viewAll', language)} <ChevronRight className="size-4 ml-1" />
+   629→              </Button>
+   630→            </div>
+   631→          </CardHeader>
+   632→          <CardContent>
+   633→            {!stats?.recentUsers?.length ? (
+   634→              <p className="text-muted-foreground text-sm text-center py-8">{t('admin.noUsersYet', language)}</p>
+   635→            ) : (
+   636→              <div className="space-y-3 max-h-80 overflow-y-auto">
+   637→                {stats.recentUsers.map((u) => (
+   638→                  <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors">
+   639→                    <div className="size-9 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700 font-semibold text-sm">
+   640→                      {u.name?.charAt(0)?.toUpperCase() || 'U'}
+   641→                    </div>
+   642→                    <div className="flex-1 min-w-0">
+   643→                      <p className="font-medium text-sm truncate">{u.name}</p>
+   644→                      <p className="text-xs text-muted-foreground truncate">{u.email}</p>
+   645→                    </div>
+   646→                    <div className="flex flex-col items-end gap-1">
+   647→                      <Badge className={`${getRoleColor(u.role)} border text-xs`}>{u.role}</Badge>
+   648→                      <span className="text-xs text-muted-foreground">{fd(u.createdAt)}</span>
+   649→                    </div>
+   650→                  </div>
+   651→                ))}
+   652→              </div>
+   653→            )}
+   654→          </CardContent>
+   655→        </Card>
+   656→      </div>
+   657→    </div>
+   658→  );
+   659→
+   660→  // ============================================
+   661→  // USERS
+   662→  // ============================================
+   663→  const renderUsers = () => (
+   664→    <div className="space-y-6">
+   665→      <div>
+   666→        <h2 className="text-2xl font-bold">{t('admin.users', language)}</h2>
+   667→        <p className="text-muted-foreground">{users.length} {t('admin.registeredUsers', language)}</p>
+   668→      </div>
+   669→
+   670→      {users.length === 0 ? (
+   671→        <EmptyState icon={<Users className="size-16" strokeWidth={1} />} title={t('admin.noUsersFound', language)} description={t('admin.usersAppearHere', language)} />
+   672→      ) : (
+   673→        <Card>
+   674→          <CardContent className="p-0">
+   675→            <div className="overflow-x-auto">
+   676→              <Table>
+   677→                <TableHeader>
+   678→                  <TableRow>
+   679→                    <TableHead>{t('admin.name', language)}</TableHead>
+   680→                    <TableHead>{t('admin.email', language)}</TableHead>
+   681→                    <TableHead>{t('admin.role', language)}</TableHead>
+   682→                    <TableHead>{t('admin.status', language)}</TableHead>
+   683→                    <TableHead>{t('admin.joined', language)}</TableHead>
+   684→                    <TableHead>{t('admin.orders', language)}</TableHead>
+   685→                  </TableRow>
+   686→                </TableHeader>
+   687→                <TableBody>
+   688→                  {users.map((u) => (
+   689→                    <TableRow key={u.id}>
+   690→                      <TableCell>
+   691→                        <div className="flex items-center gap-3">
+   692→                          <div className="size-9 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-700 font-semibold text-sm shrink-0">
+   693→                            {u.name?.charAt(0)?.toUpperCase() || 'U'}
+   694→                          </div>
+   695→                          <span className="font-medium text-sm">{u.name}</span>
+   696→                        </div>
+   697→                      </TableCell>
+   698→                      <TableCell className="text-muted-foreground text-sm">{u.email}</TableCell>
+   699→                      <TableCell>
+   700→                        <Badge className={`${getRoleColor(u.role)} border text-xs`}>{u.role}</Badge>
+   701→                      </TableCell>
+   702→                      <TableCell>
+   703→                        <Badge className={`${u.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-red-100 text-red-700 border-red-200'} border text-xs`}>
+   704→                          {u.isActive ? t('common.active', language) : t('common.inactive', language)}
+   705→                        </Badge>
+   706→                      </TableCell>
+   707→                      <TableCell className="text-muted-foreground text-sm">{fd(u.createdAt)}</TableCell>
+   708→                      <TableCell className="text-sm">{u._count?.orders || 0}</TableCell>
+   709→                    </TableRow>
+   710→                  ))}
+   711→                </TableBody>
+   712→              </Table>
+   713→            </div>
+   714→          </CardContent>
+   715→        </Card>
+   716→      )}
+   717→    </div>
+   718→  );
+   719→
+   720→  // ============================================
+   721→  // SELLERS
+   722→  // ============================================
+   723→  const renderSellers = () => (
+   724→    <div className="space-y-6">
+   725→      <div>
+   726→        <h2 className="text-2xl font-bold">{t('admin.sellers', language)}</h2>
+   727→        <p className="text-muted-foreground">{sellers.length} {t('admin.registeredSellers', language)}</p>
+   728→      </div>
+   729→
+   730→      {sellers.length === 0 ? (
+   731→        <EmptyState icon={<Store className="size-16" strokeWidth={1} />} title={t('admin.noSellersFound', language)} description={t('admin.sellersAppearHere', language)} />
+   732→      ) : (
+   733→        <div className="space-y-4">
+   734→          {sellers.map((seller) => (
+   735→            <Card key={seller.id} className={`overflow-hidden ${!seller.isApproved ? 'border-yellow-200' : ''}`}>
+   736→              <CardContent className="p-5">
+   737→                <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+   738→                  {/* Shop Info */}
+   739→                  <div className="flex items-center gap-3 flex-1 min-w-0">
+   740→                    <div className="size-12 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
+   741→                      {seller.shopLogo ? (
+   742→                        <img src={seller.shopLogo} alt={seller.shopName} className="size-10 rounded-lg object-cover" />
+   743→                      ) : (
+   744→                        <Store className="size-6 text-emerald-600" />
+   745→                      )}
+   746→                    </div>
+   747→                    <div className="min-w-0">
+   748→                      <div className="flex items-center gap-2">
+   749→                        <p className="font-semibold truncate">{seller.shopName}</p>
+   750→                        {seller.isFeatured && (
+   751→                          <Badge className="bg-yellow-100 text-yellow-700 border-yellow-200 text-xs">{t('admin.featured', language)}</Badge>
+   752→                        )}
+   753→                      </div>
+   754→                      <p className="text-sm text-muted-foreground">
+   755→                        {t('admin.owner', language)}: {seller.user?.name || t('admin.unknown', language)} ({seller.user?.email || '—'})
+   756→                      </p>
+   757→                      <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground flex-wrap">
+   758→                        <span>{t('admin.products', language)}: {seller._count?.products || 0}</span>
+   759→                        <span>{t('admin.rating', language)}: ★ {seller.rating?.toFixed(1)}</span>
+   760→                        <span>{t('seller.sales', language)}: {seller.totalSales}</span>
+   761→                        <span>{t('admin.commissionEarned', language).split(' ')[0]}: {seller.commission}%</span>
+   762→                      </div>
+   763→                    </div>
+   764→                  </div>
+   765→
+   766→                  {/* Status & Actions */}
+   767→                  <div className="flex items-center gap-3 shrink-0 flex-wrap">
+   768→                    <Badge className={`${seller.isApproved ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-yellow-100 text-yellow-700 border-yellow-200'} border text-xs`}>
+   769→                      {seller.isApproved ? t('common.approved', language) : t('common.pending', language)}
+   770→                    </Badge>
+   771→
+   772→                    {!seller.isApproved && (
+   773→                      <div className="flex gap-2">
+   774→                        <Button
+   775→                          size="sm"
+   776→                          className="bg-emerald-600 hover:bg-emerald-700 text-white"
+   777→                          disabled={actionLoading === seller.id}
+   778→                          onClick={() => approveSeller(seller.id, true)}
+   779→                        >
+   780→                          {actionLoading === seller.id ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle className="size-4 mr-1" />}
+   781→                          {t('admin.approve', language)}
+   782→                        </Button>
+   783→                        <Button
+   784→                          size="sm"
+   785→                          variant="outline"
+   786→                          className="text-red-600 border-red-200 hover:bg-red-50"
+   787→                          disabled={actionLoading === seller.id}
+   788→                          onClick={() => approveSeller(seller.id, false)}
+   789→                        >
+   790→                          <XCircle className="size-4 mr-1" />
+   791→                          {t('admin.reject', language)}
+   792→                        </Button>
+   793→                      </div>
+   794→                    )}
+   795→
+   796→                    {seller.isApproved && seller.user && !seller.user.isActive && (
+   797→                      <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">{t('admin.userInactive', language)}</Badge>
+   798→                    )}
+   799→                  </div>
+   800→                </div>
+   801→              </CardContent>
+   802→            </Card>
+   803→          ))}
+   804→        </div>
+   805→      )}
+   806→    </div>
+   807→  );
+   808→
+   809→  // ============================================
+   810→  // ORDERS
+   811→  // ============================================
+   812→  const ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+   813→
+   814→  const renderOrders = () => (
+   815→    <div className="space-y-6">
+   816→      <div>
+   817→        <h2 className="text-2xl font-bold">{t('admin.allOrders', language)}</h2>
+   818→        <p className="text-muted-foreground">{orders.length} {t('admin.ordersTotal', language)}</p>
+   819→      </div>
+   820→
+   821→      {orders.length === 0 ? (
+   822→        <EmptyState icon={<ShoppingBag className="size-16" strokeWidth={1} />} title={t('admin.noOrdersFound', language)} description={t('admin.ordersAppearHere', language)} />
+   823→      ) : (
+   824→        <Card>
+   825→          <CardContent className="p-0">
+   826→            <div className="overflow-x-auto">
+   827→              <Table>
+   828→                <TableHeader>
+   829→                  <TableRow>
+   830→                    <TableHead>{t('admin.order', language)}</TableHead>
+   831→                    <TableHead>{t('admin.customer', language)}</TableHead>
+   832→                    <TableHead>{t('admin.items', language)}</TableHead>
+   833→                    <TableHead>{t('admin.total', language)}</TableHead>
+   834→                    <TableHead>{t('admin.payment', language)}</TableHead>
+   835→                    <TableHead>{t('admin.status', language)}</TableHead>
+   836→                    <TableHead>{t('admin.update', language)}</TableHead>
+   837→                  </TableRow>
+   838→                </TableHeader>
+   839→                <TableBody>
+   840→                  {orders.map((order) => (
+   841→                    <TableRow key={order.id}>
+   842→                      <TableCell>
+   843→                        <div>
+   844→                          <p className="font-medium text-sm text-emerald-700">{order.orderNumber}</p>
+   845→                          <p className="text-xs text-muted-foreground">{fd(order.createdAt)}</p>
+   846→                        </div>
+   847→                      </TableCell>
+   848→                      <TableCell>
+   849→                        <p className="text-sm">{order.user?.name || t('admin.unknown', language)}</p>
+   850→                        <p className="text-xs text-muted-foreground">{order.user?.email || '—'}</p>
+   851→                      </TableCell>
+   852→                      <TableCell className="text-sm">{order.items?.length || 0}</TableCell>
+   853→                      <TableCell className="font-medium text-sm">{fc(order.totalAmount)}</TableCell>
+   854→                      <TableCell>
+   855→                        <Badge className={`${getStatusColor(order.payment?.status || 'PENDING')} border text-xs`}>
+   856→                          {t(`status.${order.payment?.status || 'PENDING'}`, language)}
+   857→                        </Badge>
+   858→                      </TableCell>
+   859→                      <TableCell>
+   860→                        <Badge className={`${getStatusColor(order.status)} border text-xs`}>
+   861→                          {t(`status.${order.status}`, language)}
+   862→                        </Badge>
+   863→                      </TableCell>
+   864→                      <TableCell>
+   865→                        <Select
+   866→                          value={order.status}
+   867→                          onValueChange={(value) => updateOrderStatus(order.id, value)}
+   868→                          disabled={actionLoading === order.id}
+   869→                        >
+   870→                          <SelectTrigger className="w-36 h-8 text-xs">
+   871→                            {actionLoading === order.id ? <Loader2 className="size-4 animate-spin" /> : <SelectValue />}
+   872→                          </SelectTrigger>
+   873→                          <SelectContent>
+   874→                            {ORDER_STATUSES.map((s) => (
+   875→                              <SelectItem key={s} value={s}>{t(`status.${s}`, language)}</SelectItem>
+   876→                            ))}
+   877→                          </SelectContent>
+   878→                        </Select>
+   879→                      </TableCell>
+   880→                    </TableRow>
+   881→                  ))}
+   882→                </TableBody>
+   883→              </Table>
+   884→            </div>
+   885→          </CardContent>
+   886→        </Card>
+   887→      )}
+   888→    </div>
+   889→  );
+   890→
+   891→  // ============================================
+   892→  // NOTIFICATIONS
+   893→  // ============================================
+   894→  const renderNotifications = () => {
+   895→    const { unreadCount: storeUnreadCount, markNotificationRead, markAllNotificationsRead, loadNotifications: refreshNotifs } = useStore.getState();
+   896→
+   897→    return (
+   898→      <div className="space-y-6">
+   899→        <div className="flex items-center justify-between">
+   900→          <div>
+   901→            <h2 className="text-2xl font-bold">{t('notif.title', language)}</h2>
+   902→            <p className="text-muted-foreground">
+   903→              {storeUnreadCount} {t('notif.unread', language)}
+   904→            </p>
+   905→          </div>
+   906→          {storeUnreadCount > 0 && (
+   907→            <Button
+   908→              variant="outline"
+   909→              size="sm"
+   910→              className="text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+   911→              onClick={() => markAllNotificationsRead()}
+   912→            >
+   913→              <CheckCircle className="size-4 mr-1" />
+   914→              {t('notif.markAllRead', language)}
+   915→            </Button>
+   916→          )}
+   917→        </div>
+   918→
+   919→        {notifications.length === 0 ? (
+   920→          <EmptyState
+   921→            icon={<Bell className="size-16" strokeWidth={1} />}
+   922→            title={t('notif.noNotifications', language)}
+   923→            description=""
+   924→          />
+   925→        ) : (
+   926→          <div className="space-y-3 max-h-[calc(100vh-350px)] overflow-y-auto pr-1">
+   927→            {notifications.map((notification) => {
+   928→              const notifIcon = (() => {
+   929→                switch (notification.type) {
+   930→                  case 'ORDER': return <Package className="size-5 text-emerald-600" />;
+   931→                  case 'SUCCESS': return <CheckCircle className="size-5 text-green-600" />;
+   932→                  case 'WARNING': return <AlertTriangle className="size-5 text-yellow-600" />;
+   933→                  case 'ERROR': return <XCircle className="size-5 text-red-600" />;
+   934→                  case 'PROMO': return <Tag className="size-5 text-purple-600" />;
+   935→                  default: return <Bell className="size-5 text-gray-600" />;
+   936→                }
+   937→              })();
+   938→
+   939→              return (
+   940→                <Card
+   941→                  key={notification.id}
+   942→                  className={`cursor-pointer hover:shadow-md transition-all ${
+   943→                    !notification.isRead ? 'border-emerald-200 bg-emerald-50/30' : ''
+   944→                  }`}
+   945→                  onClick={async () => {
+   946→                    if (!notification.isRead) {
+   947→                      await markNotificationRead(notification.id);
+   948→                      refreshNotifs();
+   949→                    }
+   950→                  }}
+   951→                >
+   952→                  <CardContent className="p-4">
+   953→                    <div className="flex items-start gap-3">
+   954→                      <div className={`shrink-0 mt-0.5 ${!notification.isRead ? '' : 'opacity-50'}`}>
+   955→                        {notifIcon}
+   956→                      </div>
+   957→                      <div className="flex-1 min-w-0">
+   958→                        <div className="flex items-center gap-2">
+   959→                          <p className={`text-sm ${!notification.isRead ? 'font-semibold' : 'font-medium text-muted-foreground'}`}>
+   960→                            {notification.title}
+   961→                          </p>
+   962→                          {!notification.isRead && (
+   963→                            <div className="size-2 rounded-full bg-emerald-500 shrink-0" />
+   964→                          )}
+   965→                        </div>
+   966→                        <p className="text-sm text-muted-foreground mt-1">
+   967→                          {notification.message}
+   968→                        </p>
+   969→                        <p className="text-xs text-muted-foreground/70 mt-2">
+   970→                          {new Date(notification.createdAt).toLocaleDateString(
+   971→                            language === 'fr' ? 'fr-FR' : 'en-US',
+   972→                            { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }
+   973→                          )}
+   974→                        </p>
+   975→                      </div>
+   976→                    </div>
+   977→                  </CardContent>
+   978→                </Card>
+   979→              );
+   980→            })}
+   981→          </div>
+   982→        )}
+   983→      </div>
+   984→    );
+   985→  };
+   986→
+   987→  // ============================================
+   988→  // PRODUCTS
+   989→  // ============================================
+   990→  const renderProducts = () => (
+   991→    <div className="space-y-6">
+   992→      <div>
+   993→        <h2 className="text-2xl font-bold">{t('admin.allProducts', language)}</h2>
+   994→        <p className="text-muted-foreground">{products.length} {t('admin.productsListed', language)}</p>
+   995→      </div>
+   996→
+   997→      {products.length === 0 ? (
+   998→        <EmptyState icon={<Package className="size-16" strokeWidth={1} />} title={t('admin.noProductsFound', language)} description={t('admin.productsAppearHere', language)} />
+   999→      ) : (
+  1000→        <Card>
+  1001→          <CardContent className="p-0">
+  1002→            <div className="overflow-x-auto">
+  1003→              <Table>
+  1004→                <TableHeader>
+  1005→                  <TableRow>
+  1006→                    <TableHead>{t('admin.product', language)}</TableHead>
+  1007→                    <TableHead>{t('admin.seller', language)}</TableHead>
+  1008→                    <TableHead>{t('admin.category', language)}</TableHead>
+  1009→                    <TableHead>{t('admin.price', language)}</TableHead>
+  1010→                    <TableHead>{t('admin.rating', language)}</TableHead>
+  1011→                    <TableHead>{t('admin.status', language)}</TableHead>
+  1012→                  </TableRow>
+  1013→                </TableHeader>
+  1014→                <TableBody>
+  1015→                  {products.map((product) => {
+  1016→                    const imgs = parseImages(product.images);
+  1017→                    return (
+  1018→                      <TableRow key={product.id} className="cursor-pointer hover:bg-muted/50" onClick={() => { setViewingProduct(product); setDetailImageIndex(0); setProductDetailDialogOpen(true); }}>
+  1019→                        <TableCell>
+  1020→                          <div className="flex items-center gap-3">
+  1021→                            <div className="w-10 h-10 rounded-lg bg-muted overflow-hidden shrink-0">
+  1022→                              {imgs[0] ? <img src={imgs[0]} alt={product.name} className="w-full h-full object-cover" /> : (
+  1023→                                <div className="w-full h-full flex items-center justify-center"><Package className="size-4 text-muted-foreground" /></div>
+  1024→                              )}
+  1025→                            </div>
+  1026→                            <span className="font-medium text-sm truncate max-w-[200px]">{product.name}</span>
+  1027→                          </div>
+  1028→                        </TableCell>
+  1029→                        <TableCell className="text-muted-foreground text-sm">{product.seller?.shopName || '—'}</TableCell>
+  1030→                        <TableCell className="text-muted-foreground text-sm">{product.category?.name || '—'}</TableCell>
+  1031→                        <TableCell>
+  1032→                          <span className="font-medium text-sm">{fc(product.price)}</span>
+  1033→                          {product.comparePrice && product.comparePrice > product.price && (
+  1034→                            <span className="text-xs text-muted-foreground line-through ml-1">{fc(product.comparePrice)}</span>
+  1035→                          )}
+  1036→                        </TableCell>
+  1037→                        <TableCell className="text-sm">
+  1038→                          <span className="text-yellow-500">★</span> {product.rating?.toFixed(1) || '0.0'}
+  1039→                          <span className="text-xs text-muted-foreground ml-1">({product.reviewCount})</span>
+  1040→                        </TableCell>
+  1041→                        <TableCell>
+  1042→                          <Badge className={`${product.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border text-xs`}>
+  1043→                            {product.isActive ? t('common.active', language) : t('common.inactive', language)}
+  1044→                          </Badge>
+  1045→                        </TableCell>
+  1046→                      </TableRow>
+  1047→                    );
+  1048→                  })}
+  1049→                </TableBody>
+  1050→              </Table>
+  1051→            </div>
+  1052→          </CardContent>
+  1053→        </Card>
+  1054→      )}
+  1055→
+  1056→      {/* Product Detail Dialog */}
+  1057→      <Dialog open={productDetailDialogOpen} onOpenChange={setProductDetailDialogOpen}>
+  1058→        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+  1059→          <DialogHeader>
+  1060→            <DialogTitle className="flex items-center gap-2">
+  1061→              <Eye className="size-5 text-emerald-600" />
+  1062→              {t('common.view', language)} — {viewingProduct?.name}
+  1063→            </DialogTitle>
+  1064→          </DialogHeader>
+  1065→          {viewingProduct && (() => {
+  1066→            const imgs = parseImages(viewingProduct.images);
+  1067→            return (
+  1068→              <div className="space-y-6 py-2">
+  1069→                {/* Image Gallery */}
+  1070→                {imgs.length > 0 && (
+  1071→                  <div className="space-y-2">
+  1072→                    <div className="relative w-full aspect-[16/10] rounded-xl overflow-hidden bg-muted">
+  1073→                      <img src={imgs[detailImageIndex]} alt={viewingProduct.name} className="w-full h-full object-cover" />
+  1074→                      {imgs.length > 1 && (
+  1075→                        <>
+  1076→                          <Button
+  1077→                            variant="ghost"
+  1078→                            size="icon"
+  1079→                            className="absolute left-2 top-1/2 -translate-y-1/2 size-8 rounded-full bg-black/40 text-white hover:bg-black/60"
+  1080→                            onClick={() => setDetailImageIndex(i => (i - 1 + imgs.length) % imgs.length)}
+  1081→                          >
+  1082→                            <ChevronLeft className="size-4" />
+  1083→                          </Button>
+  1084→                          <Button
+  1085→                            variant="ghost"
+  1086→                            size="icon"
+  1087→                            className="absolute right-2 top-1/2 -translate-y-1/2 size-8 rounded-full bg-black/40 text-white hover:bg-black/60"
+  1088→                            onClick={() => setDetailImageIndex(i => (i + 1) % imgs.length)}
+  1089→                          >
+  1090→                            <ChevronRight className="size-4" />
+  1091→                          </Button>
+  1092→                        </>
+  1093→                      )}
+  1094→                    </div>
+  1095→                    {imgs.length > 1 && (
+  1096→                      <div className="flex gap-2 overflow-x-auto pb-1">
+  1097→                        {imgs.map((img, idx) => (
+  1098→                          <button
+  1099→                            key={idx}
+  1100→                            onClick={() => setDetailImageIndex(idx)}
+  1101→                            className={`w-16 h-16 rounded-lg overflow-hidden shrink-0 border-2 transition-colors ${idx === detailImageIndex ? 'border-emerald-500' : 'border-transparent'}`}
+  1102→                          >
+  1103→                            <img src={img} alt={`${viewingProduct.name} ${idx + 1}`} className="w-full h-full object-cover" />
+  1104→                          </button>
+  1105→                        ))}
+  1106→                      </div>
+  1107→                    )}
+  1108→                  </div>
+  1109→                )}
+  1110→
+  1111→                {/* Product Info Grid */}
+  1112→                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+  1113→                  {/* Name */}
+  1114→                  <div className="sm:col-span-2">
+  1115→                    <h3 className="text-xl font-bold">{viewingProduct.name}</h3>
+  1116→                    <p className="text-xs text-muted-foreground mt-0.5 font-mono">/{viewingProduct.slug}</p>
+  1117→                  </div>
+  1118→
+  1119→                  {/* Price */}
+  1120→                  <div className="space-y-1">
+  1121→                    <p className="text-sm text-muted-foreground">{t('admin.price', language)}</p>
+  1122→                    <div className="flex items-baseline gap-2">
+  1123→                      <span className="text-2xl font-bold text-emerald-700">{fc(viewingProduct.price)}</span>
+  1124→                      {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
+  1125→                        <span className="text-sm text-muted-foreground line-through">{fc(viewingProduct.comparePrice)}</span>
+  1126→                      )}
+  1127→                    </div>
+  1128→                    {viewingProduct.comparePrice && viewingProduct.comparePrice > viewingProduct.price && (
+  1129→                      <Badge className="bg-red-100 text-red-700 border-red-200 text-xs">
+  1130→                        -{Math.round((1 - viewingProduct.price / viewingProduct.comparePrice) * 100)}%
+  1131→                      </Badge>
+  1132→                    )}
+  1133→                  </div>
+  1134→
+  1135→                  {/* Category */}
+  1136→                  <div className="space-y-1">
+  1137→                    <p className="text-sm text-muted-foreground">{t('admin.category', language)}</p>
+  1138→                    <p className="font-medium">{viewingProduct.category?.name || '—'}</p>
+  1139→                  </div>
+  1140→
+  1141→                  {/* Seller */}
+  1142→                  <div className="space-y-1">
+  1143→                    <p className="text-sm text-muted-foreground">{t('admin.seller', language)}</p>
+  1144→                    <div className="flex items-center gap-2">
+  1145→                      <Store className="size-4 text-emerald-600" />
+  1146→                      <span className="font-medium">{viewingProduct.seller?.shopName || '—'}</span>
+  1147→                    </div>
+  1148→                  </div>
+  1149→
+  1150→                  {/* Rating */}
+  1151→                  <div className="space-y-1">
+  1152→                    <p className="text-sm text-muted-foreground">{t('admin.rating', language)}</p>
+  1153→                    <div className="flex items-center gap-1">
+  1154→                      <Star className="size-5 text-yellow-500 fill-yellow-500" />
+  1155→                      <span className="font-bold">{viewingProduct.rating?.toFixed(1) || '0.0'}</span>
+  1156→                      <span className="text-sm text-muted-foreground">({viewingProduct.reviewCount} {language === 'fr' ? 'avis' : 'reviews'})</span>
+  1157→                    </div>
+  1158→                  </div>
+  1159→
+  1160→                  {/* Status */}
+  1161→                  <div className="space-y-1">
+  1162→                    <p className="text-sm text-muted-foreground">{t('admin.status', language)}</p>
+  1163→                    <Badge className={`${viewingProduct.isActive ? 'bg-emerald-100 text-emerald-700 border-emerald-200' : 'bg-gray-100 text-gray-600 border-gray-200'} border`}>
+  1164→                      {viewingProduct.isActive ? t('common.active', language) : t('common.inactive', language)}
+  1165→                    </Badge>
+  1166→                  </div>
+  1167→
+  1168→                  {/* Created */}
+  1169→                  <div className="space-y-1">
+  1170→                    <p className="text-sm text-muted-foreground">{language === 'fr' ? 'Date de création' : 'Created'}</p>
+  1171→                    <p className="font-medium text-sm">{fd(viewingProduct.createdAt)}</p>
+  1172→                  </div>
+  1173→                </div>
+  1174→              </div>
+  1175→            );
+  1176→          })()}
+  1177→        </DialogContent>
+  1178→      </Dialog>
+  1179→    </div>
+  1180→  );
+  1181→
+  1182→  // ============================================
+  1183→  // RENDER
+  1184→  // ============================================
+  1185→  return (
+  1186→    <div className="flex min-h-[calc(100vh-200px)]">
+  1187→      {/* Mobile overlay */}
+  1188→      {sidebarOpen && (
+  1189→        <div className="fixed inset-0 bg-black/40 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
+  1190→      )}
+  1191→
+  1192→      {/* Sidebar */}
+  1193→      <aside
+  1194→        className={`fixed lg:static inset-y-0 left-0 z-50 w-72 bg-background border-r transform transition-transform duration-200 lg:transform-none ${
+  1195→          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+  1196→        }`}
+  1197→      >
+  1198→        <div className="flex flex-col h-full">
+  1199→          {/* Sidebar Header */}
+  1200→          <div className="p-6 border-b">
+  1201→            <div className="flex items-center justify-between lg:justify-start">
+  1202→              <div className="flex items-center gap-3">
+  1203→                <div className="size-12 rounded-xl bg-emerald-50 flex items-center justify-center">
+  1204→                  <Shield className="size-6 text-emerald-600" />
+  1205→                </div>
+  1206→                <div className="min-w-0">
+  1207→                  <p className="font-semibold">{t('admin.panel', language)}</p>
+  1208→                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs">ADMIN</Badge>
+  1209→                </div>
+  1210→              </div>
+  1211→              <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setSidebarOpen(false)}>
+  1212→                <X className="size-5" />
+  1213→              </Button>
+  1214→            </div>
+  1215→          </div>
+  1216→
+  1217→          {/* Navigation */}
+  1218→          <nav className="flex-1 p-4 space-y-1">
+  1219→            {navItems.map((item) => (
+  1220→              <NavItem
+  1221→                key={item.key}
+  1222→                icon={item.icon}
+  1223→                label={item.label}
+  1224→                active={activeTab === item.key}
+  1225→                onClick={() => { setActiveTab(item.key); setSidebarOpen(false); }}
+  1226→                badge={item.badge}
+  1227→              />
+  1228→            ))}
+  1229→          </nav>
+  1230→
+  1231→          {/* Sidebar Footer */}
+  1232→          <div className="p-4 border-t">
+  1233→            <Button variant="outline" className="w-full text-red-600 border-red-200 hover:bg-red-50" onClick={() => navigate('home')}>
+  1234→              {t('admin.backToStore', language)}
+  1235→            </Button>
+  1236→          </div>
+  1237→        </div>
+  1238→      </aside>
+  1239→
+  1240→      {/* Main Content */}
+  1241→      <main className="flex-1 min-w-0">
+  1242→        {/* Mobile Header */}
+  1243→        <div className="lg:hidden flex items-center gap-3 p-4 border-b bg-background sticky top-0 z-30">
+  1244→          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
+  1245→            <Menu className="size-5" />
+  1246→          </Button>
+  1247→          <h1 className="font-semibold">{t('admin.dashboard', language)}</h1>
+  1248→        </div>
+  1249→
+  1250→        {/* Content */}
+  1251→        <div className="p-4 sm:p-6 lg:p-8 max-w-6xl">
+  1252→          {renderContent()}
+  1253→        </div>
+  1254→      </main>
+  1255→    </div>
+  1256→  );
+  1257→}
+  1258→

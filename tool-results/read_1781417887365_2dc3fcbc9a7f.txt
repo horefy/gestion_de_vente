@@ -1,0 +1,893 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback, useRef } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Card, CardContent } from '@/components/ui/card';
+     8→import { Badge } from '@/components/ui/badge';
+     9→import { Separator } from '@/components/ui/separator';
+    10→import { Slider } from '@/components/ui/slider';
+    11→import { Checkbox } from '@/components/ui/checkbox';
+    12→import { Label } from '@/components/ui/label';
+    13→import {
+    14→  Select,
+    15→  SelectContent,
+    16→  SelectItem,
+    17→  SelectTrigger,
+    18→  SelectValue,
+    19→} from '@/components/ui/select';
+    20→import {
+    21→  Search,
+    22→  SlidersHorizontal,
+    23→  X,
+    24→  LayoutGrid,
+    25→  List,
+    26→  ArrowUpDown,
+    27→  Package,
+    28→  ChevronRight,
+    29→} from 'lucide-react';
+    30→import StarRating from '@/components/shared/StarRating';
+    31→import ProductCard from '@/components/shared/ProductCard';
+    32→import EmptyState from '@/components/shared/EmptyState';
+    33→import { ProductGridSkeleton } from '@/components/shared/LoadingSkeleton';
+    34→
+    35→// ============================================
+    36→// TYPES
+    37→// ============================================
+    38→interface SearchProduct {
+    39→  id: string;
+    40→  name: string;
+    41→  slug: string;
+    42→  price: number;
+    43→  comparePrice?: number | null;
+    44→  images: string;
+    45→  rating: number;
+    46→  reviewCount: number;
+    47→  seller: { id: string; shopName: string; shopLogo?: string | null; rating?: number };
+    48→  category?: { id: string; name: string; slug: string } | null;
+    49→  isActive: boolean;
+    50→}
+    51→
+    52→interface Category {
+    53→  id: string;
+    54→  name: string;
+    55→  slug: string;
+    56→  icon?: string;
+    57→  image?: string;
+    58→  _count?: { products: number };
+    59→}
+    60→
+    61→// Category icon mapping based on category name keywords
+    62→const CATEGORY_ICONS: Record<string, string> = {
+    63→  'electronique': '💻',
+    64→  'electronics': '💻',
+    65→  'mode': '👗',
+    66→  'fashion': '👗',
+    67→  'maison': '🏠',
+    68→  'home': '🏠',
+    69→  'jardin': '🌿',
+    70→  'garden': '🌿',
+    71→  'sport': '⚽',
+    72→  'sports': '⚽',
+    73→  'livre': '📚',
+    74→  'book': '📚',
+    75→  'beaute': '💄',
+    76→  'beauty': '💄',
+    77→  'auto': '🚗',
+    78→  'automotive': '🚗',
+    79→  'jouet': '🧸',
+    80→  'toy': '🧸',
+    81→  'toys': '🧸',
+    82→  'jeux': '🎮',
+    83→  'games': '🎮',
+    84→  'alimentation': '🍎',
+    85→  'food': '🍎',
+    86→  'sante': '🏥',
+    87→  'health': '🏥',
+    88→  'informatique': '🖥️',
+    89→  'computer': '🖥️',
+    90→  'telephone': '📱',
+    91→  'phone': '📱',
+    92→  'mobile': '📱',
+    93→};
+    94→
+    95→function getCategoryIcon(name: string): string {
+    96→  const lower = name.toLowerCase();
+    97→  for (const [keyword, icon] of Object.entries(CATEGORY_ICONS)) {
+    98→    if (lower.includes(keyword)) return icon;
+    99→  }
+   100→  return '📦';
+   101→}
+   102→
+   103→// ============================================
+   104→// CATEGORY CARD COMPONENT
+   105→// ============================================
+   106→function CategoryBrowseCard({
+   107→  category,
+   108→  lang,
+   109→}: {
+   110→  category: Category;
+   111→  lang: string;
+   112→}) {
+   113→  const { navigate } = useStore();
+   114→  const productCount = category._count?.products ?? 0;
+   115→  const icon = category.icon || getCategoryIcon(category.name);
+   116→
+   117→  return (
+   118→    <button
+   119→      onClick={() => navigate('category', { id: category.id, slug: category.slug })}
+   120→      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 cursor-pointer text-center w-full overflow-hidden"
+   121→    >
+   122→      <div className="absolute inset-0 bg-gradient-to-br from-emerald-50/0 to-emerald-100/0 group-hover:from-emerald-50/80 group-hover:to-emerald-100/40 transition-all duration-300" />
+   123→      <div className="relative z-10 flex flex-col items-center gap-3">
+   124→        {category.image ? (
+   125→          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 transition-all duration-200">
+   126→            <img
+   127→              src={category.image}
+   128→              alt={category.name}
+   129→              className="w-full h-full object-cover"
+   130→            />
+   131→          </div>
+   132→        ) : (
+   133→          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-emerald-50 flex items-center justify-center ring-2 ring-emerald-100 group-hover:ring-emerald-200 group-hover:bg-emerald-100 transition-all duration-200">
+   134→            <span className="text-2xl md:text-3xl">{icon}</span>
+   135→          </div>
+   136→        )}
+   137→        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-emerald-700 transition-colors duration-200">
+   138→          {category.name}
+   139→        </h3>
+   140→        <span className="text-xs text-muted-foreground">
+   141→          {productCount} {productCount <= 1 ? t('home.product', lang) : t('home.products', lang)}
+   142→        </span>
+   143→      </div>
+   144→    </button>
+   145→  );
+   146→}
+   147→
+   148→// ============================================
+   149→// FILTER SIDEBAR COMPONENT (declared outside render)
+   150→// ============================================
+   151→interface FilterSidebarProps {
+   152→  hasActiveFilters: boolean;
+   153→  maxPrice: number;
+   154→  priceRange: [number, number];
+   155→  setPriceRange: (range: [number, number]) => void;
+   156→  availableBrands: string[];
+   157→  selectedBrands: string[];
+   158→  handleBrandToggle: (brand: string) => void;
+   159→  selectedRating: number;
+   160→  setSelectedRating: (rating: number) => void;
+   161→  handleClearFilters: () => void;
+   162→}
+   163→
+   164→function FilterSidebarContent({
+   165→  hasActiveFilters,
+   166→  maxPrice,
+   167→  priceRange,
+   168→  setPriceRange,
+   169→  availableBrands,
+   170→  selectedBrands,
+   171→  handleBrandToggle,
+   172→  selectedRating,
+   173→  setSelectedRating,
+   174→  handleClearFilters,
+   175→}: FilterSidebarProps) {
+   176→  const { language } = useStore();
+   177→  const lang = language;
+   178→
+   179→  return (
+   180→    <div className="space-y-6">
+   181→      {/* Clear Filters */}
+   182→      {hasActiveFilters && (
+   183→        <div className="flex items-center justify-between">
+   184→          <span className="text-sm font-semibold text-foreground">{t('category.filtersActive', lang)}</span>
+   185→          <Button
+   186→            variant="ghost"
+   187→            size="sm"
+   188→            className="text-emerald-600 hover:text-emerald-700 h-auto p-0 text-xs"
+   189→            onClick={handleClearFilters}
+   190→          >
+   191→            {t('category.clearAllFilters', lang)}
+   192→          </Button>
+   193→        </div>
+   194→      )}
+   195→
+   196→      {/* Price Range */}
+   197→      <div className="space-y-3">
+   198→        <h3 className="font-semibold text-sm text-foreground">{t('category.priceRange', lang)}</h3>
+   199→        <Slider
+   200→          min={0}
+   201→          max={maxPrice}
+   202→          step={10}
+   203→          value={priceRange}
+   204→          onValueChange={(value) => setPriceRange(value as [number, number])}
+   205→          className="w-full"
+   206→        />
+   207→        <div className="flex items-center justify-between text-sm text-muted-foreground">
+   208→          <span>${priceRange[0]}</span>
+   209→          <span>${priceRange[1]}</span>
+   210→        </div>
+   211→      </div>
+   212→
+   213→      <Separator />
+   214→
+   215→      {/* Brands */}
+   216→      {availableBrands.length > 0 && (
+   217→        <div className="space-y-3">
+   218→          <h3 className="font-semibold text-sm text-foreground">{t('category.brand', lang)}</h3>
+   219→          <div className="space-y-2 max-h-48 overflow-y-auto">
+   220→            {availableBrands.map((brand) => (
+   221→              <div key={brand} className="flex items-center gap-2">
+   222→                <Checkbox
+   223→                  id={`brand-${brand}`}
+   224→                  checked={selectedBrands.includes(brand)}
+   225→                  onCheckedChange={() => handleBrandToggle(brand)}
+   226→                  className="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+   227→                />
+   228→                <Label
+   229→                  htmlFor={`brand-${brand}`}
+   230→                  className="text-sm text-foreground cursor-pointer"
+   231→                >
+   232→                  {brand}
+   233→                </Label>
+   234→              </div>
+   235→            ))}
+   236→          </div>
+   237→        </div>
+   238→      )}
+   239→
+   240→      {availableBrands.length > 0 && <Separator />}
+   241→
+   242→      {/* Rating Filter */}
+   243→      <div className="space-y-3">
+   244→        <h3 className="font-semibold text-sm text-foreground">{t('category.rating', lang)}</h3>
+   245→        <div className="space-y-2">
+   246→          {[4, 3, 2, 1].map((rating) => (
+   247→            <button
+   248→              key={rating}
+   249→              onClick={() => setSelectedRating(selectedRating === rating ? 0 : rating)}
+   250→              className={`flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm transition-all duration-200 ${
+   251→                selectedRating === rating
+   252→                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+   253→                  : 'hover:bg-muted/50 text-foreground'
+   254→              }`}
+   255→            >
+   256→              <StarRating rating={rating} size="sm" />
+   257→              <span className="text-xs text-muted-foreground">{t('category.upTo', lang)}</span>
+   258→            </button>
+   259→          ))}
+   260→        </div>
+   261→      </div>
+   262→    </div>
+   263→  );
+   264→}
+   265→
+   266→// ============================================
+   267→// MAIN COMPONENT
+   268→// ============================================
+   269→export default function SearchPage() {
+   270→  const { pageParams, searchQuery, navigate, setSearchQuery, language } = useStore();
+   271→  const lang = language;
+   272→  const query = pageParams?.q || searchQuery || '';
+   273→
+   274→  // Products
+   275→  const [products, setProducts] = useState<SearchProduct[]>([]);
+   276→  const [isLoading, setIsLoading] = useState(true);
+   277→  const [totalResults, setTotalResults] = useState(0);
+   278→  const [totalPages, setTotalPages] = useState(0);
+   279→  const [currentPage, setCurrentPage] = useState(1);
+   280→
+   281→  // Filters
+   282→  const [sortBy, setSortBy] = useState('relevance');
+   283→  const [priceRange, setPriceRange] = useState<[number, number]>([0, 1000]);
+   284→  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+   285→  const [selectedRating, setSelectedRating] = useState<number>(0);
+   286→  const [showMobileFilters, setShowMobileFilters] = useState(false);
+   287→
+   288→  // View
+   289→  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+   290→
+   291→  // Available filters (from results)
+   292→  const [availableBrands, setAvailableBrands] = useState<string[]>([]);
+   293→  const [maxPrice, setMaxPrice] = useState(1000);
+   294→
+   295→  // Categories for "no query" view
+   296→  const [categories, setCategories] = useState<Category[]>([]);
+   297→  const [categoriesLoading, setCategoriesLoading] = useState(true);
+   298→
+   299→  // Ref to avoid calling setState in effect synchronously
+   300→  const isLoadingRef = useRef(true);
+   301→
+   302→  // Load categories when no query
+   303→  const loadCategories = useCallback(async () => {
+   304→    if (query.trim()) return;
+   305→    try {
+   306→      const r = await fetch('/api/categories');
+   307→      const res = await r.json();
+   308→      if (res.success) {
+   309→        setCategories(res.data);
+   310→      }
+   311→    } catch (err) {
+   312→      console.error(err);
+   313→    }
+   314→    setCategoriesLoading(false);
+   315→  }, [query]);
+   316→
+   317→  useEffect(() => {
+   318→    let cancelled = false;
+   319→
+   320→    async function load() {
+   321→      if (cancelled) return;
+   322→      await loadCategories();
+   323→    }
+   324→
+   325→    load();
+   326→    return () => { cancelled = true; };
+   327→  }, [loadCategories]);
+   328→
+   329→  // ============================================
+   330→  // FETCH PRODUCTS
+   331→  // ============================================
+   332→  const fetchProducts = useCallback(
+   333→    async (page = 1) => {
+   334→      if (!query.trim()) {
+   335→        setProducts([]);
+   336→        setTotalResults(0);
+   337→        setIsLoading(false);
+   338→        isLoadingRef.current = false;
+   339→        return;
+   340→      }
+   341→
+   342→      setIsLoading(true);
+   343→      isLoadingRef.current = true;
+   344→      try {
+   345→        // Build sort params
+   346→        let sortParam = 'createdAt';
+   347→        let orderParam = 'desc';
+   348→        if (sortBy === 'price_low') {
+   349→          sortParam = 'price';
+   350→          orderParam = 'asc';
+   351→        } else if (sortBy === 'price_high') {
+   352→          sortParam = 'price';
+   353→          orderParam = 'desc';
+   354→        } else if (sortBy === 'rating') {
+   355→          sortParam = 'rating';
+   356→          orderParam = 'desc';
+   357→        } else if (sortBy === 'newest') {
+   358→          sortParam = 'createdAt';
+   359→          orderParam = 'desc';
+   360→        }
+   361→
+   362→        const params = new URLSearchParams({
+   363→          search: query,
+   364→          sort: sortParam,
+   365→          order: orderParam,
+   366→          page: String(page),
+   367→          limit: '12',
+   368→        });
+   369→
+   370→        if (priceRange[0] > 0) params.set('minPrice', String(priceRange[0]));
+   371→        if (priceRange[1] < maxPrice) params.set('maxPrice', String(priceRange[1]));
+   372→
+   373→        const res = await fetch(`/api/products?${params.toString()}`);
+   374→        const data = await res.json();
+   375→
+   376→        if (data.success && data.data) {
+   377→          setProducts(data.data.products || []);
+   378→          setTotalResults(data.data.pagination?.total || 0);
+   379→          setTotalPages(data.data.pagination?.totalPages || 0);
+   380→          setCurrentPage(page);
+   381→
+   382→          // Extract brands & max price from results
+   383→          const brands = new Set<string>();
+   384→          let max = 0;
+   385→          (data.data.products || []).forEach((p: SearchProduct) => {
+   386→            if ((p as any).brand?.name) brands.add((p as any).brand.name);
+   387→            if (p.price > max) max = p.price;
+   388→          });
+   389→          setAvailableBrands(Array.from(brands));
+   390→          if (max > maxPrice) setMaxPrice(Math.ceil(max / 100) * 100);
+   391→        } else {
+   392→          setProducts([]);
+   393→          setTotalResults(0);
+   394→        }
+   395→      } catch {
+   396→        setProducts([]);
+   397→        setTotalResults(0);
+   398→      }
+   399→      setIsLoading(false);
+   400→      isLoadingRef.current = false;
+   401→    },
+   402→    [query, sortBy, priceRange, maxPrice]
+   403→  );
+   404→
+   405→  useEffect(() => {
+   406→    let cancelled = false;
+   407→
+   408→    async function load() {
+   409→      if (cancelled) return;
+   410→      await fetchProducts(1);
+   411→    }
+   412→
+   413→    load();
+   414→    return () => { cancelled = true; };
+   415→  }, [fetchProducts]);
+   416→
+   417→  // ============================================
+   418→  // FILTER HANDLERS
+   419→  // ============================================
+   420→  const handleBrandToggle = (brand: string) => {
+   421→    setSelectedBrands((prev) =>
+   422→      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
+   423→    );
+   424→  };
+   425→
+   426→  const handleClearFilters = () => {
+   427→    setSortBy('relevance');
+   428→    setPriceRange([0, maxPrice]);
+   429→    setSelectedBrands([]);
+   430→    setSelectedRating(0);
+   431→  };
+   432→
+   433→  const hasActiveFilters =
+   434→    sortBy !== 'relevance' ||
+   435→    priceRange[0] > 0 ||
+   436→    priceRange[1] < maxPrice ||
+   437→    selectedBrands.length > 0 ||
+   438→    selectedRating > 0;
+   439→
+   440→  // ============================================
+   441→  // RENDER
+   442→  // ============================================
+   443→  return (
+   444→    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+   445→      {/* ========== SEARCH HEADER ========== */}
+   446→      <div className="space-y-4">
+   447→        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+   448→          <div>
+   449→            <h1 className="text-2xl font-bold text-foreground">
+   450→              {query ? (
+   451→                <>
+   452→                  {lang === 'fr' ? 'Résultats pour' : 'Results for'}{' '}
+   453→                  <span className="text-emerald-600">&ldquo;{query}&rdquo;</span>
+   454→                </>
+   455→              ) : (
+   456→                t('search.allCategories', lang)
+   457→              )}
+   458→            </h1>
+   459→            {!isLoading && query && (
+   460→              <p className="text-sm text-muted-foreground mt-1">
+   461→                {totalResults} {lang === 'fr' ? 'résultat' : 'result'}{totalResults !== 1 ? (lang === 'fr' ? 's' : 's') : ''} {lang === 'fr' ? 'trouvé' : 'found'}{totalResults > 1 && lang === 'fr' ? 's' : ''}
+   462→              </p>
+   463→            )}
+   464→            {!query && (
+   465→              <p className="text-sm text-muted-foreground mt-1">
+   466→                {t('search.selectCategory', lang)}
+   467→              </p>
+   468→            )}
+   469→          </div>
+   470→
+   471→          {/* Sort & View Controls — only when there's a query */}
+   472→          {query && (
+   473→            <div className="flex items-center gap-3">
+   474→              <Select value={sortBy} onValueChange={setSortBy}>
+   475→                <SelectTrigger className="w-[180px] h-9 text-sm">
+   476→                  <ArrowUpDown className="size-4 mr-2" />
+   477→                  <SelectValue placeholder={t('category.sort', lang)} />
+   478→                </SelectTrigger>
+   479→                <SelectContent>
+   480→                  <SelectItem value="relevance">{lang === 'fr' ? 'Pertinence' : 'Relevance'}</SelectItem>
+   481→                  <SelectItem value="price_low">{t('category.sortPriceAsc', lang)}</SelectItem>
+   482→                  <SelectItem value="price_high">{t('category.sortPriceDesc', lang)}</SelectItem>
+   483→                  <SelectItem value="rating">{lang === 'fr' ? 'Mieux notés' : 'Highest Rated'}</SelectItem>
+   484→                  <SelectItem value="newest">{t('category.sortNewest', lang)}</SelectItem>
+   485→                </SelectContent>
+   486→              </Select>
+   487→
+   488→              <div className="hidden sm:flex items-center border rounded-lg overflow-hidden">
+   489→                <Button
+   490→                  variant="ghost"
+   491→                  size="icon"
+   492→                  className={`h-9 w-9 rounded-none ${viewMode === 'grid' ? 'bg-emerald-50 text-emerald-600' : ''}`}
+   493→                  onClick={() => setViewMode('grid')}
+   494→                >
+   495→                  <LayoutGrid className="size-4" />
+   496→                </Button>
+   497→                <Button
+   498→                  variant="ghost"
+   499→                  size="icon"
+   500→                  className={`h-9 w-9 rounded-none ${viewMode === 'list' ? 'bg-emerald-50 text-emerald-600' : ''}`}
+   501→                  onClick={() => setViewMode('list')}
+   502→                >
+   503→                  <List className="size-4" />
+   504→                </Button>
+   505→              </div>
+   506→
+   507→              {/* Mobile filter toggle */}
+   508→              <Button
+   509→                variant="outline"
+   510→                size="sm"
+   511→                className="sm:hidden gap-2"
+   512→                onClick={() => setShowMobileFilters(!showMobileFilters)}
+   513→              >
+   514→                <SlidersHorizontal className="size-4" />
+   515→                {t('category.filters', lang)}
+   516→                {hasActiveFilters && (
+   517→                  <Badge className="ml-1 bg-emerald-600 text-white border-0 text-[10px] px-1.5 py-0">
+   518→                    !
+   519→                  </Badge>
+   520→                )}
+   521→              </Button>
+   522→            </div>
+   523→          )}
+   524→        </div>
+   525→
+   526→        {/* Active Filter Tags */}
+   527→        {query && hasActiveFilters && (
+   528→          <div className="flex flex-wrap gap-2">
+   529→            {sortBy !== 'relevance' && (
+   530→              <Badge
+   531→                variant="secondary"
+   532→                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+   533→              >
+   534→                {t('category.sort', lang)}:{' '}
+   535→                {sortBy === 'price_low'
+   536→                  ? t('category.sortPriceAsc', lang)
+   537→                  : sortBy === 'price_high'
+   538→                    ? t('category.sortPriceDesc', lang)
+   539→                    : sortBy === 'rating'
+   540→                      ? (lang === 'fr' ? 'Mieux notés' : 'Highest Rated')
+   541→                      : t('category.sortNewest', lang)}
+   542→                <button onClick={() => setSortBy('relevance')} className="hover:bg-emerald-200 rounded-full p-0.5">
+   543→                  <X className="size-3" />
+   544→                </button>
+   545→              </Badge>
+   546→            )}
+   547→            {(priceRange[0] > 0 || priceRange[1] < maxPrice) && (
+   548→              <Badge
+   549→                variant="secondary"
+   550→                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+   551→              >
+   552→                ${priceRange[0]} - ${priceRange[1]}
+   553→                <button onClick={() => setPriceRange([0, maxPrice])} className="hover:bg-emerald-200 rounded-full p-0.5">
+   554→                  <X className="size-3" />
+   555→                </button>
+   556→              </Badge>
+   557→            )}
+   558→            {selectedBrands.map((brand) => (
+   559→              <Badge
+   560→                key={brand}
+   561→                variant="secondary"
+   562→                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+   563→              >
+   564→                {brand}
+   565→                <button onClick={() => handleBrandToggle(brand)} className="hover:bg-emerald-200 rounded-full p-0.5">
+   566→                  <X className="size-3" />
+   567→                </button>
+   568→              </Badge>
+   569→            ))}
+   570→            {selectedRating > 0 && (
+   571→              <Badge
+   572→                variant="secondary"
+   573→                className="gap-1 bg-emerald-50 text-emerald-700 border-emerald-200 pr-1"
+   574→              >
+   575→                {selectedRating}+ ⭐
+   576→                <button onClick={() => setSelectedRating(0)} className="hover:bg-emerald-200 rounded-full p-0.5">
+   577→                  <X className="size-3" />
+   578→                </button>
+   579→              </Badge>
+   580→            )}
+   581→            <Button
+   582→              variant="ghost"
+   583→              size="sm"
+   584→              className="text-xs text-muted-foreground h-6 hover:text-red-500"
+   585→              onClick={handleClearFilters}
+   586→            >
+   587→              {t('category.clearAllFilters', lang)}
+   588→            </Button>
+   589→          </div>
+   590→        )}
+   591→      </div>
+   592→
+   593→      {/* ========== NO QUERY — SHOW ALL CATEGORIES ========== */}
+   594→      {!query.trim() && (
+   595→        <div>
+   596→          {/* Category Section */}
+   597→          <div className="mb-8">
+   598→            <div className="flex items-center gap-2 mb-6">
+   599→              <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center">
+   600→                <Package className="size-5 text-emerald-600" />
+   601→              </div>
+   602→              <div>
+   603→                <h2 className="text-xl font-bold text-foreground">
+   604→                  {t('search.exploreCategories', lang)}
+   605→                </h2>
+   606→                <p className="text-sm text-muted-foreground">
+   607→                  {t('search.selectCategory', lang)}
+   608→                </p>
+   609→              </div>
+   610→            </div>
+   611→
+   612→            {categoriesLoading ? (
+   613→              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+   614→                {Array.from({ length: 8 }).map((_, i) => (
+   615→                  <div key={i} className="rounded-xl border bg-card overflow-hidden aspect-square flex flex-col items-center justify-center p-6">
+   616→                    <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-muted animate-pulse mb-3" />
+   617→                    <div className="h-4 w-2/3 bg-muted animate-pulse rounded mb-2" />
+   618→                    <div className="h-3 w-1/3 bg-muted animate-pulse rounded" />
+   619→                  </div>
+   620→                ))}
+   621→              </div>
+   622→            ) : categories.length > 0 ? (
+   623→              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+   624→                {categories.map((cat) => (
+   625→                  <CategoryBrowseCard key={cat.id} category={cat} lang={lang} />
+   626→                ))}
+   627→              </div>
+   628→            ) : (
+   629→              <div className="text-center py-12 text-muted-foreground">
+   630→                <Package className="size-12 mx-auto mb-3 opacity-50" />
+   631→                <p>{t('home.noCategories', lang)}</p>
+   632→              </div>
+   633→            )}
+   634→          </div>
+   635→        </div>
+   636→      )}
+   637→
+   638→      {/* ========== SEARCH RESULTS ========== */}
+   639→      {query.trim() && (
+   640→        <div className="flex gap-8">
+   641→          {/* Desktop Filter Sidebar */}
+   642→          <aside className="hidden sm:block w-64 flex-shrink-0">
+   643→            <Card className="sticky top-24">
+   644→              <CardContent className="p-5">
+   645→                <h2 className="font-semibold text-foreground mb-4 flex items-center gap-2">
+   646→                  <SlidersHorizontal className="size-4 text-emerald-600" />
+   647→                  {t('category.filters', lang)}
+   648→                </h2>
+   649→                <FilterSidebarContent
+   650→                  hasActiveFilters={hasActiveFilters}
+   651→                  maxPrice={maxPrice}
+   652→                  priceRange={priceRange}
+   653→                  setPriceRange={setPriceRange}
+   654→                  availableBrands={availableBrands}
+   655→                  selectedBrands={selectedBrands}
+   656→                  handleBrandToggle={handleBrandToggle}
+   657→                  selectedRating={selectedRating}
+   658→                  setSelectedRating={setSelectedRating}
+   659→                  handleClearFilters={handleClearFilters}
+   660→                />
+   661→              </CardContent>
+   662→            </Card>
+   663→          </aside>
+   664→
+   665→          {/* Mobile Filter Drawer */}
+   666→          {showMobileFilters && (
+   667→            <div className="fixed inset-0 z-50 sm:hidden">
+   668→              <div
+   669→                className="absolute inset-0 bg-black/50"
+   670→                onClick={() => setShowMobileFilters(false)}
+   671→              />
+   672→              <div className="absolute right-0 top-0 bottom-0 w-[300px] bg-background shadow-xl overflow-y-auto">
+   673→                <div className="p-4 border-b flex items-center justify-between">
+   674→                  <h2 className="font-semibold text-foreground flex items-center gap-2">
+   675→                    <SlidersHorizontal className="size-4 text-emerald-600" />
+   676→                    {t('category.filters', lang)}
+   677→                  </h2>
+   678→                  <Button
+   679→                    variant="ghost"
+   680→                    size="icon"
+   681→                    onClick={() => setShowMobileFilters(false)}
+   682→                  >
+   683→                    <X className="size-5" />
+   684→                  </Button>
+   685→                </div>
+   686→                <div className="p-5">
+   687→                  <FilterSidebarContent
+   688→                    hasActiveFilters={hasActiveFilters}
+   689→                    maxPrice={maxPrice}
+   690→                    priceRange={priceRange}
+   691→                    setPriceRange={setPriceRange}
+   692→                    availableBrands={availableBrands}
+   693→                    selectedBrands={selectedBrands}
+   694→                    handleBrandToggle={handleBrandToggle}
+   695→                    selectedRating={selectedRating}
+   696→                    setSelectedRating={setSelectedRating}
+   697→                    handleClearFilters={handleClearFilters}
+   698→                  />
+   699→                </div>
+   700→                <div className="p-4 border-t">
+   701→                  <Button
+   702→                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
+   703→                    onClick={() => setShowMobileFilters(false)}
+   704→                  >
+   705→                    {lang === 'fr' ? 'Appliquer les filtres' : 'Apply Filters'}
+   706→                  </Button>
+   707→                </div>
+   708→              </div>
+   709→            </div>
+   710→          )}
+   711→
+   712→          {/* Product Grid */}
+   713→          <div className="flex-1 min-w-0">
+   714→            {isLoading ? (
+   715→              <ProductGridSkeleton count={12} />
+   716→            ) : products.length === 0 ? (
+   717→              <EmptyState
+   718→                icon={<Search className="size-16" strokeWidth={1} />}
+   719→                title={query ? (lang === 'fr' ? `Aucun résultat pour "${query}"` : `No results for "${query}"`) : (lang === 'fr' ? 'Rechercher des produits' : 'Search for products')}
+   720→                description={
+   721→                  query
+   722→                    ? t('search.tryDifferent', lang)
+   723→                    : (lang === 'fr' ? 'Entrez un terme de recherche pour trouver des produits.' : 'Enter a search term to find products.')
+   724→                }
+   725→                actionLabel={query ? t('client.browseProducts', lang) : undefined}
+   726→                onAction={query ? () => navigate('home') : undefined}
+   727→              />
+   728→            ) : (
+   729→              <>
+   730→                {/* Suggestion chips when there are results */}
+   731→                {query && (
+   732→                  <div className="flex flex-wrap gap-2 mb-4">
+   733→                    <span className="text-xs text-muted-foreground self-center">{lang === 'fr' ? 'Essayer :' : 'Try:'}</span>
+   734→                    {[query + (lang === 'fr' ? ' offres' : ' deals'), (lang === 'fr' ? 'meilleur ' : 'best ') + query, query + (lang === 'fr' ? ' moins de 250 000 MGA' : ' under 250,000 MGA')].map(
+   735→                      (suggestion) => (
+   736→                        <button
+   737→                          key={suggestion}
+   738→                          className="px-3 py-1 text-xs rounded-full border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-colors"
+   739→                          onClick={() => {
+   740→                            setSearchQuery(suggestion);
+   741→                            navigate('search', { q: suggestion });
+   742→                          }}
+   743→                        >
+   744→                          {suggestion}
+   745→                        </button>
+   746→                      )
+   747→                    )}
+   748→                  </div>
+   749→                )}
+   750→
+   751→                {viewMode === 'grid' ? (
+   752→                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 gap-4 md:gap-6">
+   753→                    {products.map((product) => (
+   754→                      <ProductCard key={product.id} product={product} />
+   755→                    ))}
+   756→                  </div>
+   757→                ) : (
+   758→                  <div className="space-y-4">
+   759→                    {products.map((product) => {
+   760→                      const images = JSON.parse(product.images || '[]');
+   761→                      const img = images[0] || '/placeholder.png';
+   762→                      const hasDiscount =
+   763→                        product.comparePrice && product.comparePrice > product.price;
+   764→
+   765→                      return (
+   766→                        <Card
+   767→                          key={product.id}
+   768→                          className="overflow-hidden hover:shadow-lg hover:shadow-emerald-100/50 hover:border-emerald-200 transition-all duration-200 cursor-pointer"
+   769→                          onClick={() => navigate('product', { id: product.id })}
+   770→                        >
+   771→                          <div className="flex">
+   772→                            {/* Image */}
+   773→                            <div className="w-32 sm:w-48 flex-shrink-0 bg-muted">
+   774→                              <img
+   775→                                src={img}
+   776→                                alt={product.name}
+   777→                                className="w-full h-full object-cover"
+   778→                                onError={(e) => {
+   779→                                  (e.target as HTMLImageElement).src = '/placeholder.png';
+   780→                                }}
+   781→                              />
+   782→                            </div>
+   783→                            {/* Content */}
+   784→                            <CardContent className="flex-1 p-4 space-y-2">
+   785→                              <p className="text-sm text-emerald-600 font-semibold">
+   786→                                <span className="text-emerald-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
+   787→                                {product.seller.shopName}
+   788→                              </p>
+   789→                              <h3 className="font-semibold text-foreground line-clamp-2 text-sm">
+   790→                                {product.name}
+   791→                              </h3>
+   792→                              {product.category && (
+   793→                                <button
+   794→                                  onClick={(e) => {
+   795→                                    e.stopPropagation();
+   796→                                    navigate('category', { id: product.category!.id, slug: product.category!.slug });
+   797→                                  }}
+   798→                                  className="text-xs text-muted-foreground hover:text-emerald-600 transition-colors"
+   799→                                >
+   800→                                  {product.category.name}
+   801→                                </button>
+   802→                              )}
+   803→                              <StarRating
+   804→                                rating={product.rating}
+   805→                                size="sm"
+   806→                                showCount
+   807→                                count={product.reviewCount}
+   808→                              />
+   809→                              <div className="flex items-center gap-2">
+   810→                                <span className="text-lg font-bold text-emerald-600">
+   811→                                  ${product.price.toFixed(2)}
+   812→                                </span>
+   813→                                {hasDiscount && product.comparePrice && (
+   814→                                  <span className="text-sm text-muted-foreground line-through">
+   815→                                    ${product.comparePrice.toFixed(2)}
+   816→                                  </span>
+   817→                                )}
+   818→                              </div>
+   819→                            </CardContent>
+   820→                          </div>
+   821→                        </Card>
+   822→                      );
+   823→                    })}
+   824→                  </div>
+   825→                )}
+   826→
+   827→                {/* Pagination */}
+   828→                {totalPages > 1 && (
+   829→                  <div className="flex items-center justify-center gap-2 mt-8">
+   830→                    <Button
+   831→                      variant="outline"
+   832→                      size="sm"
+   833→                      disabled={currentPage <= 1}
+   834→                      onClick={() => fetchProducts(currentPage - 1)}
+   835→                      className="hover:border-emerald-300 hover:text-emerald-600"
+   836→                    >
+   837→                      {t('common.previous', lang)}
+   838→                    </Button>
+   839→                    <div className="flex items-center gap-1">
+   840→                      {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+   841→                        const page = i + 1;
+   842→                        return (
+   843→                          <Button
+   844→                            key={page}
+   845→                            variant={currentPage === page ? 'default' : 'outline'}
+   846→                            size="sm"
+   847→                            className={
+   848→                              currentPage === page
+   849→                                ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+   850→                                : 'hover:border-emerald-300 hover:text-emerald-600'
+   851→                            }
+   852→                            onClick={() => fetchProducts(page)}
+   853→                          >
+   854→                            {page}
+   855→                          </Button>
+   856→                        );
+   857→                      })}
+   858→                      {totalPages > 5 && <span className="px-2 text-muted-foreground">...</span>}
+   859→                      {totalPages > 5 && (
+   860→                        <Button
+   861→                          variant={currentPage === totalPages ? 'default' : 'outline'}
+   862→                          size="sm"
+   863→                          className={
+   864→                            currentPage === totalPages
+   865→                              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+   866→                              : 'hover:border-emerald-300 hover:text-emerald-600'
+   867→                          }
+   868→                          onClick={() => fetchProducts(totalPages)}
+   869→                        >
+   870→                          {totalPages}
+   871→                        </Button>
+   872→                      )}
+   873→                    </div>
+   874→                    <Button
+   875→                      variant="outline"
+   876→                      size="sm"
+   877→                      disabled={currentPage >= totalPages}
+   878→                      onClick={() => fetchProducts(currentPage + 1)}
+   879→                      className="hover:border-emerald-300 hover:text-emerald-600"
+   880→                    >
+   881→                      {t('common.next', lang)}
+   882→                    </Button>
+   883→                  </div>
+   884→                )}
+   885→              </>
+   886→            )}
+   887→          </div>
+   888→        </div>
+   889→      )}
+   890→    </div>
+   891→  );
+   892→}
+   893→

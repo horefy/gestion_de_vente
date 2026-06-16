@@ -1,0 +1,961 @@
+     1→'use client';
+     2→
+     3→import React, { useState } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Input } from '@/components/ui/input';
+     8→import { Badge } from '@/components/ui/badge';
+     9→import {
+    10→  DropdownMenu,
+    11→  DropdownMenuContent,
+    12→  DropdownMenuGroup,
+    13→  DropdownMenuItem,
+    14→  DropdownMenuLabel,
+    15→  DropdownMenuSeparator,
+    16→  DropdownMenuTrigger,
+    17→} from '@/components/ui/dropdown-menu';
+    18→import {
+    19→  Popover,
+    20→  PopoverContent,
+    21→  PopoverTrigger,
+    22→} from '@/components/ui/popover';
+    23→import {
+    24→  Search,
+    25→  ShoppingCart,
+    26→  Heart,
+    27→  User,
+    28→  Menu,
+    29→  X,
+    30→  Store,
+    31→  ChevronDown,
+    32→  Package,
+    33→  LayoutDashboard,
+    34→  LogOut,
+    35→  Bell,
+    36→  Phone,
+    37→  Truck,
+    38→  Globe,
+    39→  MapPin,
+    40→  Shield,
+    41→  AlertTriangle,
+    42→  CheckCircle,
+    43→  XCircle,
+    44→  Tag,
+    45→} from 'lucide-react';
+    46→const navCategoryKeys = [
+    47→  { key: 'nav.allCategories', slug: '' },
+    48→  { key: 'cat.electronics', slug: 'electronics' },
+    49→  { key: 'cat.fashion', slug: 'fashion' },
+    50→  { key: 'cat.homeGarden', slug: 'home-garden' },
+    51→  { key: 'cat.sports', slug: 'sports' },
+    52→  { key: 'cat.books', slug: 'books' },
+    53→  { key: 'cat.beauty', slug: 'beauty' },
+    54→];
+    55→
+    56→export default function Header() {
+    57→  const {
+    58→    user,
+    59→    cartCount,
+    60→    navigate,
+    61→    searchQuery,
+    62→    setSearchQuery,
+    63→    setMobileMenuOpen,
+    64→    isMobileMenuOpen,
+    65→    setCartDrawerOpen,
+    66→    unreadCount,
+    67→    notifications,
+    68→    loadNotifications,
+    69→    language,
+    70→    setLanguage,
+    71→  } = useStore();
+    72→
+    73→  const lang = language;
+    74→
+    75→  const [searchCategory, setSearchCategory] = useState('');
+    76→  const [showMobileSearch, setShowMobileSearch] = useState(false);
+    77→  const [notifOpen, setNotifOpen] = useState(false);
+    78→
+    79→  // Role helpers
+    80→  const isSeller = user?.role === 'SELLER';
+    81→  const isAdmin = user?.role === 'ADMIN';
+    82→  const isClient = !user || user.role === 'CLIENT';
+    83→
+    84→  const handleSearch = (e: React.FormEvent) => {
+    85→    e.preventDefault();
+    86→    if (searchQuery.trim()) {
+    87→      navigate('search', { q: searchQuery.trim(), category: searchCategory || undefined });
+    88→    }
+    89→  };
+    90→
+    91→  const handleCategoryNav = (slug: string) => {
+    92→    if (slug) {
+    93→      navigate('category', { slug });
+    94→    } else {
+    95→      navigate('search', { q: '' });
+    96→    }
+    97→    setMobileMenuOpen(false);
+    98→  };
+    99→
+   100→  const getDashboardRoute = () => {
+   101→    if (!user) return 'auth';
+   102→    switch (user.role) {
+   103→      case 'ADMIN':
+   104→        return 'admin-dashboard';
+   105→      case 'SELLER':
+   106→        return 'seller-dashboard';
+   107→      default:
+   108→        return 'client-dashboard';
+   109→    }
+   110→  };
+   111→
+   112→  const getLogoNavigateRoute = () => {
+   113→    if (isSeller) return 'seller-dashboard';
+   114→    if (isAdmin) return 'admin-dashboard';
+   115→    return 'home';
+   116→  };
+   117→
+   118→  const toggleLanguage = () => {
+   119→    setLanguage(lang === 'fr' ? 'en' : 'fr');
+   120→  };
+   121→
+   122→  return (
+   123→    <header className="sticky top-0 z-40 w-full bg-white shadow-sm" suppressHydrationWarning>
+   124→      {/* Top Bar - Hidden on mobile */}
+   125→      <div className="hidden md:block bg-gray-900 text-gray-300 text-xs">
+   126→        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between h-9">
+   127→          {isSeller ? (
+   128→            <div className="flex items-center gap-2">
+   129→              <Store className="size-3.5 text-emerald-400" />
+   130→              <span className="text-white font-medium">{t('topbar.sellerSpace', lang)}</span>
+   131→            </div>
+   132→          ) : isAdmin ? (
+   133→            <div className="flex items-center gap-2">
+   134→              <Shield className="size-3.5 text-red-400" />
+   135→              <span className="text-white font-medium">{t('topbar.adminSpace', lang)}</span>
+   136→            </div>
+   137→          ) : (
+   138→            <>
+   139→              <div className="flex items-center gap-6">
+   140→                <span className="flex items-center gap-1.5">
+   141→                  <Truck className="size-3.5 text-emerald-400" />
+   142→                  {t('topbar.freeShipping', lang)}
+   143→                </span>
+   144→                <span className="flex items-center gap-1.5">
+   145→                  <Phone className="size-3.5 text-emerald-400" />
+   146→                  <span className="text-white">{t('topbar.phone', lang)}</span>
+   147→                </span>
+   148→              </div>
+   149→              <div className="flex items-center gap-6">
+   150→                <button
+   151→                  className="flex items-center gap-1.5 hover:text-white transition-colors"
+   152→                  onClick={() => navigate('orders')}
+   153→                >
+   154→                  <MapPin className="size-3.5" />
+   155→                  {t('nav.trackOrder', lang)}
+   156→                </button>
+   157→                <button
+   158→                  onClick={toggleLanguage}
+   159→                  className="flex items-center gap-1.5 hover:text-white transition-colors"
+   160→                >
+   161→                  <Globe className="size-3.5" />
+   162→                  {lang === 'fr' ? 'Français' : 'English'}
+   163→                  <ChevronDown className="size-3" />
+   164→                </button>
+   165→              </div>
+   166→            </>
+   167→          )}
+   168→          {(isSeller || isAdmin) && (
+   169→            <div className="flex items-center gap-6">
+   170→              <button
+   171→                onClick={toggleLanguage}
+   172→                className="flex items-center gap-1.5 hover:text-white transition-colors"
+   173→              >
+   174→                <Globe className="size-3.5" />
+   175→                {lang === 'fr' ? 'Français' : 'English'}
+   176→                <ChevronDown className="size-3" />
+   177→              </button>
+   178→            </div>
+   179→          )}
+   180→        </div>
+   181→      </div>
+   182→
+   183→      {/* Main Header */}
+   184→      <div className="border-b">
+   185→        <div className="max-w-7xl mx-auto px-4">
+   186→          {/* Desktop Header */}
+   187→          <div className="hidden md:flex items-center gap-6 h-18 py-2">
+   188→            {/* Logo */}
+   189→            <button
+   190→              onClick={() => navigate(getLogoNavigateRoute())}
+   191→              className="flex items-center gap-2 shrink-0"
+   192→            >
+   193→              {isSeller ? (
+   194→                <>
+   195→                  <Store className="size-8 text-emerald-600" />
+   196→                  <span className="text-2xl font-bold">
+   197→                    <span className="text-emerald-600">Market</span>
+   198→                    <span className="text-gray-900">Zone</span>
+   199→                    <span className="text-emerald-600 ml-1">{t('nav.sellerSpace', lang)}</span>
+   200→                  </span>
+   201→                </>
+   202→              ) : isAdmin ? (
+   203→                <>
+   204→                  <Shield className="size-8 text-red-600" />
+   205→                  <span className="text-2xl font-bold">
+   206→                    <span className="text-red-600">Market</span>
+   207→                    <span className="text-gray-900">Zone</span>
+   208→                    <span className="text-red-600 ml-1">{t('nav.adminSpace', lang)}</span>
+   209→                  </span>
+   210→                </>
+   211→              ) : (
+   212→                <>
+   213→                  <Store className="size-8 text-emerald-600" />
+   214→                  <span className="text-2xl font-bold">
+   215→                    <span className="text-emerald-600">Market</span>
+   216→                    <span className="text-gray-900">Zone</span>
+   217→                  </span>
+   218→                </>
+   219→              )}
+   220→            </button>
+   221→
+   222→            {/* Role Badge */}
+   223→            {isSeller && (
+   224→              <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 shrink-0">
+   225→                <Store className="size-3 mr-1" />
+   226→                {t('nav.sellerSpace', lang)}
+   227→              </Badge>
+   228→            )}
+   229→            {isAdmin && (
+   230→              <Badge className="bg-red-100 text-red-700 border-red-200 hover:bg-red-100 shrink-0">
+   231→                <Shield className="size-3 mr-1" />
+   232→                {t('nav.adminSpace', lang)}
+   233→              </Badge>
+   234→            )}
+   235→
+   236→            {/* Search Bar - Only for clients */}
+   237→            {isClient && (
+   238→              <form onSubmit={handleSearch} className="flex-1 flex items-center max-w-2xl">
+   239→                <div className="relative flex w-full">
+   240→                  <DropdownMenu>
+   241→                    <DropdownMenuTrigger asChild>
+   242→                      <button
+   243→                        type="button"
+   244→                        className="flex items-center gap-1 px-3 h-11 bg-gray-100 border border-r-0 border-gray-300 rounded-l-lg text-sm text-gray-600 hover:bg-gray-200 transition-colors shrink-0"
+   245→                      >
+   246→                        {searchCategory
+   247→                          ? navCategoryKeys.find(c => c.slug === searchCategory)
+   248→                            ? t(navCategoryKeys.find(c => c.slug === searchCategory)!.key, lang)
+   249→                            : t('nav.all', lang)
+   250→                          : t('nav.all', lang)}
+   251→                        <ChevronDown className="size-3.5" />
+   252→                      </button>
+   253→                    </DropdownMenuTrigger>
+   254→                    <DropdownMenuContent align="start" className="w-48">
+   255→                      {navCategoryKeys.map((cat) => (
+   256→                        <DropdownMenuItem
+   257→                          key={cat.slug}
+   258→                          onClick={() => setSearchCategory(cat.slug)}
+   259→                        >
+   260→                          {t(cat.key, lang)}
+   261→                        </DropdownMenuItem>
+   262→                      ))}
+   263→                    </DropdownMenuContent>
+   264→                  </DropdownMenu>
+   265→                  <Input
+   266→                    value={searchQuery}
+   267→                    onChange={(e) => setSearchQuery(e.target.value)}
+   268→                    placeholder={t('nav.searchPlaceholder', lang)}
+   269→                    className="h-11 rounded-none border-gray-300 focus-visible:ring-emerald-500 focus-visible:border-emerald-500 text-sm"
+   270→                  />
+   271→                  <Button
+   272→                    type="submit"
+   273→                    className="h-11 px-6 rounded-l-none bg-emerald-600 hover:bg-emerald-700 text-white"
+   274→                  >
+   275→                    <Search className="size-4" />
+   276→                  </Button>
+   277→                </div>
+   278→              </form>
+   279→            )}
+   280→
+   281→            {/* Spacer for seller/admin to push actions right */}
+   282→            {!isClient && <div className="flex-1" />}
+   283→
+   284→            {/* Right Actions */}
+   285→            <div className="flex items-center gap-1 shrink-0">
+   286→              {/* Language Toggle */}
+   287→              <Button
+   288→                variant="ghost"
+   289→                size="sm"
+   290→                onClick={toggleLanguage}
+   291→                className="gap-1 px-2 text-xs font-semibold text-gray-500 hover:text-emerald-600"
+   292→              >
+   293→                <Globe className="size-4" />
+   294→                {lang === 'fr' ? 'FR' : 'EN'}
+   295→              </Button>
+   296→
+   297→              {/* Seller: Direct dashboard link */}
+   298→              {isSeller && (
+   299→                <Button
+   300→                  variant="ghost"
+   301→                  size="sm"
+   302→                  className="gap-1.5 text-emerald-700 hover:bg-emerald-50 font-medium"
+   303→                  onClick={() => navigate('seller-dashboard')}
+   304→                >
+   305→                  <LayoutDashboard className="size-4" />
+   306→                  <span className="hidden lg:inline">{t('nav.sellerDashboard', lang)}</span>
+   307→                </Button>
+   308→              )}
+   309→
+   310→              {/* Admin: Direct dashboard link */}
+   311→              {isAdmin && (
+   312→                <Button
+   313→                  variant="ghost"
+   314→                  size="sm"
+   315→                  className="gap-1.5 text-red-700 hover:bg-red-50 font-medium"
+   316→                  onClick={() => navigate('admin-dashboard')}
+   317→                >
+   318→                  <LayoutDashboard className="size-4" />
+   319→                  <span className="hidden lg:inline">{t('nav.adminPanel', lang)}</span>
+   320→                </Button>
+   321→              )}
+   322→
+   323→              {/* Notifications */}
+   324→              {user && (
+   325→                <Popover open={notifOpen} onOpenChange={(open) => { setNotifOpen(open); if (open) loadNotifications(); }}>
+   326→                  <PopoverTrigger asChild>
+   327→                    <Button
+   328→                      variant="ghost"
+   329→                      size="icon"
+   330→                      className="relative"
+   331→                    >
+   332→                      <Bell className="size-5 text-gray-600" />
+   333→                      {unreadCount > 0 && (
+   334→                        <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-red-500 text-white border-0 animate-pulse">
+   335→                          {unreadCount > 9 ? '9+' : unreadCount}
+   336→                        </Badge>
+   337→                      )}
+   338→                    </Button>
+   339→                  </PopoverTrigger>
+   340→                  <PopoverContent align="end" className="w-80 p-0 max-h-96 overflow-y-auto">
+   341→                    <div className="flex items-center justify-between px-4 py-3 border-b">
+   342→                      <span className="text-sm font-semibold">{t('nav.notifications', lang)}</span>
+   343→                      {unreadCount > 0 && (
+   344→                        <button
+   345→                          className="text-xs text-emerald-600 hover:text-emerald-700 font-medium"
+   346→                          onClick={async () => {
+   347→                            await useStore.getState().markAllNotificationsRead();
+   348→                          }}
+   349→                        >
+   350→                          {t('notif.markAllRead', lang)}
+   351→                        </button>
+   352→                      )}
+   353→                    </div>
+   354→                    {notifications.length === 0 ? (
+   355→                      <div className="p-6 text-center text-sm text-muted-foreground">
+   356→                        <Bell className="size-8 mx-auto mb-2 text-muted-foreground/40" />
+   357→                        {t('notif.noNotifications', lang)}
+   358→                      </div>
+   359→                    ) : (
+   360→                      <div className="divide-y">
+   361→                        {notifications.slice(0, 5).map((notification) => {
+   362→                          const notifIcon = (() => {
+   363→                            switch (notification.type) {
+   364→                              case 'ORDER': return <Package className="size-4 text-emerald-600" />;
+   365→                              case 'SUCCESS': return <CheckCircle className="size-4 text-green-600" />;
+   366→                              case 'WARNING': return <AlertTriangle className="size-4 text-yellow-600" />;
+   367→                              case 'ERROR': return <XCircle className="size-4 text-red-600" />;
+   368→                              case 'PROMO': return <Tag className="size-4 text-purple-600" />;
+   369→                              default: return <Bell className="size-4 text-gray-600" />;
+   370→                            }
+   371→                          })();
+   372→                          return (
+   373→                            <div
+   374→                              key={notification.id}
+   375→                              className={`flex items-start gap-3 px-4 py-3 cursor-pointer hover:bg-muted/50 transition-colors ${
+   376→                                !notification.isRead ? 'bg-emerald-50/50' : ''
+   377→                              }`}
+   378→                              onClick={async () => {
+   379→                                if (!notification.isRead) {
+   380→                                  await useStore.getState().markNotificationRead(notification.id);
+   381→                                }
+   382→                              }}
+   383→                            >
+   384→                              <div className={`mt-0.5 shrink-0 ${!notification.isRead ? '' : 'opacity-50'}`}>
+   385→                                {notifIcon}
+   386→                              </div>
+   387→                              <div className="flex-1 min-w-0">
+   388→                                <p className={`text-sm ${!notification.isRead ? 'font-semibold' : 'font-medium text-muted-foreground'} truncate`}>
+   389→                                  {notification.title}
+   390→                                </p>
+   391→                                <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">
+   392→                                  {notification.message}
+   393→                                </p>
+   394→                                <p className="text-[10px] text-muted-foreground/70 mt-1">
+   395→                                  {new Date(notification.createdAt).toLocaleDateString(lang === 'fr' ? 'fr-FR' : 'en-US', {
+   396→                                    month: 'short',
+   397→                                    day: 'numeric',
+   398→                                    hour: '2-digit',
+   399→                                    minute: '2-digit',
+   400→                                  })}
+   401→                                </p>
+   402→                              </div>
+   403→                              {!notification.isRead && (
+   404→                                <div className="size-2 rounded-full bg-emerald-500 shrink-0 mt-2" />
+   405→                              )}
+   406→                            </div>
+   407→                          );
+   408→                        })}
+   409→                      </div>
+   410→                    )}
+   411→                    <div className="border-t">
+   412→                      <button
+   413→                        className="w-full py-2.5 text-center text-sm text-emerald-600 font-medium hover:bg-emerald-50 transition-colors"
+   414→                        onClick={() => { setNotifOpen(false); navigate(getDashboardRoute(), { tab: 'notifications' }); }}
+   415→                      >
+   416→                        {t('nav.viewAllNotifications', lang)}
+   417→                      </button>
+   418→                    </div>
+   419→                  </PopoverContent>
+   420→                </Popover>
+   421→              )}
+   422→
+   423→              {/* User Account Dropdown */}
+   424→              <DropdownMenu>
+   425→                <DropdownMenuTrigger asChild>
+   426→                  <Button variant="ghost" className="gap-2 px-3 h-auto py-2">
+   427→                    <div className={`size-8 rounded-full flex items-center justify-center ${isAdmin ? 'bg-red-100' : 'bg-emerald-100'}`}>
+   428→                      {isAdmin ? (
+   429→                        <Shield className="size-4 text-red-700" />
+   430→                      ) : (
+   431→                        <User className="size-4 text-emerald-700" />
+   432→                      )}
+   433→                    </div>
+   434→                    <div className="text-left hidden lg:block">
+   435→                      <p className="text-xs text-gray-500 leading-tight">
+   436→                        {user ? t('nav.hello', lang) : t('nav.signIn', lang)}
+   437→                      </p>
+   438→                      <p className="text-sm font-semibold text-gray-800 leading-tight flex items-center gap-0.5">
+   439→                        {user ? user.name.split(' ')[0] : t('nav.accountLabel', lang)}
+   440→                        <ChevronDown className="size-3" />
+   441→                      </p>
+   442→                    </div>
+   443→                  </Button>
+   444→                </DropdownMenuTrigger>
+   445→                <DropdownMenuContent align="end" className="w-56">
+   446→                  {user ? (
+   447→                    <>
+   448→                      <DropdownMenuLabel>
+   449→                        <div>
+   450→                          <p className="font-medium">{user.name}</p>
+   451→                          <p className="text-xs text-muted-foreground">{user.email}</p>
+   452→                        </div>
+   453→                      </DropdownMenuLabel>
+   454→                      <DropdownMenuSeparator />
+   455→                      {isSeller && (
+   456→                        <DropdownMenuGroup>
+   457→                          <DropdownMenuItem onClick={() => navigate('seller-dashboard')}>
+   458→                            <LayoutDashboard className="size-4" />
+   459→                            {t('nav.sellerDashboard', lang)}
+   460→                          </DropdownMenuItem>
+   461→                          <DropdownMenuItem onClick={() => navigate('seller-dashboard', { tab: 'products' })}>
+   462→                            <Package className="size-4" />
+   463→                            {t('nav.sellerProducts', lang)}
+   464→                          </DropdownMenuItem>
+   465→                          <DropdownMenuItem onClick={() => navigate('seller-dashboard', { tab: 'orders' })}>
+   466→                            <Store className="size-4" />
+   467→                            {t('nav.sellerOrders', lang)}
+   468→                          </DropdownMenuItem>
+   469→                        </DropdownMenuGroup>
+   470→                      )}
+   471→                      {isAdmin && (
+   472→                        <DropdownMenuGroup>
+   473→                          <DropdownMenuItem onClick={() => navigate('admin-dashboard')}>
+   474→                            <LayoutDashboard className="size-4" />
+   475→                            {t('nav.adminPanel', lang)}
+   476→                          </DropdownMenuItem>
+   477→                          <DropdownMenuItem onClick={() => navigate('admin-dashboard', { tab: 'users' })}>
+   478→                            <User className="size-4" />
+   479→                            {t('nav.manageUsers', lang)}
+   480→                          </DropdownMenuItem>
+   481→                        </DropdownMenuGroup>
+   482→                      )}
+   483→                      {isClient && (
+   484→                        <DropdownMenuGroup>
+   485→                          <DropdownMenuItem onClick={() => navigate(getDashboardRoute())}>
+   486→                            <LayoutDashboard className="size-4" />
+   487→                            {t('nav.dashboard', lang)}
+   488→                          </DropdownMenuItem>
+   489→                          <DropdownMenuItem onClick={() => navigate('orders')}>
+   490→                            <Package className="size-4" />
+   491→                            {t('nav.myOrders', lang)}
+   492→                          </DropdownMenuItem>
+   493→                          <DropdownMenuItem onClick={() => navigate('wishlist')}>
+   494→                            <Heart className="size-4" />
+   495→                            {t('nav.wishlist', lang)}
+   496→                          </DropdownMenuItem>
+   497→                        </DropdownMenuGroup>
+   498→                      )}
+   499→                      {user.role === 'CLIENT' && (
+   500→                        <>
+   501→                          <DropdownMenuSeparator />
+   502→                          <DropdownMenuItem onClick={() => navigate('seller-register')}>
+   503→                            <Store className="size-4" />
+   504→                            {t('nav.becomeSeller', lang)}
+   505→                          </DropdownMenuItem>
+   506→                        </>
+   507→                      )}
+   508→                      <DropdownMenuSeparator />
+   509→                      <DropdownMenuItem
+   510→                        onClick={() => useStore.getState().logout()}
+   511→                        variant="destructive"
+   512→                      >
+   513→                        <LogOut className="size-4" />
+   514→                        {t('nav.signOut', lang)}
+   515→                      </DropdownMenuItem>
+   516→                    </>
+   517→                  ) : (
+   518→                    <>
+   519→                      <DropdownMenuItem onClick={() => navigate('auth')}>
+   520→                        <User className="size-4" />
+   521→                        {t('nav.signIn', lang)}
+   522→                      </DropdownMenuItem>
+   523→                      <DropdownMenuSeparator />
+   524→                      <DropdownMenuItem onClick={() => navigate('auth', { mode: 'register' })}>
+   525→                        {t('nav.createAccount', lang)}
+   526→                      </DropdownMenuItem>
+   527→                      <DropdownMenuSeparator />
+   528→                      <DropdownMenuItem onClick={() => navigate('seller-register')}>
+   529→                        <Store className="size-4" />
+   530→                        {t('nav.sellOnMarket', lang)}
+   531→                      </DropdownMenuItem>
+   532→                    </>
+   533→                  )}
+   534→                </DropdownMenuContent>
+   535→              </DropdownMenu>
+   536→
+   537→              {/* Wishlist - Only for clients */}
+   538→              {isClient && (
+   539→                <Button
+   540→                  variant="ghost"
+   541→                  size="icon"
+   542→                  className="relative"
+   543→                  onClick={() => navigate('wishlist')}
+   544→                >
+   545→                  <Heart className="size-5 text-gray-600" />
+   546→                </Button>
+   547→              )}
+   548→
+   549→              {/* Cart - Only for clients */}
+   550→              {isClient && (
+   551→                <Button
+   552→                  variant="ghost"
+   553→                  className="gap-2 px-3 h-auto py-2 relative"
+   554→                  onClick={() => setCartDrawerOpen(true)}
+   555→                >
+   556→                  <div className="relative">
+   557→                    <ShoppingCart className="size-5 text-gray-600" />
+   558→                    {cartCount > 0 && (
+   559→                      <Badge className="absolute -top-2 -right-2.5 size-4 p-0 flex items-center justify-center text-[10px] bg-emerald-600 text-white border-0">
+   560→                        {cartCount > 99 ? '99+' : cartCount}
+   561→                      </Badge>
+   562→                    )}
+   563→                  </div>
+   564→                  <span className="hidden lg:inline text-sm font-semibold text-gray-800">
+   565→                    {t('nav.cart', lang)}
+   566→                  </span>
+   567→                </Button>
+   568→              )}
+   569→            </div>
+   570→          </div>
+   571→
+   572→          {/* Mobile Header */}
+   573→          <div className="flex md:hidden items-center justify-between h-14">
+   574→            <Button
+   575→              variant="ghost"
+   576→              size="icon"
+   577→              onClick={() => setMobileMenuOpen(!isMobileMenuOpen)}
+   578→            >
+   579→              {isMobileMenuOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+   580→            </Button>
+   581→
+   582→            <button
+   583→              onClick={() => navigate(getLogoNavigateRoute())}
+   584→              className="flex items-center gap-1.5"
+   585→            >
+   586→              {isSeller ? (
+   587→                <>
+   588→                  <Store className="size-6 text-emerald-600" />
+   589→                  <span className="text-lg font-bold">
+   590→                    <span className="text-emerald-600">Market</span>
+   591→                    <span className="text-gray-900">Zone</span>
+   592→                  </span>
+   593→                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 hover:bg-emerald-100 text-[10px] px-1.5 py-0">
+   594→                    {t('nav.sellerSpace', lang)}
+   595→                  </Badge>
+   596→                </>
+   597→              ) : isAdmin ? (
+   598→                <>
+   599→                  <Shield className="size-6 text-red-600" />
+   600→                  <span className="text-lg font-bold">
+   601→                    <span className="text-red-600">Market</span>
+   602→                    <span className="text-gray-900">Zone</span>
+   603→                  </span>
+   604→                  <Badge className="bg-red-100 text-red-700 border-red-200 hover:bg-red-100 text-[10px] px-1.5 py-0">
+   605→                    {t('nav.adminSpace', lang)}
+   606→                  </Badge>
+   607→                </>
+   608→              ) : (
+   609→                <>
+   610→                  <Store className="size-6 text-emerald-600" />
+   611→                  <span className="text-lg font-bold">
+   612→                    <span className="text-emerald-600">Market</span>
+   613→                    <span className="text-gray-900">Zone</span>
+   614→                  </span>
+   615→                </>
+   616→              )}
+   617→            </button>
+   618→
+   619→            <div className="flex items-center gap-1">
+   620→              {/* Language toggle for mobile */}
+   621→              <Button
+   622→                variant="ghost"
+   623→                size="sm"
+   624→                onClick={toggleLanguage}
+   625→                className="px-2 text-xs font-bold text-gray-500 hover:text-emerald-600"
+   626→              >
+   627→                {lang === 'fr' ? 'FR' : 'EN'}
+   628→              </Button>
+   629→              {/* Search and Cart only for clients on mobile */}
+   630→              {isClient && (
+   631→                <>
+   632→                  <Button
+   633→                    variant="ghost"
+   634→                    size="icon"
+   635→                    onClick={() => setShowMobileSearch(!showMobileSearch)}
+   636→                  >
+   637→                    <Search className="size-5 text-gray-600" />
+   638→                  </Button>
+   639→                  <Button
+   640→                    variant="ghost"
+   641→                    size="icon"
+   642→                    className="relative"
+   643→                    onClick={() => setCartDrawerOpen(true)}
+   644→                  >
+   645→                    <ShoppingCart className="size-5 text-gray-600" />
+   646→                    {cartCount > 0 && (
+   647→                      <Badge className="absolute -top-0.5 -right-0.5 size-4 p-0 flex items-center justify-center text-[10px] bg-emerald-600 text-white border-0">
+   648→                        {cartCount > 99 ? '99+' : cartCount}
+   649→                      </Badge>
+   650→                    )}
+   651→                  </Button>
+   652→                </>
+   653→              )}
+   654→              {/* Dashboard quick access for seller/admin on mobile */}
+   655→              {isSeller && (
+   656→                <Button
+   657→                  variant="ghost"
+   658→                  size="icon"
+   659→                  className="text-emerald-600"
+   660→                  onClick={() => navigate('seller-dashboard')}
+   661→                >
+   662→                  <LayoutDashboard className="size-5" />
+   663→                </Button>
+   664→              )}
+   665→              {isAdmin && (
+   666→                <Button
+   667→                  variant="ghost"
+   668→                  size="icon"
+   669→                  className="text-red-600"
+   670→                  onClick={() => navigate('admin-dashboard')}
+   671→                >
+   672→                  <LayoutDashboard className="size-5" />
+   673→                </Button>
+   674→              )}
+   675→            </div>
+   676→          </div>
+   677→
+   678→          {/* Mobile Search Bar - Only for clients */}
+   679→          {isClient && showMobileSearch && (
+   680→            <div className="md:hidden pb-3">
+   681→              <form onSubmit={handleSearch} className="flex items-center gap-2">
+   682→                <Input
+   683→                  value={searchQuery}
+   684→                  onChange={(e) => setSearchQuery(e.target.value)}
+   685→                  placeholder={t('nav.searchMobile', lang)}
+   686→                  className="h-10 focus-visible:ring-emerald-500 focus-visible:border-emerald-500"
+   687→                />
+   688→                <Button
+   689→                  type="submit"
+   690→                  size="icon"
+   691→                  className="shrink-0 bg-emerald-600 hover:bg-emerald-700 h-10"
+   692→                >
+   693→                  <Search className="size-4" />
+   694→                </Button>
+   695→              </form>
+   696→            </div>
+   697→          )}
+   698→        </div>
+   699→      </div>
+   700→
+   701→      {/* Navigation Bar - Desktop - Only for clients */}
+   702→      {isClient && (
+   703→        <nav className="hidden md:block border-b bg-white">
+   704→          <div className="max-w-7xl mx-auto px-4">
+   705→            <div className="flex items-center gap-1 h-10 overflow-x-auto scrollbar-hide">
+   706→              {navCategoryKeys.map((cat) => (
+   707→                <button
+   708→                  key={cat.slug}
+   709→                  onClick={() => handleCategoryNav(cat.slug)}
+   710→                  className="px-3 py-1.5 text-sm font-medium text-gray-700 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors whitespace-nowrap"
+   711→                >
+   712→                  {t(cat.key, lang)}
+   713→                </button>
+   714→              ))}
+   715→              <button
+   716→                onClick={() => navigate('search', { q: '', deals: 'true' })}
+   717→                className="px-3 py-1.5 text-sm font-bold text-red-600 hover:bg-red-50 rounded-md transition-colors whitespace-nowrap"
+   718→              >
+   719→                {t('nav.deals', lang)}
+   720→              </button>
+   721→              <button
+   722→                onClick={() => navigate('seller-register')}
+   723→                className="px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 rounded-md transition-colors whitespace-nowrap ml-auto"
+   724→              >
+   725→                {t('nav.sellOnMarket', lang)}
+   726→              </button>
+   727→            </div>
+   728→          </div>
+   729→        </nav>
+   730→      )}
+   731→
+   732→      {/* Mobile Menu Overlay */}
+   733→      {isMobileMenuOpen && (
+   734→        <div className="md:hidden fixed inset-0 top-14 z-50">
+   735→          <div
+   736→            className="absolute inset-0 bg-black/50"
+   737→            onClick={() => setMobileMenuOpen(false)}
+   738→          />
+   739→          <div className="relative bg-white w-full max-w-xs h-full overflow-y-auto shadow-xl">
+   740→            {/* User Section */}
+   741→            <div className={`p-4 ${isAdmin ? 'bg-red-600' : 'bg-emerald-600'} text-white`}>
+   742→              {user ? (
+   743→                <div>
+   744→                  <p className="font-semibold text-lg">{user.name}</p>
+   745→                  <p className={`${isAdmin ? 'text-red-100' : 'text-emerald-100'} text-sm`}>{user.email}</p>
+   746→                  {isSeller && (
+   747→                    <Badge className="mt-1 bg-white/20 text-white border-white/30 hover:bg-white/20">
+   748→                      <Store className="size-3 mr-1" />
+   749→                      {t('nav.sellerSpace', lang)}
+   750→                    </Badge>
+   751→                  )}
+   752→                  {isAdmin && (
+   753→                    <Badge className="mt-1 bg-white/20 text-white border-white/30 hover:bg-white/20">
+   754→                      <Shield className="size-3 mr-1" />
+   755→                      {t('nav.adminSpace', lang)}
+   756→                    </Badge>
+   757→                  )}
+   758→                </div>
+   759→              ) : (
+   760→                <div className="flex gap-2">
+   761→                  <Button
+   762→                    size="sm"
+   763→                    variant="secondary"
+   764→                    onClick={() => {
+   765→                      navigate('auth');
+   766→                      setMobileMenuOpen(false);
+   767→                    }}
+   768→                  >
+   769→                    {t('nav.signIn', lang)}
+   770→                  </Button>
+   771→                  <Button
+   772→                    size="sm"
+   773→                    variant="outline"
+   774→                    className="border-white text-white hover:bg-white/10"
+   775→                    onClick={() => {
+   776→                      navigate('auth', { mode: 'register' });
+   777→                      setMobileMenuOpen(false);
+   778→                    }}
+   779→                  >
+   780→                    {t('auth.register', lang)}
+   781→                  </Button>
+   782→                </div>
+   783→              )}
+   784→            </div>
+   785→
+   786→            {/* Navigation Links */}
+   787→            <div className="py-2">
+   788→              {/* Seller mobile menu */}
+   789→              {isSeller && (
+   790→                <>
+   791→                  <div className="px-4 py-2">
+   792→                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+   793→                      {t('nav.sellerSpace', lang)}
+   794→                    </p>
+   795→                  </div>
+   796→                  <button
+   797→                    onClick={() => {
+   798→                      navigate('seller-dashboard');
+   799→                      setMobileMenuOpen(false);
+   800→                    }}
+   801→                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors flex items-center gap-2"
+   802→                  >
+   803→                    <LayoutDashboard className="size-4" />
+   804→                    {t('nav.sellerDashboard', lang)}
+   805→                  </button>
+   806→                  <button
+   807→                    onClick={() => {
+   808→                      navigate('seller-dashboard', { tab: 'products' });
+   809→                      setMobileMenuOpen(false);
+   810→                    }}
+   811→                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors flex items-center gap-2"
+   812→                  >
+   813→                    <Package className="size-4" />
+   814→                    {t('nav.sellerProducts', lang)}
+   815→                  </button>
+   816→                  <button
+   817→                    onClick={() => {
+   818→                      navigate('seller-dashboard', { tab: 'orders' });
+   819→                      setMobileMenuOpen(false);
+   820→                    }}
+   821→                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors flex items-center gap-2"
+   822→                  >
+   823→                    <Store className="size-4" />
+   824→                    {t('nav.sellerOrders', lang)}
+   825→                  </button>
+   826→                </>
+   827→              )}
+   828→
+   829→              {/* Admin mobile menu */}
+   830→              {isAdmin && (
+   831→                <>
+   832→                  <div className="px-4 py-2">
+   833→                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+   834→                      {t('nav.adminSpace', lang)}
+   835→                    </p>
+   836→                  </div>
+   837→                  <button
+   838→                    onClick={() => {
+   839→                      navigate('admin-dashboard');
+   840→                      setMobileMenuOpen(false);
+   841→                    }}
+   842→                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2"
+   843→                  >
+   844→                    <LayoutDashboard className="size-4" />
+   845→                    {t('nav.adminPanel', lang)}
+   846→                  </button>
+   847→                  <button
+   848→                    onClick={() => {
+   849→                      navigate('admin-dashboard', { tab: 'users' });
+   850→                      setMobileMenuOpen(false);
+   851→                    }}
+   852→                    className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-red-50 hover:text-red-700 transition-colors flex items-center gap-2"
+   853→                  >
+   854→                    <User className="size-4" />
+   855→                    {t('nav.manageUsers', lang)}
+   856→                  </button>
+   857→                </>
+   858→              )}
+   859→
+   860→              {/* Client mobile menu */}
+   861→              {isClient && (
+   862→                <>
+   863→                  <div className="px-4 py-2">
+   864→                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+   865→                      {t('nav.categories', lang)}
+   866→                    </p>
+   867→                  </div>
+   868→                  {navCategoryKeys.map((cat) => (
+   869→                    <button
+   870→                      key={cat.slug}
+   871→                      onClick={() => handleCategoryNav(cat.slug)}
+   872→                      className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+   873→                    >
+   874→                      {t(cat.key, lang)}
+   875→                    </button>
+   876→                  ))}
+   877→
+   878→                  <div className="mx-4 my-2 h-px bg-gray-200" />
+   879→
+   880→                  <button
+   881→                    onClick={() => {
+   882→                      navigate('search', { q: '', deals: 'true' });
+   883→                      setMobileMenuOpen(false);
+   884→                    }}
+   885→                    className="w-full text-left px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+   886→                  >
+   887→                    {t('nav.deals', lang)}
+   888→                  </button>
+   889→
+   890→                  {user && (
+   891→                    <>
+   892→                      <div className="mx-4 my-2 h-px bg-gray-200" />
+   893→                      <div className="px-4 py-2">
+   894→                        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
+   895→                          {t('nav.account', lang)}
+   896→                        </p>
+   897→                      </div>
+   898→                      <button
+   899→                        onClick={() => {
+   900→                          navigate(getDashboardRoute());
+   901→                          setMobileMenuOpen(false);
+   902→                        }}
+   903→                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+   904→                      >
+   905→                        {t('nav.dashboard', lang)}
+   906→                      </button>
+   907→                      <button
+   908→                        onClick={() => {
+   909→                          navigate('orders');
+   910→                          setMobileMenuOpen(false);
+   911→                        }}
+   912→                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+   913→                      >
+   914→                        {t('nav.myOrders', lang)}
+   915→                      </button>
+   916→                      <button
+   917→                        onClick={() => {
+   918→                          navigate('wishlist');
+   919→                          setMobileMenuOpen(false);
+   920→                        }}
+   921→                        className="w-full text-left px-4 py-2.5 text-sm text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+   922→                      >
+   923→                        {t('nav.wishlist', lang)}
+   924→                      </button>
+   925→                    </>
+   926→                  )}
+   927→
+   928→                  <div className="mx-4 my-2 h-px bg-gray-200" />
+   929→
+   930→                  <button
+   931→                    onClick={() => {
+   932→                      navigate('seller-register');
+   933→                      setMobileMenuOpen(false);
+   934→                    }}
+   935→                    className="w-full text-left px-4 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition-colors"
+   936→                  >
+   937→                    {t('nav.sellOnMarket', lang)}
+   938→                  </button>
+   939→                </>
+   940→              )}
+   941→
+   942→              {/* Logout - for all logged in users */}
+   943→              {user && (
+   944→                <button
+   945→                  onClick={() => {
+   946→                    useStore.getState().logout();
+   947→                    setMobileMenuOpen(false);
+   948→                  }}
+   949→                  className="w-full text-left px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 transition-colors"
+   950→                >
+   951→                  {t('nav.signOut', lang)}
+   952→                </button>
+   953→              )}
+   954→            </div>
+   955→          </div>
+   956→        </div>
+   957→      )}
+   958→    </header>
+   959→  );
+   960→}
+   961→
