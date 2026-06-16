@@ -82,3 +82,43 @@ Stage Summary:
 - Delivery cost calculated dynamically based on buyer's shipping address vs seller's shop address
 - All APIs verified working: /api/delivery/calculate, /api/seller/settings, /api/orders
 - Default values: city = 15,000 Ar, province = 30,000 Ar, free threshold = 250,000 Ar
+
+---
+Task ID: 5
+Agent: main
+Task: Make client selectable (with info display) when sending a promo code coupon from seller dashboard
+
+Work Log:
+- Explored existing send-coupon flow: dialog used a manual "Client ID" text input (bad UX)
+- Created new API endpoint /api/seller/clients/route.ts (GET):
+  - Resolves the authenticated seller's profile (admin can pass ?sellerId=)
+  - Computes buyer stats per user from OrderItem (ordersCount, totalSpent, lastOrderAt)
+  - Returns all CLIENT-role users enriched with buyer stats + isBuyer flag
+  - Supports ?search= (name/email/phone), ?onlyBuyers=true, pagination (?page, ?limit)
+  - Sorts buyers first (by totalSpent desc), then non-buyers (by createdAt desc)
+- Added new state to SellerDashboard for the searchable client selector:
+  - clientSearchQuery, clientOnlyBuyers, clientSearchResults, isSearchingClients, selectedClient
+  - Debounced fetchClients() (300ms) calling /api/seller/clients
+  - handleClientSearchChange() with timer ref cleanup
+- Replaced the manual User ID input in the send-coupon dialog with:
+  - Search input with Search icon + loading spinner
+  - "Buyers only" checkbox filter
+  - Scrollable (max-h-64) list of client cards showing: avatar initial, name, buyer badge with order count, email, phone, total spent / "New" tag
+  - Selected client info card (blue highlighted) showing: name, buyer/inactive badges, email, phone, orders count, total spent, last order date, remove (X) button
+  - Dialog widened to sm:max-w-2xl to fit the client list
+- Updated send handler to use selectedClient.id and show client name in success toast
+- Added icon imports: Search, User, Phone, Mail, Check
+- Reset client selector state when opening dialog and after successful send
+- Initial client list auto-loaded on dialog open (shows recent clients immediately)
+
+Stage Summary:
+- Sellers no longer need to type a raw User ID to send a coupon
+- Clients are searchable by name/email/phone with a debounced live search
+- Each client card displays rich info: name, email, phone, buyer status, order count, total spent
+- Buyers (clients who already ordered from this seller) are sorted first and badged
+- "Buyers only" toggle filters to just paying customers
+- Selected client shown in a highlighted info card with full details before sending
+- API verified working via curl: returns 7 clients, 1 buyer (Alice Martin, 5 orders, ~21.5M Ar), search works, 401/403 auth enforced
+- Lint passes cleanly for both new files (src/app/api/seller/clients/route.ts, SellerDashboard.tsx)
+- Home page compiles successfully (HTTP 200), confirming SellerDashboard module compiles
+- agent-browser verified seller dashboard loads and Coupons tab renders without errors

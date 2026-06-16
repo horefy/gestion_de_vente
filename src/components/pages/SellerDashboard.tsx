@@ -46,6 +46,11 @@ import {
   Send,
   MapPin,
   Truck,
+  Search,
+  User,
+  Phone,
+  Mail,
+  Check,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -457,6 +462,59 @@ export default function SellerDashboard() {
     message: '',
   });
   const [isSendingCoupon, setIsSendingCoupon] = useState(false);
+
+  // Client selector (searchable) for send-coupon dialog
+  type SelectableClient = {
+    id: string;
+    name: string;
+    email: string;
+    phone: string | null;
+    image: string | null;
+    isActive: boolean;
+    createdAt: string;
+    isBuyer: boolean;
+    ordersCount: number;
+    totalSpent: number;
+    lastOrderAt: string | null;
+  };
+  const [clientSearchQuery, setClientSearchQuery] = useState('');
+  const [clientOnlyBuyers, setClientOnlyBuyers] = useState(false);
+  const [clientSearchResults, setClientSearchResults] = useState<SelectableClient[]>([]);
+  const [isSearchingClients, setIsSearchingClients] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<SelectableClient | null>(null);
+  const clientSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const fetchClients = useCallback(async (query: string, onlyBuyers: boolean) => {
+    setIsSearchingClients(true);
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = {};
+      if (token) headers['x-auth-token'] = token;
+      const params = new URLSearchParams();
+      params.set('limit', '20');
+      if (query.trim()) params.set('search', query.trim());
+      if (onlyBuyers) params.set('onlyBuyers', 'true');
+      const res = await fetch(`/api/seller/clients?${params.toString()}`, { headers, credentials: 'include' });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setClientSearchResults(data.data?.clients || []);
+      } else {
+        setClientSearchResults([]);
+      }
+    } catch {
+      setClientSearchResults([]);
+    } finally {
+      setIsSearchingClients(false);
+    }
+  }, []);
+
+  const handleClientSearchChange = useCallback((value: string) => {
+    setClientSearchQuery(value);
+    if (clientSearchTimerRef.current) clearTimeout(clientSearchTimerRef.current);
+    clientSearchTimerRef.current = setTimeout(() => {
+      fetchClients(value, clientOnlyBuyers);
+    }, 300);
+  }, [clientOnlyBuyers, fetchClients]);
 
   // Newsletter & Promo Broadcast
   const [newsletterStats, setNewsletterStats] = useState<NewsletterStats | null>(null);
@@ -2666,7 +2724,13 @@ export default function SellerDashboard() {
                               <Button variant="ghost" size="icon" className="size-8" onClick={() => {
                                 setSendCouponTarget({ id: coupon.id, code: coupon.code });
                                 setSendCouponForm({ userId: '', motif: '', customMotif: '', message: '' });
+                                setClientSearchQuery('');
+                                setClientOnlyBuyers(false);
+                                setSelectedClient(null);
+                                setClientSearchResults([]);
                                 setSendCouponDialogOpen(true);
+                                // Load initial client list (most recent clients / buyers)
+                                setTimeout(() => fetchClients('', false), 50);
                               }} title={language === 'fr' ? 'Envoyer à un client' : 'Send to client'}>
                                 <Send className="size-4 text-purple-500" />
                               </Button>
@@ -2822,7 +2886,7 @@ export default function SellerDashboard() {
 
         {/* Send Coupon to Client Dialog */}
         <Dialog open={sendCouponDialogOpen} onOpenChange={setSendCouponDialogOpen}>
-          <DialogContent className="sm:max-w-lg">
+          <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
                 <Send className="size-5 text-purple-600" />
@@ -2839,14 +2903,171 @@ export default function SellerDashboard() {
                   <span className="font-mono font-semibold text-sm">{sendCouponTarget.code}</span>
                 </div>
               )}
-              <div>
-                <Label>{language === 'fr' ? 'ID du client' : 'Client ID'} *</Label>
-                <Input
-                  value={sendCouponForm.userId}
-                  onChange={(e) => setSendCouponForm(f => ({ ...f, userId: e.target.value }))}
-                  placeholder={language === 'fr' ? 'Entrez l\'ID du client' : 'Enter client ID'}
-                />
-              </div>
+
+              {/* Selected client info card */}
+              {selectedClient ? (
+                <div className="p-4 rounded-lg border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/20">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="size-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold shrink-0">
+                        {selectedClient.name?.charAt(0)?.toUpperCase() || <User className="size-5" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-semibold truncate">{selectedClient.name}</p>
+                          {selectedClient.isBuyer && (
+                            <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200">
+                              <ShoppingBag className="size-3 mr-1" />
+                              {language === 'fr' ? 'Client acheteur' : 'Buyer'}
+                            </Badge>
+                          )}
+                          {!selectedClient.isActive && (
+                            <Badge variant="outline" className="text-muted-foreground">
+                              {language === 'fr' ? 'Inactif' : 'Inactive'}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                          <div className="flex items-center gap-1.5">
+                            <Mail className="size-3 shrink-0" />
+                            <span className="truncate">{selectedClient.email}</span>
+                          </div>
+                          {selectedClient.phone && (
+                            <div className="flex items-center gap-1.5">
+                              <Phone className="size-3 shrink-0" />
+                              <span>{selectedClient.phone}</span>
+                            </div>
+                          )}
+                          {selectedClient.isBuyer && (
+                            <div className="flex items-center gap-1.5">
+                              <ShoppingBag className="size-3 shrink-0" />
+                              <span>
+                                {selectedClient.ordersCount} {language === 'fr' ? 'commande(s)' : 'order(s)'}
+                                {' · '}
+                                {fmt(selectedClient.totalSpent)}
+                                {selectedClient.lastOrderAt && (
+                                  <> {' · '}{language === 'fr' ? 'Dernière :' : 'Last:'} {fmtDate(selectedClient.lastOrderAt)}</>
+                                )}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-muted-foreground shrink-0"
+                      onClick={() => {
+                        setSelectedClient(null);
+                        setSendCouponForm(f => ({ ...f, userId: '' }));
+                      }}
+                    >
+                      <X className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>{language === 'fr' ? 'Sélectionner un client' : 'Select a client'} *</Label>
+                    <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        className="size-3.5 accent-blue-600"
+                        checked={clientOnlyBuyers}
+                        onChange={(e) => {
+                          setClientOnlyBuyers(e.target.checked);
+                          fetchClients(clientSearchQuery, e.target.checked);
+                        }}
+                      />
+                      {language === 'fr' ? 'Clients acheteurs uniquement' : 'Buyers only'}
+                    </label>
+                  </div>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                    <Input
+                      value={clientSearchQuery}
+                      onChange={(e) => handleClientSearchChange(e.target.value)}
+                      placeholder={language === 'fr' ? 'Rechercher par nom, email ou téléphone...' : 'Search by name, email or phone...'}
+                      className="pl-9"
+                    />
+                    {isSearchingClients && (
+                      <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />
+                    )}
+                  </div>
+                  <div className="max-h-64 overflow-y-auto rounded-lg border border-border bg-background">
+                    {clientSearchResults.length === 0 ? (
+                      <div className="p-6 text-center text-sm text-muted-foreground">
+                        {isSearchingClients
+                          ? (language === 'fr' ? 'Recherche...' : 'Searching...')
+                          : (language === 'fr' ? 'Aucun client trouvé.' : 'No clients found.')}
+                      </div>
+                    ) : (
+                      <ul className="divide-y divide-border">
+                        {clientSearchResults.map((client) => (
+                          <li key={client.id}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedClient(client);
+                                setSendCouponForm(f => ({ ...f, userId: client.id }));
+                              }}
+                              className="w-full text-left p-3 hover:bg-muted/60 transition-colors flex items-start gap-3"
+                            >
+                              <div className="size-9 rounded-full bg-muted text-foreground flex items-center justify-center font-medium text-sm shrink-0">
+                                {client.name?.charAt(0)?.toUpperCase() || <User className="size-4" />}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="font-medium text-sm truncate">{client.name}</span>
+                                  {client.isBuyer && (
+                                    <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200 py-0 px-1.5 text-[10px]">
+                                      <ShoppingBag className="size-2.5 mr-0.5" />
+                                      {client.ordersCount}
+                                    </Badge>
+                                  )}
+                                  {!client.isActive && (
+                                    <Badge variant="outline" className="py-0 px-1.5 text-[10px] text-muted-foreground">
+                                      {language === 'fr' ? 'Inactif' : 'Inactive'}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="text-xs text-muted-foreground truncate flex items-center gap-1">
+                                  <Mail className="size-3 shrink-0" />
+                                  {client.email}
+                                </div>
+                                {client.phone && (
+                                  <div className="text-xs text-muted-foreground flex items-center gap-1">
+                                    <Phone className="size-3 shrink-0" />
+                                    {client.phone}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="text-xs text-muted-foreground text-right shrink-0">
+                                {client.isBuyer ? (
+                                  <>
+                                    <div className="font-medium text-blue-600">{fmt(client.totalSpent)}</div>
+                                    <div>{language === 'fr' ? 'dépensés' : 'spent'}</div>
+                                  </>
+                                ) : (
+                                  <div className="italic">{language === 'fr' ? 'Nouveau' : 'New'}</div>
+                                )}
+                              </div>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {language === 'fr'
+                      ? 'Astuce : les clients ayant déjà commandé chez vous apparaissent en premier.'
+                      : 'Tip: clients who already ordered from you appear first.'}
+                  </p>
+                </div>
+              )}
+
               <div>
                 <Label>{language === 'fr' ? 'Motif' : 'Reason'} *</Label>
                 <Select value={sendCouponForm.motif} onValueChange={(v) => setSendCouponForm(f => ({ ...f, motif: v, customMotif: v !== 'CUSTOM' ? '' : f.customMotif }))}>
@@ -2887,8 +3108,9 @@ export default function SellerDashboard() {
               <Button variant="outline" onClick={() => setSendCouponDialogOpen(false)}>{tr('common.cancel')}</Button>
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white"
-                disabled={isSendingCoupon || !sendCouponForm.userId || !sendCouponForm.motif || (sendCouponForm.motif === 'CUSTOM' && !sendCouponForm.customMotif)}
+                disabled={isSendingCoupon || !selectedClient || !sendCouponForm.motif || (sendCouponForm.motif === 'CUSTOM' && !sendCouponForm.customMotif)}
                 onClick={async () => {
+                  if (!selectedClient) return;
                   setIsSendingCoupon(true);
                   try {
                     const token = localStorage.getItem('marketzone_auth_token');
@@ -2899,7 +3121,7 @@ export default function SellerDashboard() {
                       headers,
                       credentials: 'include',
                       body: JSON.stringify({
-                        userId: sendCouponForm.userId,
+                        userId: selectedClient.id,
                         couponId: sendCouponTarget?.id,
                         couponCode: sendCouponTarget?.code,
                         motif: sendCouponForm.motif,
@@ -2911,10 +3133,13 @@ export default function SellerDashboard() {
                     if (!res.ok || !data.success) {
                       throw new Error(data.error || 'Failed to send coupon');
                     }
-                    toast.success(language === 'fr' ? 'Code promo envoyé !' : 'Coupon code sent!');
+                    toast.success(language === 'fr' ? `Code promo envoyé à ${selectedClient.name} !` : `Coupon sent to ${selectedClient.name}!`);
                     setSendCouponDialogOpen(false);
                     setSendCouponTarget(null);
                     setSendCouponForm({ userId: '', motif: '', customMotif: '', message: '' });
+                    setSelectedClient(null);
+                    setClientSearchQuery('');
+                    setClientSearchResults([]);
                   } catch (err: unknown) {
                     const errorMsg = err instanceof Error ? err.message : (language === 'fr' ? 'Erreur lors de l\'envoi' : 'Failed to send');
                     toast.error(errorMsg);
