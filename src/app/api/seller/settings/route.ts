@@ -43,6 +43,10 @@ export async function GET(request: Request) {
         deliveryPriceCity: seller.deliveryPriceCity,
         deliveryPriceProvince: seller.deliveryPriceProvince,
         freeDeliveryThreshold: seller.freeDeliveryThreshold,
+        contactPhone: seller.contactPhone,
+        contactEmail: seller.contactEmail,
+        whatsappNumber: seller.whatsappNumber,
+        paymentPhone: seller.paymentPhone,
       },
     });
   } catch (error) {
@@ -90,6 +94,10 @@ export async function PUT(request: Request) {
       deliveryPriceProvince,
       freeDeliveryThreshold,
       shopDescription,
+      contactPhone,
+      contactEmail,
+      whatsappNumber,
+      paymentPhone,
     } = body;
 
     // Validate delivery prices
@@ -124,6 +132,10 @@ export async function PUT(request: Request) {
         ...(deliveryPriceProvince !== undefined && { deliveryPriceProvince: parseFloat(deliveryPriceProvince) }),
         ...(freeDeliveryThreshold !== undefined && { freeDeliveryThreshold: parseFloat(freeDeliveryThreshold) }),
         ...(shopDescription !== undefined && { shopDescription }),
+        ...(contactPhone !== undefined && { contactPhone: contactPhone.trim() || null }),
+        ...(contactEmail !== undefined && { contactEmail: contactEmail.trim() || null }),
+        ...(whatsappNumber !== undefined && { whatsappNumber: whatsappNumber.trim() || null }),
+        ...(paymentPhone !== undefined && { paymentPhone: paymentPhone.trim() || null }),
       },
     });
 
@@ -142,6 +154,10 @@ export async function PUT(request: Request) {
         deliveryPriceCity: updatedSeller.deliveryPriceCity,
         deliveryPriceProvince: updatedSeller.deliveryPriceProvince,
         freeDeliveryThreshold: updatedSeller.freeDeliveryThreshold,
+        contactPhone: updatedSeller.contactPhone,
+        contactEmail: updatedSeller.contactEmail,
+        whatsappNumber: updatedSeller.whatsappNumber,
+        paymentPhone: updatedSeller.paymentPhone,
       },
     });
   } catch (error) {

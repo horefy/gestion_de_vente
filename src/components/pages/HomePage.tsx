@@ -28,6 +28,9 @@ import {
   ChevronDown,
   ChevronUp,
   Loader2,
+  MapPin,
+  Phone,
+  MessageCircle,
 } from 'lucide-react';
 import { ProductGridSkeleton, CategoryCardSkeleton, ProductCardSkeleton } from '@/components/shared/LoadingSkeleton';
 import { toast } from 'sonner';
@@ -70,6 +73,26 @@ interface ActivePromotion {
   isActive: boolean;
   seller?: { id: string; shopName: string; shopSlug: string } | null;
   category?: { id: string; name: string; slug: string } | null;
+}
+
+interface Shop {
+  id: string;
+  shopName: string;
+  shopSlug: string;
+  shopDescription?: string;
+  shopLogo?: string | null;
+  shopBanner?: string | null;
+  shopCity?: string | null;
+  shopProvince?: string | null;
+  shopCountry?: string;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
+  whatsappNumber?: string | null;
+  paymentPhone?: string | null;
+  rating: number;
+  totalSales: number;
+  productsCount: number;
+  createdAt: string;
 }
 
 // ============================================
@@ -317,6 +340,128 @@ function HomeCategoryCard({
 // Skeleton components imported from @/components/shared/LoadingSkeleton
 
 // ============================================
+// SHOP CARD MINI - Carte boutique pour la home page
+// ============================================
+function ShopCardMini({ shop, lang }: { shop: Shop; lang: string }) {
+  const { navigate } = useStore();
+
+  const handleVisit = () => {
+    navigate('shop', { slug: shop.shopSlug });
+  };
+
+  return (
+    <Card className="group overflow-hidden border-blue-100 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-100/50 transition-all duration-200 cursor-pointer" onClick={handleVisit}>
+      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-blue-50 to-teal-50">
+        {shop.shopBanner || shop.shopLogo ? (
+          <img
+            src={shop.shopBanner || shop.shopLogo || ''}
+            alt={shop.shopName}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = 'none';
+            }}
+          />
+        ) : null}
+        {/* Logo overlay (small circle) */}
+        <div className="absolute top-3 left-3 size-12 rounded-full bg-white border-2 border-white shadow-md overflow-hidden flex items-center justify-center">
+          {shop.shopLogo ? (
+            <img src={shop.shopLogo} alt={shop.shopName} className="w-full h-full object-cover" />
+          ) : (
+            <Store className="size-6 text-blue-600" />
+          )}
+        </div>
+        {/* Products count badge */}
+        <div className="absolute top-3 right-3">
+          <Badge className="bg-white/90 text-blue-700 border-0 text-xs font-semibold">
+            <Package className="size-3 mr-1" />
+            {shop.productsCount}
+          </Badge>
+        </div>
+      </div>
+
+      <CardContent className="p-4 space-y-3">
+        <div>
+          <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-blue-700 transition-colors">
+            {shop.shopName}
+          </h3>
+          {shop.shopDescription && (
+            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+              {shop.shopDescription}
+            </p>
+          )}
+        </div>
+
+        {/* Location + Rating */}
+        <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center gap-1 text-muted-foreground">
+            {shop.shopCity && (
+              <>
+                <MapPin className="size-3" />
+                <span className="truncate max-w-[100px]">{shop.shopCity}</span>
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            <Star className="size-3 fill-yellow-400 text-yellow-400" />
+            <span className="font-medium">{shop.rating?.toFixed(1) || '0.0'}</span>
+          </div>
+        </div>
+
+        {/* Contact icons */}
+        {(shop.contactPhone || shop.contactEmail || shop.whatsappNumber) && (
+          <div className="flex items-center gap-1.5 pt-1 border-t">
+            {shop.contactPhone && (
+              <a
+                href={`tel:${shop.contactPhone}`}
+                onClick={(e) => e.stopPropagation()}
+                className="size-7 rounded-full bg-blue-50 hover:bg-blue-100 flex items-center justify-center transition-colors"
+                title={shop.contactPhone}
+              >
+                <Phone className="size-3.5 text-blue-600" />
+              </a>
+            )}
+            {shop.contactEmail && (
+              <a
+                href={`mailto:${shop.contactEmail}`}
+                onClick={(e) => e.stopPropagation()}
+                className="size-7 rounded-full bg-blue-50 hover:bg-blue-100 flex items-center justify-center transition-colors"
+                title={shop.contactEmail}
+              >
+                <Mail className="size-3.5 text-blue-600" />
+              </a>
+            )}
+            {shop.whatsappNumber && (
+              <a
+                href={`https://wa.me/${shop.whatsappNumber.replace(/\D/g, '')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="size-7 rounded-full bg-green-50 hover:bg-green-100 flex items-center justify-center transition-colors"
+                title={`WhatsApp: ${shop.whatsappNumber}`}
+              >
+                <MessageCircle className="size-3.5 text-green-600" />
+              </a>
+            )}
+          </div>
+        )}
+
+        <Button
+          size="sm"
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium"
+          onClick={(e) => {
+            e.stopPropagation();
+            handleVisit();
+          }}
+        >
+          <Store className="size-4 mr-1.5" />
+          {lang === 'fr' ? 'Visiter' : 'Visit'}
+        </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ============================================
 // MAIN HOME PAGE COMPONENT
 // ============================================
 export default function HomePage() {
@@ -327,7 +472,9 @@ export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
   const [newProducts, setNewProducts] = useState<Product[]>([]);
   const [activePromotions, setActivePromotions] = useState<ActivePromotion[]>([]);
+  const [shops, setShops] = useState<Shop[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingShops, setIsLoadingShops] = useState(true);
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [newsletterLoading, setNewsletterLoading] = useState(false);
@@ -335,20 +482,23 @@ export default function HomePage() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [catRes, featRes, prodRes, promoRes] = await Promise.all([
+        const [catRes, featRes, prodRes, promoRes, shopsRes] = await Promise.all([
           fetch('/api/categories').then((r) => r.json()),
           fetch('/api/products/featured').then((r) => r.json()),
           fetch('/api/products?limit=8&sort=createdAt&order=desc').then((r) => r.json()),
           fetch('/api/promotions/active?limit=6').then((r) => r.json()),
+          fetch('/api/shops?limit=12').then((r) => r.json()),
         ]);
         if (catRes.success) setCategories(catRes.data);
         if (featRes.success) setFeaturedProducts(featRes.data);
         if (prodRes.success) setNewProducts(prodRes.data.products || prodRes.data);
         if (promoRes.success && promoRes.data) setActivePromotions(promoRes.data.promotions || []);
+        if (shopsRes.success && shopsRes.data) setShops(shopsRes.data);
       } catch (error) {
         console.error('Failed to load home data:', error);
       } finally {
         setIsLoading(false);
+        setIsLoadingShops(false);
       }
     }
     loadData();
@@ -601,6 +751,63 @@ export default function HomePage() {
             </div>
           )}
         </div>
+      </section>
+
+      {/* ============================================
+          BOUTIQUES SECTION - Toutes les boutiques
+          ============================================ */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+        <div className="flex items-center justify-between mb-6 md:mb-8">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <Store className="size-5 text-blue-600" />
+              <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+                {lang === 'fr' ? 'Nos Boutiques' : 'Our Shops'}
+              </h2>
+            </div>
+            <p className="text-muted-foreground text-sm md:text-base">
+              {lang === 'fr'
+                ? 'Découvrez toutes nos boutiques et visitez-les pour explorer leurs produits'
+                : 'Discover all our shops and visit them to explore their products'}
+            </p>
+          </div>
+          <Button
+            variant="ghost"
+            onClick={() => navigate('shops')}
+            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+          >
+            {lang === 'fr' ? 'Voir tout' : 'View all'}
+            <ChevronRight className="size-4" />
+          </Button>
+        </div>
+
+        {isLoadingShops ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            {[1, 2, 3, 4].map((i) => (
+              <Card key={i} className="overflow-hidden">
+                <div className="aspect-[4/3] bg-muted animate-pulse" />
+                <CardContent className="p-4 space-y-3">
+                  <div className="h-5 w-3/4 bg-muted animate-pulse rounded" />
+                  <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
+                  <div className="h-9 w-full bg-muted animate-pulse rounded" />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : shops.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            {shops.slice(0, 8).map((shop) => (
+              <ShopCardMini key={shop.id} shop={shop} lang={lang} />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-12 text-muted-foreground">
+            <Store className="size-12 mx-auto mb-3 opacity-50" />
+            <p className="font-medium">
+              {lang === 'fr' ? 'Aucune boutique disponible' : 'No shops available'}
+            </p>
+          </div>
+        )}
       </section>
 
       {/* ============================================

@@ -99,6 +99,26 @@ export async function POST(request: Request) {
     const orderItemsData = [];
 
     for (const item of cart.items) {
+      // ============================================
+      // VÉRIFIER LE STOCK DISPONIBLE AVANT LA COMMANDE
+      // ============================================
+      const inventoryWhere: any = { productId: item.productId };
+      if (item.variantId) {
+        inventoryWhere.variantId = item.variantId;
+      } else {
+        inventoryWhere.variantId = null;
+      }
+      const inv = await db.inventory.findFirst({ where: inventoryWhere });
+      if (inv && inv.quantity < item.quantity) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Stock insuffisant pour "${item.product.name}". Disponible: ${inv.quantity}, demandé: ${item.quantity}`,
+          },
+          { status: 400 }
+        );
+      }
+
       const price = item.variant ? item.variant.price : item.product.price;
       const totalPrice = price * item.quantity;
       subtotal += totalPrice;
@@ -246,10 +266,66 @@ export async function POST(request: Request) {
       },
     });
 
+    // ============================================
+    // DÉCRÉMENTATION DU STOCK APRÈS CRÉATION DE LA COMMANDE
+    // ============================================
+    for (const item of orderItemsData) {
+      // Récupérer l'inventaire du produit (et variante si applicable)
+      const inventoryWhere: any = { productId: item.productId };
+      if (item.variantId) {
+        inventoryWhere.variantId = item.variantId;
+      } else {
+        inventoryWhere.variantId = null;
+      }
+
+      // Décrémenter la quantité et incrémenter le stock vendu
+      const existingInventory = await db.inventory.findFirst({ where: inventoryWhere });
+
+      if (existingInventory) {
+        // S'assurer que le stock ne descend pas en dessous de 0
+        const newQuantity = Math.max(0, existingInventory.quantity - item.quantity);
+        await db.inventory.update({
+          where: { id: existingInventory.id },
+          data: { quantity: newQuantity },
+        });
+      } else {
+        // Créer l'inventaire s'il n'existe pas (cas rare) avec quantité négative déclinée à 0
+        await db.inventory.create({
+          data: {
+            productId: item.productId,
+            variantId: item.variantId || null,
+            quantity: 0,
+          },
+        });
+      }
+
+      // Incrémenter le compteur de ventes du produit
+      await db.product.update({
+        where: { id: item.productId },
+        data: { salesCount: { increment: item.quantity } },
+      });
+    }
+
     // Create payment record
     const paymentMethodValue = paymentMethod === 'mvola' ? 'MVOLA' : paymentMethod === 'orange' ? 'ORANGE_MONEY' : 'STRIPE';
-    const paymentMetadata = mobileNumber ? JSON.stringify({ mobileNumber }) : null;
-    
+
+    // Récupérer le numéro de paiement du vendeur principal
+    const primarySellerId = orderItemsData[0]?.sellerId;
+    const primarySeller = primarySellerId
+      ? await db.seller.findUnique({
+          where: { id: primarySellerId },
+          select: { paymentPhone: true, whatsappNumber: true, contactPhone: true, shopName: true },
+        })
+      : null;
+
+    // Métadonnées de paiement enrichies (numéro client + numéro paiement vendeur)
+    const paymentMetadataObj: any = {};
+    if (mobileNumber) paymentMetadataObj.mobileNumber = mobileNumber;
+    if (primarySeller?.paymentPhone) paymentMetadataObj.sellerPaymentPhone = primarySeller.paymentPhone;
+    if (primarySeller?.whatsappNumber) paymentMetadataObj.sellerWhatsapp = primarySeller.whatsappNumber;
+    if (primarySeller?.shopName) paymentMetadataObj.sellerShopName = primarySeller.shopName;
+    const paymentMetadata = Object.keys(paymentMetadataObj).length > 0 ? JSON.stringify(paymentMetadataObj) : null;
+
     await db.payment.create({
       data: {
         orderId: order.id,
@@ -265,12 +341,13 @@ export async function POST(request: Request) {
 
     // Create notification for client
     const paymentMethodName = paymentMethod === 'mvola' ? 'MVola' : paymentMethod === 'orange' ? 'Orange Money' : 'Carte bancaire';
+    const sellerPaymentNumber = primarySeller?.paymentPhone || '+261 38 75 164 80';
 
     await createNotification({
       userId: user.id,
       title: paymentMethod !== 'card' ? 'Commande en attente de paiement' : 'Commande confirmée',
       message: paymentMethod !== 'card'
-        ? `Votre commande ${orderNumber} a été passée avec succès. Veuillez effectuer le paiement via ${paymentMethodName} au numéro +261 38 75 164 80. Montant : ${new Intl.NumberFormat('fr-FR').format(order.totalAmount)} Ar`
+        ? `Votre commande ${orderNumber} a été passée avec succès. Veuillez effectuer le paiement via ${paymentMethodName} au numéro ${sellerPaymentNumber}. Montant : ${new Intl.NumberFormat('fr-FR').format(order.totalAmount)} Ar`
         : `Votre commande ${orderNumber} a été passée avec succès. Total : ${new Intl.NumberFormat('fr-FR').format(order.totalAmount)} Ar`,
       type: paymentMethod !== 'card' ? 'WARNING' : 'SUCCESS',
       link: `/orders/${order.id}`,

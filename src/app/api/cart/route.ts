@@ -26,7 +26,18 @@ export async function GET(request: Request) {
                 comparePrice: true,
                 images: true,
                 isActive: true,
-                seller: { select: { id: true, shopName: true } },
+                seller: {
+                  select: {
+                    id: true,
+                    shopName: true,
+                    shopSlug: true,
+                    shopLogo: true,
+                    paymentPhone: true,
+                    whatsappNumber: true,
+                    contactPhone: true,
+                    contactEmail: true,
+                  },
+                },
               },
             },
             variant: {

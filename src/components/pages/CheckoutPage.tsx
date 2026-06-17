@@ -157,8 +157,12 @@ export default function CheckoutPage() {
   const [confirmedDiscountAmount, setConfirmedDiscountAmount] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  // Default payment number for Mvola/Orange
-  const DEFAULT_PAYMENT_NUMBER = '+261 38 75 164 80';
+  // Récupère le numéro de paiement du vendeur principal depuis le panier
+  // (fallback sur le numéro par défaut si non défini par le vendeur)
+  const primarySeller = cartItems[0]?.product?.seller;
+  const DEFAULT_PAYMENT_NUMBER = primarySeller?.paymentPhone?.trim() || '+261 38 75 164 80';
+  const SELLER_WHATSAPP_NUMBER = primarySeller?.whatsappNumber?.trim() || '261387516480';
+  const SELLER_SHOP_NAME = primarySeller?.shopName || 'MarketZone';
 
   // Steps config
   const STEPS = [
@@ -1303,7 +1307,7 @@ export default function CheckoutPage() {
     // Build WhatsApp message with invoice
     const invoiceMessage = isMobilePayment
       ? encodeURIComponent(
-          `🧾 *MarketZone - Facture*\n\n` +
+          `🧾 *${SELLER_SHOP_NAME} - Facture*\n\n` +
           `📋 Commande: ${orderNumber}\n` +
           `💰 Montant: ${formatPrice(confirmedTotalAmount)}\n` +
           `📱 Paiement: ${paymentMethodName}\n` +
@@ -1313,7 +1317,7 @@ export default function CheckoutPage() {
         )
       : '';
 
-    const whatsappLink = `https://wa.me/261387516480?text=${invoiceMessage}`;
+    const whatsappLink = `https://wa.me/${SELLER_WHATSAPP_NUMBER.replace(/\D/g, '')}?text=${invoiceMessage}`;
 
     const handleCopyNumber = () => {
       navigator.clipboard.writeText(DEFAULT_PAYMENT_NUMBER.replace(/\s/g, ''));

@@ -17,7 +17,9 @@ export type PageName =
   | 'wishlist'
   | 'seller-register'
   | 'orders'
-  | 'order-detail';
+  | 'order-detail'
+  | 'shop'
+  | 'shops';
 
 export interface PageParams {
   [key: string]: any;
@@ -50,7 +52,16 @@ export interface CartItemType {
     price: number;
     comparePrice?: number;
     images: string;
-    seller: { shopName: string };
+    seller: {
+      id: string;
+      shopName: string;
+      shopSlug?: string;
+      shopLogo?: string | null;
+      paymentPhone?: string | null;
+      whatsappNumber?: string | null;
+      contactPhone?: string | null;
+      contactEmail?: string | null;
+    };
   };
   variant?: {
     id: string;

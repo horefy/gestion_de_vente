@@ -51,6 +51,9 @@ import {
   Phone,
   Mail,
   Check,
+  MessageCircle,
+  CreditCard,
+  ShieldCheck,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -175,8 +178,18 @@ interface SellerOrderItem {
     orderNumber: string;
     status: string;
     createdAt: string;
-    user?: { id: string; name: string; email: string };
-    payment?: { status: string; method: string };
+    shippingAddress?: string;
+    user?: { id: string; name: string; email: string; phone?: string | null };
+    payment?: {
+      id: string;
+      status: string;
+      method: string;
+      metadata?: string | null;
+      verifiedAt?: string | null;
+      verifiedById?: string | null;
+      paymentReference?: string | null;
+      amount?: number;
+    };
   };
   product?: { id: string; name: string; slug: string; images: string };
   variant?: { id: string; name: string; attributes: string };
@@ -541,6 +554,11 @@ export default function SellerDashboard() {
     deliveryPriceCity: 15000,
     deliveryPriceProvince: 30000,
     freeDeliveryThreshold: 250000,
+    // Public contact info
+    contactPhone: '',
+    contactEmail: '',
+    whatsappNumber: '',
+    paymentPhone: '',
   });
   const [savingDeliverySettings, setSavingDeliverySettings] = useState(false);
   const [deliverySettingsLoaded, setDeliverySettingsLoaded] = useState(false);
@@ -600,6 +618,10 @@ export default function SellerDashboard() {
           deliveryPriceCity: data.data.deliveryPriceCity ?? 15000,
           deliveryPriceProvince: data.data.deliveryPriceProvince ?? 30000,
           freeDeliveryThreshold: data.data.freeDeliveryThreshold ?? 250000,
+          contactPhone: data.data.contactPhone || '',
+          contactEmail: data.data.contactEmail || '',
+          whatsappNumber: data.data.whatsappNumber || '',
+          paymentPhone: data.data.paymentPhone || '',
         });
         setDeliverySettingsLoaded(true);
       }
@@ -824,6 +846,10 @@ export default function SellerDashboard() {
             deliveryPriceCity: settingsData.data.deliveryPriceCity ?? 15000,
             deliveryPriceProvince: settingsData.data.deliveryPriceProvince ?? 30000,
             freeDeliveryThreshold: settingsData.data.freeDeliveryThreshold ?? 250000,
+            contactPhone: settingsData.data.contactPhone || '',
+            contactEmail: settingsData.data.contactEmail || '',
+            whatsappNumber: settingsData.data.whatsappNumber || '',
+            paymentPhone: settingsData.data.paymentPhone || '',
           });
           setDeliverySettingsLoaded(true);
         }
@@ -1101,6 +1127,57 @@ export default function SellerDashboard() {
     } catch {
       toast.error(t('auth.networkError', language));
     }
+  };
+
+  // ============================================
+  // VÉRIFIER LE PAIEMENT DU CLIENT
+  // ============================================
+  const verifyPayment = async (orderId: string, action: 'verify' | 'reject', paymentReference?: string) => {
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch(`/api/seller/orders/${orderId}/verify-payment`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ action, paymentReference }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(
+          action === 'verify'
+            ? (language === 'fr' ? 'Paiement vérifié ✓ — client notifié' : 'Payment verified — customer notified')
+            : (language === 'fr' ? 'Paiement rejeté — client notifié' : 'Payment rejected — customer notified')
+        );
+        fetchSellerOrders();
+        fetchDashboard();
+      } else {
+        toast.error(data.error || (language === 'fr' ? 'Erreur lors de la vérification' : 'Verification failed'));
+      }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    }
+  };
+
+  // Construire le lien WhatsApp pour confirmer la commande au client
+  const buildWhatsappConfirmLink = (item: SellerOrderItem): string | null => {
+    if (!item.order) return null;
+    const metadata = item.order.payment?.metadata ? JSON.parse(item.order.payment.metadata) : null;
+    const clientNumber = metadata?.mobileNumber;
+    if (!clientNumber) return null;
+    // Nettoyer le numéro (garder chiffres uniquement)
+    const cleanNumber = clientNumber.replace(/\D/g, '');
+    const msg = encodeURIComponent(
+      `✅ *Confirmation de commande*\n\n` +
+      `Boutique: ${seller?.shopName || 'MarketZone'}\n` +
+      `Commande: ${item.order.orderNumber}\n` +
+      `Montant: ${fmt(item.order.payment?.amount || item.totalPrice)}\n` +
+      `Paiement: VÉRIFIÉ ✓\n\n` +
+      `Bonjour ${item.order.user?.name || ''}, votre paiement a bien été reçu et votre commande est confirmée. ` +
+      `Nous procédons à la préparation de votre colis. Merci de votre confiance ! 🙏`
+    );
+    return `https://wa.me/${cleanNumber}?text=${msg}`;
   };
 
   // Revenue chart data from top products
@@ -1979,83 +2056,242 @@ export default function SellerDashboard() {
   // ============================================
   // ORDERS
   // ============================================
-  const renderOrders = () => (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">{tr('seller.orders')}</h2>
-        <p className="text-muted-foreground">{sellerOrders.length} {tr('seller.orderItems')}</p>
-      </div>
+  const renderOrders = () => {
+    // Grouper les items par orderId pour afficher une carte par commande
+    const ordersMap = new Map<string, { order: SellerOrderItem['order']; items: SellerOrderItem[] }>();
+    for (const item of sellerOrders) {
+      const oid = item.order?.id;
+      if (!oid) continue;
+      if (!ordersMap.has(oid)) {
+        ordersMap.set(oid, { order: item.order, items: [] });
+      }
+      ordersMap.get(oid)!.items.push(item);
+    }
+    const groupedOrders = Array.from(ordersMap.values()).sort(
+      (a, b) => new Date(b.items[0].createdAt).getTime() - new Date(a.items[0].createdAt).getTime()
+    );
 
-      {sellerOrders.length === 0 ? (
-        <EmptyState
-          icon={<ShoppingBag className="size-16" strokeWidth={1} />}
-          title={tr('seller.noOrders')}
-          description={tr('seller.noOrdersDesc')}
-        />
-      ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{tr('seller.order')}</TableHead>
-                    <TableHead>{tr('seller.product')}</TableHead>
-                    <TableHead>{tr('seller.customer')}</TableHead>
-                    <TableHead>{tr('seller.qty')}</TableHead>
-                    <TableHead>{tr('seller.total')}</TableHead>
-                    <TableHead>{tr('seller.orderStatus')}</TableHead>
-                    <TableHead>{tr('seller.itemStatus')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sellerOrders.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-bold">{tr('seller.orders')}</h2>
+            <p className="text-muted-foreground">
+              {groupedOrders.length} {language === 'fr' ? 'commande(s)' : 'order(s)'} • {sellerOrders.length} {tr('seller.orderItems')}
+            </p>
+          </div>
+        </div>
+
+        {/* Search/filter info */}
+        <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-blue-700 flex items-start gap-2">
+          <Info className="size-4 mt-0.5 flex-shrink-0" />
+          <div>
+            <p className="font-medium">
+              {language === 'fr' ? 'Vérification des paiements' : 'Payment verification'}
+            </p>
+            <p className="mt-0.5">
+              {language === 'fr'
+                ? 'Pour chaque commande, vérifiez le numéro mobile money du client dans votre compte MVola/Orange Money, puis cliquez sur "Vérifier le paiement". Le client sera notifié automatiquement et vous pourrez envoyer une confirmation WhatsApp.'
+                : 'For each order, verify the customer\'s mobile money number in your MVola/Orange Money account, then click "Verify payment". The customer will be notified and you can send a WhatsApp confirmation.'}
+            </p>
+          </div>
+        </div>
+
+        {groupedOrders.length === 0 ? (
+          <EmptyState
+            icon={<ShoppingBag className="size-16" strokeWidth={1} />}
+            title={tr('seller.noOrders')}
+            description={tr('seller.noOrdersDesc')}
+          />
+        ) : (
+          <div className="space-y-4">
+            {groupedOrders.map(({ order, items }) => {
+              if (!order) return null;
+              const payment = order.payment;
+              const metadata = payment?.metadata ? (() => { try { return JSON.parse(payment.metadata); } catch { return null; } })() : null;
+              const clientMobile = metadata?.mobileNumber;
+              const isVerified = !!payment?.verifiedAt;
+              const paymentMethodLabel = payment?.method === 'MVOLA' ? 'MVola' : payment?.method === 'ORANGE_MONEY' ? 'Orange Money' : payment?.method === 'STRIPE' ? 'Carte' : (payment?.method || '—');
+              const whatsappLink = items[0] ? buildWhatsappConfirmLink(items[0]) : null;
+              const totalOrderAmount = items.reduce((sum, it) => sum + it.totalPrice, 0);
+
+              return (
+                <Card key={order.id} className={`overflow-hidden ${isVerified ? 'border-green-200' : 'border-amber-200'}`}>
+                  <CardContent className="p-0">
+                    {/* Header: order info + payment status */}
+                    <div className={`px-4 py-3 border-b flex flex-wrap items-center justify-between gap-3 ${isVerified ? 'bg-green-50/50' : 'bg-amber-50/50'}`}>
+                      <div className="flex flex-wrap items-center gap-3">
                         <div>
-                          <p className="font-medium text-sm text-blue-700">{item.order?.orderNumber || '—'}</p>
-                          <p className="text-xs text-muted-foreground">{fmtDate(item.createdAt)}</p>
+                          <p className="font-mono font-semibold text-sm text-blue-700">{order.orderNumber}</p>
+                          <p className="text-xs text-muted-foreground">{fmtDate(items[0].createdAt)}</p>
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        <p className="font-medium text-sm truncate max-w-[180px]">{item.productName}</p>
-                        {item.variantName && <p className="text-xs text-muted-foreground">{item.variantName}</p>}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground text-sm">{item.order?.user?.name || '—'}</TableCell>
-                      <TableCell>{item.quantity}</TableCell>
-                      <TableCell className="font-medium">{fmt(item.totalPrice)}</TableCell>
-                      <TableCell>
-                        <Badge className={`${getStatusColor(item.order?.status || 'PENDING')} border text-xs`}>
-                          {tr(`status.${item.order?.status || 'PENDING'}`)}
+                        <Badge className={`${getStatusColor(order.status)} border text-xs`}>
+                          {tr(`status.${order.status}`)}
                         </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Select
-                          value={item.status}
-                          onValueChange={(value) => {
-                            if (item.order?.id) updateOrderItemStatus(item.order.id, value);
-                          }}
+                        <Badge variant="outline" className="text-xs">
+                          {paymentMethodLabel}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {isVerified ? (
+                          <Badge className="bg-green-100 text-green-700 border border-green-200 text-xs">
+                            <CheckCircle className="size-3 mr-1" />
+                            {language === 'fr' ? 'Paiement vérifié' : 'Payment verified'}
+                          </Badge>
+                        ) : payment?.status === 'FAILED' ? (
+                          <Badge className="bg-red-100 text-red-700 border border-red-200 text-xs">
+                            <XCircle className="size-3 mr-1" />
+                            {language === 'fr' ? 'Paiement rejeté' : 'Payment rejected'}
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-amber-100 text-amber-700 border border-amber-200 text-xs">
+                            <Clock className="size-3 mr-1" />
+                            {language === 'fr' ? 'Paiement en attente' : 'Pending payment'}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Client + payment info */}
+                    <div className="px-4 py-3 grid grid-cols-1 sm:grid-cols-2 gap-3 border-b bg-muted/20">
+                      {/* Client */}
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                          <User className="size-3" />
+                          {language === 'fr' ? 'Client' : 'Customer'}
+                        </p>
+                        <p className="text-sm font-medium">{order.user?.name || '—'}</p>
+                        <p className="text-xs text-muted-foreground">{order.user?.email}</p>
+                        {order.user?.phone && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Phone className="size-3" />
+                            {order.user.phone}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Payment */}
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                          <CreditCard className="size-3" />
+                          {language === 'fr' ? 'Paiement mobile money' : 'Mobile money payment'}
+                        </p>
+                        {clientMobile ? (
+                          <p className="text-sm font-mono font-semibold flex items-center gap-1">
+                            <Phone className="size-3 text-blue-600" />
+                            {clientMobile}
+                          </p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground italic">
+                            {language === 'fr' ? 'Pas de numéro mobile fourni' : 'No mobile number provided'}
+                          </p>
+                        )}
+                        {payment?.paymentReference && (
+                          <p className="text-xs text-muted-foreground">
+                            {language === 'fr' ? 'Réf: ' : 'Ref: '}{payment.paymentReference}
+                          </p>
+                        )}
+                        <p className="text-sm font-semibold text-blue-700 mt-1">
+                          {language === 'fr' ? 'Montant: ' : 'Amount: '}{fmt(payment?.amount || totalOrderAmount)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Items table */}
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>{tr('seller.product')}</TableHead>
+                            <TableHead>{tr('seller.qty')}</TableHead>
+                            <TableHead>{tr('seller.total')}</TableHead>
+                            <TableHead>{tr('seller.itemStatus')}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {items.map((item) => (
+                            <TableRow key={item.id}>
+                              <TableCell>
+                                <p className="font-medium text-sm truncate max-w-[220px]">{item.productName}</p>
+                                {item.variantName && <p className="text-xs text-muted-foreground">{item.variantName}</p>}
+                              </TableCell>
+                              <TableCell>{item.quantity}</TableCell>
+                              <TableCell className="font-medium">{fmt(item.totalPrice)}</TableCell>
+                              <TableCell>
+                                <Select
+                                  value={item.status}
+                                  onValueChange={(value) => updateOrderItemStatus(order.id, value)}
+                                >
+                                  <SelectTrigger className="w-36 h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {statusOptions.map((opt) => (
+                                      <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    {/* Payment verification actions */}
+                    {!isVerified && payment?.status !== 'FAILED' && (
+                      <div className="px-4 py-3 border-t bg-muted/20 flex flex-wrap items-center gap-2">
+                        <Button
+                          size="sm"
+                          className="bg-green-600 hover:bg-green-700 text-white"
+                          onClick={() => verifyPayment(order.id, 'verify')}
                         >
-                          <SelectTrigger className="w-36 h-8 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {statusOptions.map((opt) => (
-                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-    </div>
-  );
+                          <ShieldCheck className="size-4 mr-1.5" />
+                          {language === 'fr' ? 'Vérifier le paiement' : 'Verify payment'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="border-red-200 text-red-700 hover:bg-red-50"
+                          onClick={() => verifyPayment(order.id, 'reject')}
+                        >
+                          <XCircle className="size-4 mr-1.5" />
+                          {language === 'fr' ? 'Rejeter' : 'Reject'}
+                        </Button>
+                        <span className="text-xs text-muted-foreground ml-auto">
+                          {language === 'fr'
+                            ? '💡 Vérifiez dans votre compte MVola/Orange Money que ce numéro a bien envoyé le montant.'
+                            : '💡 Check your MVola/Orange Money account that this number actually sent the amount.'}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* WhatsApp confirmation - only after payment verified */}
+                    {isVerified && whatsappLink && (
+                      <div className="px-4 py-3 border-t bg-green-50/40 flex flex-wrap items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-xs font-medium text-green-800 flex items-center gap-1">
+                            <CheckCircle className="size-3.5" />
+                            {language === 'fr' ? 'Paiement vérifié — notifiez le client via WhatsApp' : 'Payment verified — notify customer via WhatsApp'}
+                          </p>
+                        </div>
+                        <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="w-full sm:w-auto">
+                          <Button size="sm" className="bg-green-600 hover:bg-green-700 text-white w-full">
+                            <MessageCircle className="size-4 mr-1.5" />
+                            {language === 'fr' ? 'Confirmer via WhatsApp' : 'Send WhatsApp confirmation'}
+                          </Button>
+                        </a>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // ============================================
   // PROMOTIONS
@@ -3396,6 +3632,94 @@ export default function SellerDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Public Contact Info */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Phone className="size-5 text-blue-600" />
+            {language === 'fr' ? 'Coordonnées de contact (visibles par les clients)' : 'Contact info (visible to customers)'}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {language === 'fr'
+              ? 'Ces informations sont publiques et permettent aux clients de vous contacter, de vérifier leur paiement, et de recevoir une confirmation WhatsApp.'
+              : 'These details are public and let customers contact you, verify their payment, and receive a WhatsApp confirmation.'}
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label className="flex items-center gap-1">
+                <Phone className="size-3.5 text-blue-600" />
+                {language === 'fr' ? 'Téléphone de contact' : 'Contact phone'}
+              </Label>
+              <Input
+                value={deliverySettings.contactPhone}
+                onChange={(e) => setDeliverySettings(s => ({ ...s, contactPhone: e.target.value }))}
+                placeholder={language === 'fr' ? 'Ex: +261 34 12 345 67' : 'e.g. +261 34 12 345 67'}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {language === 'fr' ? 'Numéro affiché publiquement sur votre boutique' : 'Number shown publicly on your shop'}
+              </p>
+            </div>
+            <div>
+              <Label className="flex items-center gap-1">
+                <Mail className="size-3.5 text-blue-600" />
+                {language === 'fr' ? 'Email de contact' : 'Contact email'}
+              </Label>
+              <Input
+                type="email"
+                value={deliverySettings.contactEmail}
+                onChange={(e) => setDeliverySettings(s => ({ ...s, contactEmail: e.target.value }))}
+                placeholder={language === 'fr' ? 'Ex: contact@maboutique.mg' : 'e.g. contact@myshop.mg'}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {language === 'fr' ? 'Email affiché publiquement sur votre boutique' : 'Email shown publicly on your shop'}
+              </p>
+            </div>
+            <div>
+              <Label className="flex items-center gap-1">
+                <MessageCircle className="size-3.5 text-green-600" />
+                {language === 'fr' ? 'Numéro WhatsApp' : 'WhatsApp number'}
+              </Label>
+              <Input
+                value={deliverySettings.whatsappNumber}
+                onChange={(e) => setDeliverySettings(s => ({ ...s, whatsappNumber: e.target.value }))}
+                placeholder={language === 'fr' ? 'Ex: 261341234567' : 'e.g. 261341234567'}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {language === 'fr'
+                  ? 'Numéro WhatsApp pour envoyer les confirmations de commande aux clients'
+                  : 'WhatsApp number to send order confirmations to customers'}
+              </p>
+            </div>
+            <div>
+              <Label className="flex items-center gap-1">
+                <CreditCard className="size-3.5 text-orange-600" />
+                {language === 'fr' ? 'Numéro Mobile Money (paiement)' : 'Mobile Money number (payment)'}
+              </Label>
+              <Input
+                value={deliverySettings.paymentPhone}
+                onChange={(e) => setDeliverySettings(s => ({ ...s, paymentPhone: e.target.value }))}
+                placeholder={language === 'fr' ? 'Ex: +261 38 75 164 80' : 'e.g. +261 38 75 164 80'}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                {language === 'fr'
+                  ? 'Numéro MVola/Orange Money que les clients doivent payer'
+                  : 'MVola/Orange Money number customers should pay to'}
+              </p>
+            </div>
+          </div>
+
+          <div className="p-3 rounded-lg bg-blue-50/50 border border-blue-100">
+            <p className="text-xs text-blue-700">
+              {language === 'fr'
+                ? '💡 Ces informations apparaissent sur la page publique de votre boutique et dans les instructions de paiement envoyées aux clients lors de la commande.'
+                : '💡 This info appears on your public shop page and in payment instructions sent to customers during checkout.'}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Shop Address & Delivery Settings */}
       <Card>

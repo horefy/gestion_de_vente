@@ -119,6 +119,12 @@ model Seller {
   deliveryPriceProvince  Float    @default(30000)  // Prix livraison en province
   freeDeliveryThreshold  Float    @default(250000) // Livraison gratuite au-dessus de ce montant
 
+  // Public Contact Info (visible to clients)
+  contactPhone    String?  // Numéro de contact public (mobile)
+  contactEmail    String?  // Email de contact public
+  whatsappNumber  String?  // Numéro WhatsApp pour les confirmations de commande
+  paymentPhone    String?  // Numéro Mobile Money (MVola/Orange) que les clients doivent payer
+
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -385,6 +391,10 @@ model Payment {
   metadata        String?  // JSON
   paidAt          DateTime?
   refundedAt      DateTime?
+  // Seller payment verification
+  verifiedAt      DateTime? // Quand le vendeur a vérifié le paiement
+  verifiedById    String?  // ID utilisateur vendeur qui a vérifié
+  paymentReference String? // Référence de transaction mobile money
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

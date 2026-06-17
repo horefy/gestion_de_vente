@@ -18,6 +18,8 @@ import SellerDashboard from '@/components/pages/SellerDashboard';
 import AdminDashboard from '@/components/pages/AdminDashboard';
 import { WishlistPage } from '@/components/pages/WishlistPage';
 import { OrderDetailPage } from '@/components/pages/OrderDetailPage';
+import { ShopPage } from '@/components/pages/ShopPage';
+import { ShopsPage } from '@/components/pages/ShopsPage';
 
 // Pages that sellers should not access (they have their own dashboard)
 const SELLER_RESTRICTED_PAGES = ['client-dashboard'];
@@ -66,6 +68,10 @@ function PageRouter() {
       return <OrderDetailPage />;
     case 'seller-register':
       return <AuthPage />;
+    case 'shop':
+      return <ShopPage />;
+    case 'shops':
+      return <ShopsPage />;
     default:
       return <HomePage />;
   }

@@ -33,8 +33,8 @@ export async function GET(request: Request) {
       include: {
         order: {
           include: {
-            user: { select: { id: true, name: true, email: true } },
-            payment: { select: { status: true, method: true } },
+            user: { select: { id: true, name: true, email: true, phone: true } },
+            payment: { select: { id: true, status: true, method: true, metadata: true, verifiedAt: true, verifiedById: true, paymentReference: true, amount: true } },
           },
         },
         product: { select: { id: true, name: true, slug: true, images: true } },
