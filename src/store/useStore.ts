@@ -95,6 +95,8 @@ export type Language = 'fr' | 'en';
 const AUTH_TOKEN_KEY = 'marketzone_auth_token';
 const USER_KEY = 'marketzone_user';
 const LANG_KEY = 'marketzone_lang';
+const RECENTLY_VIEWED_KEY = 'marketzone_recently_viewed';
+const MAX_RECENTLY_VIEWED = 10;
 
 // Use Next.js API routes directly (same origin, no port routing needed)
 function apiUrl(path: string): string {
@@ -142,6 +144,22 @@ export function getStoredLang(): Language {
 function setStoredLang(lang: Language) {
   if (typeof window === 'undefined') return;
   localStorage.setItem(LANG_KEY, lang);
+}
+
+// Recently viewed products - stored as array of product IDs (most recent first)
+function getStoredRecentlyViewed(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const stored = localStorage.getItem(RECENTLY_VIEWED_KEY);
+    return stored ? JSON.parse(stored) : [];
+  } catch {
+    return [];
+  }
+}
+
+function setStoredRecentlyViewed(ids: string[]) {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(RECENTLY_VIEWED_KEY, JSON.stringify(ids));
 }
 
 // Helper to get auth headers for fetch calls
@@ -205,6 +223,12 @@ interface AppStore {
   setMobileMenuOpen: (open: boolean) => void;
   isCartDrawerOpen: boolean;
   setCartDrawerOpen: (open: boolean) => void;
+
+  // Recently Viewed Products (localStorage-backed)
+  recentlyViewed: string[];
+  addRecentlyViewed: (productId: string) => void;
+  clearRecentlyViewed: () => void;
+  _hydrateRecentlyViewed: () => void;
 }
 
 export const useStore = create<AppStore>((set, get) => ({
@@ -556,4 +580,25 @@ export const useStore = create<AppStore>((set, get) => ({
   setMobileMenuOpen: (open) => set({ isMobileMenuOpen: open }),
   isCartDrawerOpen: false,
   setCartDrawerOpen: (open) => set({ isCartDrawerOpen: open }),
+
+  // Recently Viewed Products
+  recentlyViewed: [],
+  addRecentlyViewed: (productId) => {
+    if (typeof window === 'undefined') return;
+    const current = getStoredRecentlyViewed();
+    // Remove if already present (to move it to front), then prepend
+    const filtered = current.filter(id => id !== productId);
+    const updated = [productId, ...filtered].slice(0, MAX_RECENTLY_VIEWED);
+    setStoredRecentlyViewed(updated);
+    set({ recentlyViewed: updated });
+  },
+  clearRecentlyViewed: () => {
+    if (typeof window === 'undefined') return;
+    localStorage.removeItem(RECENTLY_VIEWED_KEY);
+    set({ recentlyViewed: [] });
+  },
+  _hydrateRecentlyViewed: () => {
+    const stored = getStoredRecentlyViewed();
+    set({ recentlyViewed: stored });
+  },
 }));

@@ -226,6 +226,7 @@ export async function POST(request: Request) {
       categoryId,
       productIds,
       isActive,
+      isFlashDeal,
     } = body;
 
     // Validate required fields
@@ -335,6 +336,7 @@ export async function POST(request: Request) {
       endDate: end,
       scope,
       isActive: isActive !== undefined ? isActive : true,
+      isFlashDeal: isFlashDeal === true,
       sellerId: sellerId,
       categoryId: categoryId || null,
     };

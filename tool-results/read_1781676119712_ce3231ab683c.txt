@@ -1,0 +1,1573 @@
+     1→'use client';
+     2→
+     3→import { useState, useEffect, useCallback } from 'react';
+     4→import { useStore } from '@/store/useStore';
+     5→import { t } from '@/lib/i18n';
+     6→import { Button } from '@/components/ui/button';
+     7→import { Input } from '@/components/ui/input';
+     8→import { Card, CardContent } from '@/components/ui/card';
+     9→import { Badge } from '@/components/ui/badge';
+    10→import {
+    11→  Search,
+    12→  ShoppingCart,
+    13→  Heart,
+    14→  Star,
+    15→  TrendingUp,
+    16→  Truck,
+    17→  ShieldCheck,
+    18→  Headphones,
+    19→  RotateCcw,
+    20→  ArrowRight,
+    21→  Sparkles,
+    22→  ChevronRight,
+    23→  Mail,
+    24→  Zap,
+    25→  Store,
+    26→  Package,
+    27→  ShoppingBag,
+    28→  ChevronDown,
+    29→  ChevronUp,
+    30→  Loader2,
+    31→  MapPin,
+    32→  Phone,
+    33→  MessageCircle,
+    34→  Clock,
+    35→  Flame,
+    36→  Trash2,
+    37→  Eye,
+    38→} from 'lucide-react';
+    39→import { ProductGridSkeleton, CategoryCardSkeleton, ProductCardSkeleton } from '@/components/shared/LoadingSkeleton';
+    40→import { toast } from 'sonner';
+    41→
+    42→// ============================================
+    43→// TYPES
+    44→// ============================================
+    45→interface Product {
+    46→  id: string;
+    47→  name: string;
+    48→  slug: string;
+    49→  price: number;
+    50→  comparePrice?: number;
+    51→  images: string;
+    52→  rating: number;
+    53→  reviewCount: number;
+    54→  seller: { shopName: string };
+    55→  category?: { id: string; name: string; slug: string };
+    56→  isActive: boolean;
+    57→}
+    58→
+    59→interface Category {
+    60→  id: string;
+    61→  name: string;
+    62→  slug: string;
+    63→  icon?: string;
+    64→  image?: string;
+    65→  _count?: { products: number };
+    66→}
+    67→
+    68→interface ActivePromotion {
+    69→  id: string;
+    70→  name: string;
+    71→  description?: string;
+    72→  type: string;
+    73→  value: number;
+    74→  scope: string;
+    75→  startDate: string;
+    76→  endDate: string;
+    77→  isActive: boolean;
+    78→  seller?: { id: string; shopName: string; shopSlug: string } | null;
+    79→  category?: { id: string; name: string; slug: string } | null;
+    80→}
+    81→
+    82→interface FlashSaleProduct {
+    83→  id: string;
+    84→  name: string;
+    85→  slug: string;
+    86→  price: number;
+    87→  comparePrice?: number | null;
+    88→  images: string;
+    89→  discountedPrice: number;
+    90→  seller: { shopName: string; shopSlug: string };
+    91→}
+    92→
+    93→interface FlashSale {
+    94→  id: string;
+    95→  name: string;
+    96→  description?: string | null;
+    97→  type: string;
+    98→  value: number;
+    99→  startDate: string;
+   100→  endDate: string;
+   101→  timeLeftSeconds: number;
+   102→  discountPercent: number;
+   103→  products: FlashSaleProduct[];
+   104→}
+   105→
+   106→interface Shop {
+   107→  id: string;
+   108→  shopName: string;
+   109→  shopSlug: string;
+   110→  shopDescription?: string;
+   111→  shopLogo?: string | null;
+   112→  shopBanner?: string | null;
+   113→  shopCity?: string | null;
+   114→  shopProvince?: string | null;
+   115→  shopCountry?: string;
+   116→  contactPhone?: string | null;
+   117→  contactEmail?: string | null;
+   118→  whatsappNumber?: string | null;
+   119→  paymentPhone?: string | null;
+   120→  rating: number;
+   121→  totalSales: number;
+   122→  productsCount: number;
+   123→  createdAt: string;
+   124→}
+   125→
+   126→// ============================================
+   127→// CURRENCY FORMATTING
+   128→// ============================================
+   129→function formatPrice(price: number, lang: string): string {
+   130→  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+   131→    minimumFractionDigits: 0,
+   132→    maximumFractionDigits: 0,
+   133→  }).format(price);
+   134→  return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+   135→}
+   136→
+   137→// ============================================
+   138→// STAR RATING COMPONENT
+   139→// ============================================
+   140→function StarRating({ rating, count, lang }: { rating: number; count: number; lang: string }) {
+   141→  return (
+   142→    <div className="flex items-center gap-1">
+   143→      <div className="flex items-center">
+   144→        {[1, 2, 3, 4, 5].map((star) => (
+   145→          <Star
+   146→            key={star}
+   147→            className={`size-3.5 ${
+   148→              star <= Math.round(rating)
+   149→                ? 'text-yellow-400 fill-yellow-400'
+   150→                : 'text-muted-foreground/30'
+   151→            }`}
+   152→          />
+   153→        ))}
+   154→      </div>
+   155→      {count > 0 && (
+   156→        <span className="text-xs text-muted-foreground ml-0.5">({count})</span>
+   157→      )}
+   158→    </div>
+   159→  );
+   160→}
+   161→
+   162→// ============================================
+   163→// PRODUCT CARD COMPONENT
+   164→// ============================================
+   165→function HomeProductCard({
+   166→  product,
+   167→  lang,
+   168→  onAddToCart,
+   169→  onAddToWishlist,
+   170→}: {
+   171→  product: Product;
+   172→  lang: string;
+   173→  onAddToCart: () => void;
+   174→  onAddToWishlist: () => void;
+   175→}) {
+   176→  const { navigate } = useStore();
+   177→  const [isWishlisted, setIsWishlisted] = useState(false);
+   178→  const [isImageLoaded, setIsImageLoaded] = useState(false);
+   179→
+   180→  const images = JSON.parse(product.images || '[]');
+   181→  const img = images[0] || '/placeholder.png';
+   182→
+   183→  const hasDiscount =
+   184→    product.comparePrice && product.comparePrice > product.price;
+   185→  const discountPercent = hasDiscount
+   186→    ? Math.round(
+   187→        ((product.comparePrice! - product.price) / product.comparePrice!) * 100
+   188→      )
+   189→    : 0;
+   190→
+   191→  const handleCardClick = () => {
+   192→    navigate('product', { id: product.id, slug: product.slug });
+   193→  };
+   194→
+   195→  const handleWishlist = (e: React.MouseEvent) => {
+   196→    e.stopPropagation();
+   197→    setIsWishlisted(!isWishlisted);
+   198→    onAddToWishlist();
+   199→  };
+   200→
+   201→  const handleAddToCartClick = (e: React.MouseEvent) => {
+   202→    e.stopPropagation();
+   203→    onAddToCart();
+   204→  };
+   205→
+   206→  return (
+   207→    <div
+   208→      onClick={handleCardClick}
+   209→      className="group relative rounded-xl border bg-card overflow-hidden transition-all duration-200 hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 cursor-pointer"
+   210→    >
+   211→      {/* Image Section */}
+   212→      <div className="relative aspect-square overflow-hidden bg-muted">
+   213→        <img
+   214→          src={img}
+   215→          alt={product.name}
+   216→          onLoad={() => setIsImageLoaded(true)}
+   217→          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+   218→            isImageLoaded ? 'opacity-100' : 'opacity-0'
+   219→          }`}
+   220→        />
+   221→        {!isImageLoaded && (
+   222→          <div className="absolute inset-0 bg-muted animate-pulse" />
+   223→        )}
+   224→
+   225→        {/* Discount Badge */}
+   226→        {hasDiscount && (
+   227→          <Badge className="absolute top-2 left-2 bg-blue-600 text-white border-0 text-xs font-semibold shadow-sm">
+   228→            {discountPercent}% {t('home.off', lang)}
+   229→          </Badge>
+   230→        )}
+   231→
+   232→        {/* Quick Actions Overlay */}
+   233→        <div className="absolute top-2 right-2 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-200 translate-x-2 group-hover:translate-x-0">
+   234→          <Button
+   235→            size="icon"
+   236→            variant="secondary"
+   237→            className="size-8 rounded-full shadow-md bg-white/90 hover:bg-white border-0"
+   238→            onClick={handleWishlist}
+   239→          >
+   240→            <Heart
+   241→              className={`size-4 transition-colors duration-200 ${
+   242→                isWishlisted
+   243→                  ? 'fill-red-500 text-red-500'
+   244→                  : 'text-muted-foreground'
+   245→              }`}
+   246→            />
+   247→          </Button>
+   248→        </div>
+   249→
+   250→        {/* Inactive overlay */}
+   251→        {!product.isActive && (
+   252→          <div className="absolute inset-0 bg-background/60 flex items-center justify-center">
+   253→            <Badge variant="secondary" className="text-xs">
+   254→              {t('product.outOfStock', lang)}
+   255→            </Badge>
+   256→          </div>
+   257→        )}
+   258→      </div>
+   259→
+   260→      {/* Content Section */}
+   261→      <div className="p-3 md:p-4 space-y-2">
+   262→        {/* Seller Name */}
+   263→        <p className="text-sm text-blue-600 font-semibold truncate">
+   264→          <span className="text-blue-500 font-normal text-xs">{t('product.boutique', lang)}:</span>{' '}
+   265→          {product.seller.shopName}
+   266→        </p>
+   267→
+   268→        {/* Product Name */}
+   269→        <h3 className="font-medium text-sm text-foreground line-clamp-2 leading-snug min-h-[2.5rem] group-hover:text-blue-700 transition-colors duration-200">
+   270→          {product.name}
+   271→        </h3>
+   272→
+   273→        {/* Category Link */}
+   274→        {product.category && (
+   275→          <button
+   276→            onClick={(e) => {
+   277→              e.stopPropagation();
+   278→              navigate('category', { id: product.category!.id, slug: product.category!.slug });
+   279→            }}
+   280→            className="text-xs text-muted-foreground hover:text-blue-600 transition-colors truncate block text-left"
+   281→          >
+   282→            {product.category.name}
+   283→          </button>
+   284→        )}
+   285→
+   286→        {/* Rating */}
+   287→        <StarRating rating={product.rating} count={product.reviewCount} lang={lang} />
+   288→
+   289→        {/* Price */}
+   290→        <div className="flex items-center gap-2">
+   291→          <span className="text-base font-bold text-foreground">
+   292→            {formatPrice(product.price, lang)}
+   293→          </span>
+   294→          {hasDiscount && (
+   295→            <span className="text-sm text-muted-foreground line-through">
+   296→              {formatPrice(product.comparePrice!, lang)}
+   297→            </span>
+   298→          )}
+   299→        </div>
+   300→
+   301→        {/* Add to Cart Button - 44px minimum touch target */}
+   302→        <Button
+   303→          onClick={handleAddToCartClick}
+   304→          disabled={!product.isActive}
+   305→          className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11 text-sm gap-2 mt-1"
+   306→          aria-label={`${t('product.addToCart', lang)} - ${product.name}`}
+   307→        >
+   308→          <ShoppingCart className="size-4" />
+   309→          {t('product.addToCart', lang)}
+   310→        </Button>
+   311→      </div>
+   312→    </div>
+   313→  );
+   314→}
+   315→
+   316→// ============================================
+   317→// CATEGORY CARD COMPONENT
+   318→// ============================================
+   319→function HomeCategoryCard({
+   320→  category,
+   321→  lang,
+   322→}: {
+   323→  category: Category;
+   324→  lang: string;
+   325→}) {
+   326→  const { navigate } = useStore();
+   327→  const productCount = category._count?.products ?? 0;
+   328→
+   329→  const handleClick = () => {
+   330→    navigate('category', { id: category.id, slug: category.slug });
+   331→  };
+   332→
+   333→  return (
+   334→    <button
+   335→      onClick={handleClick}
+   336→      className="group relative flex flex-col items-center justify-center rounded-xl border bg-card p-6 transition-all duration-200 hover:scale-[1.03] hover:shadow-lg hover:shadow-blue-100/50 hover:border-blue-200 cursor-pointer text-center w-full aspect-square overflow-hidden"
+   337→    >
+   338→      <div className="absolute inset-0 bg-gradient-to-br from-blue-50/0 to-blue-100/0 group-hover:from-blue-50/80 group-hover:to-blue-100/40 transition-all duration-300" />
+   339→      <div className="relative z-10 flex flex-col items-center gap-3">
+   340→        {category.image ? (
+   341→          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full overflow-hidden bg-blue-50 flex items-center justify-center ring-2 ring-blue-100 group-hover:ring-blue-200 transition-all duration-200">
+   342→            <img
+   343→              src={category.image}
+   344→              alt={category.name}
+   345→              className="w-full h-full object-cover"
+   346→            />
+   347→          </div>
+   348→        ) : (
+   349→          <div className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-blue-50 flex items-center justify-center ring-2 ring-blue-100 group-hover:ring-blue-200 group-hover:bg-blue-100 transition-all duration-200">
+   350→            {category.icon ? (
+   351→              <span className="text-2xl md:text-3xl">{category.icon}</span>
+   352→            ) : (
+   353→              <Package className="size-7 text-blue-600 group-hover:text-blue-700 transition-colors duration-200" />
+   354→            )}
+   355→          </div>
+   356→        )}
+   357→        <h3 className="font-semibold text-foreground text-sm md:text-base line-clamp-1 group-hover:text-blue-700 transition-colors duration-200">
+   358→          {category.name}
+   359→        </h3>
+   360→        <span className="text-xs text-muted-foreground">
+   361→          {productCount} {productCount <= 1 ? t('home.product', lang) : t('home.products', lang)}
+   362→        </span>
+   363→      </div>
+   364→    </button>
+   365→  );
+   366→}
+   367→
+   368→// Skeleton components imported from @/components/shared/LoadingSkeleton
+   369→
+   370→// ============================================
+   371→// SHOP CARD MINI - Carte boutique pour la home page
+   372→// ============================================
+   373→function ShopCardMini({ shop, lang }: { shop: Shop; lang: string }) {
+   374→  const { navigate } = useStore();
+   375→
+   376→  const handleVisit = () => {
+   377→    navigate('shop', { slug: shop.shopSlug });
+   378→  };
+   379→
+   380→  return (
+   381→    <Card className="group overflow-hidden border-blue-100 hover:border-blue-300 hover:shadow-lg hover:shadow-blue-100/50 transition-all duration-200 cursor-pointer" onClick={handleVisit}>
+   382→      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-blue-50 to-teal-50">
+   383→        {shop.shopBanner || shop.shopLogo ? (
+   384→          <img
+   385→            src={shop.shopBanner || shop.shopLogo || ''}
+   386→            alt={shop.shopName}
+   387→            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+   388→            onError={(e) => {
+   389→              (e.target as HTMLImageElement).style.display = 'none';
+   390→            }}
+   391→          />
+   392→        ) : null}
+   393→        {/* Logo overlay (small circle) */}
+   394→        <div className="absolute top-3 left-3 size-12 rounded-full bg-white border-2 border-white shadow-md overflow-hidden flex items-center justify-center">
+   395→          {shop.shopLogo ? (
+   396→            <img src={shop.shopLogo} alt={shop.shopName} className="w-full h-full object-cover" />
+   397→          ) : (
+   398→            <Store className="size-6 text-blue-600" />
+   399→          )}
+   400→        </div>
+   401→        {/* Products count badge */}
+   402→        <div className="absolute top-3 right-3">
+   403→          <Badge className="bg-white/90 text-blue-700 border-0 text-xs font-semibold">
+   404→            <Package className="size-3 mr-1" />
+   405→            {shop.productsCount}
+   406→          </Badge>
+   407→        </div>
+   408→      </div>
+   409→
+   410→      <CardContent className="p-4 space-y-3">
+   411→        <div>
+   412→          <h3 className="font-semibold text-foreground line-clamp-1 group-hover:text-blue-700 transition-colors">
+   413→            {shop.shopName}
+   414→          </h3>
+   415→          {shop.shopDescription && (
+   416→            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+   417→              {shop.shopDescription}
+   418→            </p>
+   419→          )}
+   420→        </div>
+   421→
+   422→        {/* Location + Rating */}
+   423→        <div className="flex items-center justify-between text-xs">
+   424→          <div className="flex items-center gap-1 text-muted-foreground">
+   425→            {shop.shopCity && (
+   426→              <>
+   427→                <MapPin className="size-3" />
+   428→                <span className="truncate max-w-[100px]">{shop.shopCity}</span>
+   429→              </>
+   430→            )}
+   431→          </div>
+   432→          <div className="flex items-center gap-1">
+   433→            <Star className="size-3 fill-yellow-400 text-yellow-400" />
+   434→            <span className="font-medium">{shop.rating?.toFixed(1) || '0.0'}</span>
+   435→          </div>
+   436→        </div>
+   437→
+   438→        {/* Contact icons */}
+   439→        {(shop.contactPhone || shop.contactEmail || shop.whatsappNumber) && (
+   440→          <div className="flex items-center gap-1.5 pt-1 border-t">
+   441→            {shop.contactPhone && (
+   442→              <a
+   443→                href={`tel:${shop.contactPhone}`}
+   444→                onClick={(e) => e.stopPropagation()}
+   445→                className="size-7 rounded-full bg-blue-50 hover:bg-blue-100 flex items-center justify-center transition-colors"
+   446→                title={shop.contactPhone}
+   447→              >
+   448→                <Phone className="size-3.5 text-blue-600" />
+   449→              </a>
+   450→            )}
+   451→            {shop.contactEmail && (
+   452→              <a
+   453→                href={`mailto:${shop.contactEmail}`}
+   454→                onClick={(e) => e.stopPropagation()}
+   455→                className="size-7 rounded-full bg-blue-50 hover:bg-blue-100 flex items-center justify-center transition-colors"
+   456→                title={shop.contactEmail}
+   457→              >
+   458→                <Mail className="size-3.5 text-blue-600" />
+   459→              </a>
+   460→            )}
+   461→            {shop.whatsappNumber && (
+   462→              <a
+   463→                href={`https://wa.me/${shop.whatsappNumber.replace(/\D/g, '')}`}
+   464→                target="_blank"
+   465→                rel="noopener noreferrer"
+   466→                onClick={(e) => e.stopPropagation()}
+   467→                className="size-7 rounded-full bg-green-50 hover:bg-green-100 flex items-center justify-center transition-colors"
+   468→                title={`WhatsApp: ${shop.whatsappNumber}`}
+   469→              >
+   470→                <MessageCircle className="size-3.5 text-green-600" />
+   471→              </a>
+   472→            )}
+   473→          </div>
+   474→        )}
+   475→
+   476→        <Button
+   477→          size="sm"
+   478→          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium"
+   479→          onClick={(e) => {
+   480→            e.stopPropagation();
+   481→            handleVisit();
+   482→          }}
+   483→        >
+   484→          <Store className="size-4 mr-1.5" />
+   485→          {lang === 'fr' ? 'Visiter' : 'Visit'}
+   486→        </Button>
+   487→      </CardContent>
+   488→    </Card>
+   489→  );
+   490→}
+   491→
+   492→// ============================================
+   493→// FLASH SALE CARD - Carte Vente Flash
+   494→// ============================================
+   495→function FlashSaleCard({
+   496→  product,
+   497→  discountPercent,
+   498→  lang,
+   499→  onAddToCart,
+   500→}: {
+   501→  product: FlashSaleProduct;
+   502→  discountPercent: number;
+   503→  lang: string;
+   504→  onAddToCart: () => void;
+   505→}) {
+   506→  const { navigate } = useStore();
+   507→  const [isImageLoaded, setIsImageLoaded] = useState(false);
+   508→  const [isAdding, setIsAdding] = useState(false);
+   509→
+   510→  const images = JSON.parse(product.images || '[]');
+   511→  const img = images[0] || '/placeholder.png';
+   512→
+   513→  const handleCardClick = () => {
+   514→    navigate('product', { id: product.id, slug: product.slug });
+   515→  };
+   516→
+   517→  const handleAddToCart = async (e: React.MouseEvent) => {
+   518→    e.stopPropagation();
+   519→    if (isAdding) return;
+   520→    setIsAdding(true);
+   521→    try {
+   522→      onAddToCart();
+   523→    } finally {
+   524→      setTimeout(() => setIsAdding(false), 800);
+   525→    }
+   526→  };
+   527→
+   528→  return (
+   529→    <div
+   530→      onClick={handleCardClick}
+   531→      className="group relative w-[200px] sm:w-[220px] shrink-0 rounded-xl overflow-hidden border border-rose-200 bg-card cursor-pointer transition-all duration-200 hover:shadow-lg hover:shadow-rose-100 hover:border-rose-300"
+   532→    >
+   533→      {/* Image with rose gradient overlay */}
+   534→      <div className="relative aspect-square overflow-hidden bg-muted">
+   535→        <img
+   536→          src={img}
+   537→          alt={product.name}
+   538→          onLoad={() => setIsImageLoaded(true)}
+   539→          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+   540→            isImageLoaded ? 'opacity-100' : 'opacity-0'
+   541→          }`}
+   542→        />
+   543→        {!isImageLoaded && <div className="absolute inset-0 bg-muted animate-pulse" />}
+   544→        {/* Rose gradient overlay */}
+   545→        <div className="absolute inset-0 bg-gradient-to-t from-rose-600/30 via-transparent to-transparent" />
+   546→        {/* Discount badge */}
+   547→        <Badge className="absolute top-2 left-2 bg-rose-600 text-white border-0 text-xs font-bold shadow-md">
+   548→          -{discountPercent}%
+   549→        </Badge>
+   550→      </div>
+   551→
+   552→      {/* Content */}
+   553→      <div className="p-3 space-y-2">
+   554→        <p className="text-[11px] text-blue-600 font-medium truncate">
+   555→          {product.seller.shopName}
+   556→        </p>
+   557→        <h3 className="text-sm font-medium text-foreground line-clamp-1 group-hover:text-rose-700 transition-colors">
+   558→          {product.name}
+   559→        </h3>
+   560→
+   561→        <div className="flex items-baseline gap-2 flex-wrap">
+   562→          <span className="text-base font-bold text-rose-600">
+   563→            {formatPrice(product.discountedPrice, lang)}
+   564→          </span>
+   565→          {product.comparePrice && product.comparePrice > product.discountedPrice && (
+   566→            <span className="text-xs text-muted-foreground line-through">
+   567→              {formatPrice(product.comparePrice, lang)}
+   568→            </span>
+   569→          )}
+   570→        </div>
+   571→
+   572→        <Button
+   573→          onClick={handleAddToCart}
+   574→          disabled={isAdding}
+   575→          className="w-full h-9 text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
+   576→          aria-label={`${lang === 'fr' ? 'Ajouter au panier' : 'Add to cart'} - ${product.name}`}
+   577→        >
+   578→          {isAdding ? (
+   579→            <Loader2 className="size-3.5 animate-spin" />
+   580→          ) : (
+   581→            <ShoppingCart className="size-3.5" />
+   582→          )}
+   583→          {lang === 'fr' ? 'Ajouter au panier' : 'Add to cart'}
+   584→        </Button>
+   585→      </div>
+   586→    </div>
+   587→  );
+   588→}
+   589→
+   590→// ============================================
+   591→// RECENTLY VIEWED CARD - Carte compacte pour produits vus récemment
+   592→// ============================================
+   593→function RecentlyViewedCard({ product, lang }: { product: Product; lang: string }) {
+   594→  const { navigate } = useStore();
+   595→  const [isImageLoaded, setIsImageLoaded] = useState(false);
+   596→
+   597→  const images = JSON.parse(product.images || '[]');
+   598→  const img = images[0] || '/placeholder.png';
+   599→
+   600→  const handleClick = () => {
+   601→    navigate('product', { id: product.id, slug: product.slug });
+   602→  };
+   603→
+   604→  return (
+   605→    <button
+   606→      onClick={handleClick}
+   607→      className="group relative w-[160px] sm:w-[180px] shrink-0 rounded-xl overflow-hidden border bg-card cursor-pointer transition-all duration-200 hover:shadow-md hover:border-blue-300 text-left"
+   608→    >
+   609→      <div className="relative aspect-square overflow-hidden bg-muted">
+   610→        <img
+   611→          src={img}
+   612→          alt={product.name}
+   613→          onLoad={() => setIsImageLoaded(true)}
+   614→          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+   615→            isImageLoaded ? 'opacity-100' : 'opacity-0'
+   616→          }`}
+   617→        />
+   618→        {!isImageLoaded && <div className="absolute inset-0 bg-muted animate-pulse" />}
+   619→        <div className="absolute top-1.5 right-1.5 size-7 rounded-full bg-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+   620→          <Eye className="size-3.5 text-blue-600" />
+   621→        </div>
+   622→      </div>
+   623→      <div className="p-2.5 space-y-1">
+   624→        <h3 className="text-xs font-medium text-foreground line-clamp-1 group-hover:text-blue-700 transition-colors">
+   625→          {product.name}
+   626→        </h3>
+   627→        <p className="text-sm font-bold text-blue-700">
+   628→          {formatPrice(product.price, lang)}
+   629→        </p>
+   630→      </div>
+   631→    </button>
+   632→  );
+   633→}
+   634→
+   635→// ============================================
+   636→// COUNTDOWN TIMER DISPLAY
+   637→// ============================================
+   638→function CountdownDisplay({ seconds, lang }: { seconds: number; lang: string }) {
+   639→  const h = Math.floor(seconds / 3600);
+   640→  const m = Math.floor((seconds % 3600) / 60);
+   641→  const s = seconds % 60;
+   642→  const pad = (n: number) => String(n).padStart(2, '0');
+   643→
+   644→  return (
+   645→    <div className="inline-flex items-center gap-1.5 bg-rose-600 text-white rounded-lg px-3 py-1.5 text-sm font-mono font-bold shadow-md">
+   646→      <Clock className="size-4 animate-pulse" />
+   647→      <span aria-label={lang === 'fr' ? 'Temps restant' : 'Time left'}>
+   648→        {pad(h)}:{pad(m)}:{pad(s)}
+   649→      </span>
+   650→    </div>
+   651→  );
+   652→}
+   653→
+   654→// ============================================
+   655→// MAIN HOME PAGE COMPONENT
+   656→// ============================================
+   657→export default function HomePage() {
+   658→  const { language, navigate, user, addToCart, searchQuery, setSearchQuery, recentlyViewed, clearRecentlyViewed } = useStore();
+   659→  const lang = language;
+   660→
+   661→  const [categories, setCategories] = useState<Category[]>([]);
+   662→  const [featuredProducts, setFeaturedProducts] = useState<Product[]>([]);
+   663→  const [newProducts, setNewProducts] = useState<Product[]>([]);
+   664→  const [activePromotions, setActivePromotions] = useState<ActivePromotion[]>([]);
+   665→  const [shops, setShops] = useState<Shop[]>([]);
+   666→  const [isLoading, setIsLoading] = useState(true);
+   667→  const [isLoadingShops, setIsLoadingShops] = useState(true);
+   668→  const [email, setEmail] = useState('');
+   669→  const [isSubscribed, setIsSubscribed] = useState(false);
+   670→  const [newsletterLoading, setNewsletterLoading] = useState(false);
+   671→
+   672→  // Flash sales state
+   673→  const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
+   674→  const [flashCountdown, setFlashCountdown] = useState<number>(0);
+   675→
+   676→  // Recently viewed products state
+   677→  const [recentlyViewedProducts, setRecentlyViewedProducts] = useState<Product[]>([]);
+   678→  const [isLoadingRecentlyViewed, setIsLoadingRecentlyViewed] = useState(false);
+   679→
+   680→  // Best sellers state
+   681→  const [bestSellers, setBestSellers] = useState<Product[]>([]);
+   682→  const [isLoadingBestSellers, setIsLoadingBestSellers] = useState(false);
+   683→
+   684→  useEffect(() => {
+   685→    async function loadData() {
+   686→      try {
+   687→        const [catRes, featRes, prodRes, promoRes, shopsRes, flashRes, bestRes] = await Promise.all([
+   688→          fetch('/api/categories').then((r) => r.json()),
+   689→          fetch('/api/products/featured').then((r) => r.json()),
+   690→          fetch('/api/products?limit=8&sort=createdAt&order=desc').then((r) => r.json()),
+   691→          fetch('/api/promotions/active?limit=6').then((r) => r.json()),
+   692→          fetch('/api/shops?limit=12').then((r) => r.json()),
+   693→          fetch('/api/flash-sales').then((r) => r.json()).catch(() => ({ success: false })),
+   694→          fetch('/api/products?sort=best-sellers&limit=8').then((r) => r.json()).catch(() => ({ success: false })),
+   695→        ]);
+   696→        if (catRes.success) setCategories(catRes.data);
+   697→        if (featRes.success) setFeaturedProducts(featRes.data);
+   698→        if (prodRes.success) setNewProducts(prodRes.data.products || prodRes.data);
+   699→        if (promoRes.success && promoRes.data) setActivePromotions(promoRes.data.promotions || []);
+   700→        if (shopsRes.success && shopsRes.data) setShops(shopsRes.data);
+   701→        if (flashRes.success && Array.isArray(flashRes.data)) {
+   702→          setFlashSales(flashRes.data);
+   703→          // Initialize countdown from the soonest-ending flash sale
+   704→          if (flashRes.data.length > 0) {
+   705→            setFlashCountdown(flashRes.data[0].timeLeftSeconds);
+   706→          }
+   707→        }
+   708→        if (bestRes.success && bestRes.data?.products) {
+   709→          setBestSellers(bestRes.data.products);
+   710→        }
+   711→      } catch (error) {
+   712→        console.error('Failed to load home data:', error);
+   713→      } finally {
+   714→        setIsLoading(false);
+   715→        setIsLoadingShops(false);
+   716→      }
+   717→    }
+   718→    loadData();
+   719→  }, []);
+   720→
+   721→  // Countdown timer: update every second until 0
+   722→  useEffect(() => {
+   723→    if (flashSales.length === 0) return;
+   724→    const timer = setInterval(() => {
+   725→      setFlashCountdown((prev) => {
+   726→        if (prev <= 1) {
+   727→          // Refresh flash sales when the timer expires
+   728→          return 0;
+   729→        }
+   730→        return prev - 1;
+   731→      });
+   732→    }, 1000);
+   733→    return () => clearInterval(timer);
+   734→  }, [flashSales]);
+   735→
+   736→  // Fetch recently viewed products when the list of IDs changes
+   737→  useEffect(() => {
+   738→    if (!recentlyViewed || recentlyViewed.length === 0) {
+   739→      setRecentlyViewedProducts([]);
+   740→      return;
+   741→    }
+   742→    let cancelled = false;
+   743→    async function loadRecentlyViewed() {
+   744→      setIsLoadingRecentlyViewed(true);
+   745→      try {
+   746→        const ids = recentlyViewed.slice(0, 8).join(',');
+   747→        const res = await fetch(`/api/products?ids=${encodeURIComponent(ids)}&limit=8`);
+   748→        const data = await res.json();
+   749→        if (cancelled) return;
+   750→        if (data.success && data.data?.products) {
+   751→          // Re-sort products to match the localStorage order (most recent first)
+   752→          const orderMap = new Map(recentlyViewed.map((id, idx) => [id, idx]));
+   753→          const sorted = [...data.data.products].sort((a, b) => {
+   754→            const ai = orderMap.has(a.id) ? orderMap.get(a.id)! : 999;
+   755→            const bi = orderMap.has(b.id) ? orderMap.get(b.id)! : 999;
+   756→            return ai - bi;
+   757→          });
+   758→          setRecentlyViewedProducts(sorted);
+   759→        }
+   760→      } catch {
+   761→        // silent
+   762→      } finally {
+   763→        if (!cancelled) setIsLoadingRecentlyViewed(false);
+   764→      }
+   765→    }
+   766→    loadRecentlyViewed();
+   767→    return () => { cancelled = true; };
+   768→  }, [recentlyViewed]);
+   769→
+   770→  const handleSearch = (e: React.FormEvent) => {
+   771→    e.preventDefault();
+   772→    if (searchQuery.trim()) {
+   773→      navigate('search', { q: searchQuery.trim() });
+   774→    }
+   775→  };
+   776→
+   777→  const handleNewsletterSubmit = async (e: React.FormEvent) => {
+   778→    e.preventDefault();
+   779→    if (!email.trim()) return;
+   780→    setNewsletterLoading(true);
+   781→    try {
+   782→      const res = await fetch('/api/newsletter', {
+   783→        method: 'POST',
+   784→        headers: { 'Content-Type': 'application/json' },
+   785→        body: JSON.stringify({ email, source: 'WEBSITE' }),
+   786→      });
+   787→      const data = await res.json();
+   788→      if (data.success) {
+   789→        setIsSubscribed(true);
+   790→        setEmail('');
+   791→        toast.success(data.message || t('home.newsletterSubscribed', lang));
+   792→        setTimeout(() => setIsSubscribed(false), 5000);
+   793→      } else {
+   794→        toast.error(data.error || 'Subscription failed');
+   795→      }
+   796→    } catch {
+   797→      toast.error('Something went wrong. Please try again.');
+   798→    } finally {
+   799→      setNewsletterLoading(false);
+   800→    }
+   801→  };
+   802→
+   803→  const handleAddToCart = useCallback(
+   804→    (product: Product) => {
+   805→      if (!user) {
+   806→        navigate('auth');
+   807→        return;
+   808→      }
+   809→      addToCart(product.id);
+   810→    },
+   811→    [user, addToCart, navigate]
+   812→  );
+   813→
+   814→  const handleAddToWishlist = useCallback(
+   815→    (product: Product) => {
+   816→      if (!user) {
+   817→        navigate('auth');
+   818→        return;
+   819→      }
+   820→      const token = localStorage.getItem('marketzone_auth_token');
+   821→      fetch('/api/wishlist/add', {
+   822→        method: 'POST',
+   823→        headers: {
+   824→          'Content-Type': 'application/json',
+   825→          ...(token ? { 'x-auth-token': token } : {}),
+   826→        },
+   827→        credentials: 'include',
+   828→        body: JSON.stringify({ productId: product.id }),
+   829→      });
+   830→    },
+   831→    [user, navigate]
+   832→  );
+   833→
+   834→  // Flash sale add-to-cart handler - adds the product and shows a sonner toast
+   835→  const handleFlashSaleAddToCart = useCallback(
+   836→    async (product: FlashSaleProduct) => {
+   837→      if (!user) {
+   838→        navigate('auth');
+   839→        return;
+   840→      }
+   841→      try {
+   842→        const success = await addToCart(product.id);
+   843→        if (success) {
+   844→          toast.success(
+   845→            lang === 'fr'
+   846→              ? `${product.name} ajouté au panier !`
+   847→              : `${product.name} added to cart!`
+   848→          );
+   849→        } else {
+   850→          toast.error(lang === 'fr' ? 'Erreur lors de l\'ajout au panier' : 'Failed to add to cart');
+   851→        }
+   852→      } catch {
+   853→        toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
+   854→      }
+   855→    },
+   856→    [user, addToCart, navigate, lang]
+   857→  );
+   858→
+   859→  // Clear all recently viewed products
+   860→  const handleClearRecentlyViewed = useCallback(() => {
+   861→    clearRecentlyViewed();
+   862→    setRecentlyViewedProducts([]);
+   863→    toast.success(lang === 'fr' ? 'Historique effacé' : 'History cleared');
+   864→  }, [clearRecentlyViewed, lang]);
+   865→
+   866→  return (
+   867→    <div className="flex flex-col">
+   868→      {/* ============================================
+   869→          HERO SECTION
+   870→          ============================================ */}
+   871→      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-teal-800">
+   872→        {/* Background pattern */}
+   873→        <div className="absolute inset-0 opacity-10">
+   874→          <div className="absolute top-0 left-0 w-72 h-72 bg-white rounded-full -translate-x-1/3 -translate-y-1/3" />
+   875→          <div className="absolute bottom-0 right-0 w-96 h-96 bg-white rounded-full translate-x-1/3 translate-y-1/3" />
+   876→          <div className="absolute top-1/2 left-1/2 w-64 h-64 bg-white rounded-full -translate-x-1/2 -translate-y-1/2" />
+   877→        </div>
+   878→
+   879→        {/* Decorative dots */}
+   880→        <div
+   881→          className="absolute inset-0 opacity-5"
+   882→          style={{
+   883→            backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)',
+   884→            backgroundSize: '30px 30px',
+   885→          }}
+   886→        />
+   887→
+   888→        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-20 lg:py-24">
+   889→          <div className="max-w-3xl mx-auto text-center space-y-6 md:space-y-8">
+   890→            {/* Badge */}
+   891→            <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm rounded-full px-4 py-2 text-white/90 text-sm font-medium">
+   892→              <Sparkles className="size-4 text-yellow-300" />
+   893→              <span>{t('home.hero.badge', lang)}</span>
+   894→            </div>
+   895→
+   896→            {/* Headline */}
+   897→            <h1 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-white leading-tight tracking-tight">
+   898→              {t('home.hero.headline', lang)}{' '}
+   899→              <span className="text-yellow-300">{t('home.hero.headlineHighlight', lang)}</span>
+   900→            </h1>
+   901→
+   902→            {/* Subheadline */}
+   903→            <p className="text-base sm:text-lg md:text-xl text-blue-100 max-w-2xl mx-auto">
+   904→              {t('home.hero.subtitle', lang)}
+   905→            </p>
+   906→
+   907→            {/* Search Bar */}
+   908→            <form onSubmit={handleSearch} className="max-w-xl mx-auto">
+   909→              <div className="relative flex items-center">
+   910→                <Search className="absolute left-4 size-5 text-muted-foreground z-10" />
+   911→                <Input
+   912→                  type="text"
+   913→                  placeholder={t('home.hero.searchPlaceholder', lang)}
+   914→                  value={searchQuery}
+   915→                  onChange={(e) => setSearchQuery(e.target.value)}
+   916→                  className="pl-12 pr-4 py-6 text-base rounded-l-xl rounded-r-none border-0 bg-white shadow-lg focus-visible:ring-0 focus-visible:ring-offset-0"
+   917→                />
+   918→                <Button
+   919→                  type="submit"
+   920→                  className="h-[52px] px-6 rounded-r-xl rounded-l-none bg-blue-800 hover:bg-blue-900 text-white border-0 shadow-lg"
+   921→                >
+   922→                  {t('home.hero.searchButton', lang)}
+   923→                </Button>
+   924→              </div>
+   925→            </form>
+   926→
+   927→            {/* CTA Buttons */}
+   928→            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 pt-2">
+   929→              <Button
+   930→                size="lg"
+   931→                onClick={() => navigate('search', { q: '' })}
+   932→                className="bg-white text-blue-700 hover:bg-blue-50 font-semibold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105"
+   933→              >
+   934→                <ShoppingBag className="size-5 mr-2" />
+   935→                {t('home.hero.shopNow', lang)}
+   936→              </Button>
+   937→              <Button
+   938→                size="lg"
+   939→                variant="outline"
+   940→                onClick={() => navigate('seller-register')}
+   941→                className="border-2 border-white/30 text-white hover:bg-white/10 font-semibold px-8 h-12 rounded-xl bg-transparent transition-all duration-200 hover:scale-105 hover:border-white/50"
+   942→              >
+   943→                <Store className="size-5 mr-2" />
+   944→                {t('nav.sellOnMarket', lang)}
+   945→              </Button>
+   946→            </div>
+   947→          </div>
+   948→        </div>
+   949→
+   950→        {/* Bottom wave */}
+   951→        <div className="absolute bottom-0 left-0 right-0">
+   952→          <svg viewBox="0 0 1440 60" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full">
+   953→            <path d="M0 60V30C240 0 480 0 720 30C960 60 1200 60 1440 30V60H0Z" fill="white" />
+   954→          </svg>
+   955→        </div>
+   956→      </section>
+   957→
+   958→      {/* ============================================
+   959→          CATEGORY SHOWCASE
+   960→          ============================================ */}
+   961→      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+   962→        <div className="flex items-center justify-between mb-6 md:mb-8">
+   963→          <div>
+   964→            <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+   965→              {t('home.shopByCategory', lang)}
+   966→            </h2>
+   967→            <p className="text-muted-foreground mt-1 text-sm md:text-base">
+   968→              {t('home.shopByCategoryDesc', lang)}
+   969→            </p>
+   970→          </div>
+   971→          <Button
+   972→            variant="ghost"
+   973→            onClick={() => navigate('search', { q: '' })}
+   974→            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+   975→          >
+   976→            {t('home.viewAll', lang)}
+   977→            <ChevronRight className="size-4" />
+   978→          </Button>
+   979→        </div>
+   980→
+   981→        {isLoading ? (
+   982→          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+   983→            {Array.from({ length: 8 }).map((_, i) => (
+   984→              <CategoryCardSkeleton key={i} />
+   985→            ))}
+   986→          </div>
+   987→        ) : categories.length > 0 ? (
+   988→          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 md:gap-6">
+   989→            {categories.slice(0, 8).map((cat) => (
+   990→              <HomeCategoryCard key={cat.id} category={cat} lang={lang} />
+   991→            ))}
+   992→          </div>
+   993→        ) : (
+   994→          <div className="text-center py-12 text-muted-foreground">
+   995→            <Package className="size-12 mx-auto mb-3 opacity-50" />
+   996→            <p className="font-medium">{t('home.noCategories', lang)}</p>
+   997→          </div>
+   998→        )}
+   999→      </section>
+  1000→
+  1001→      {/* ============================================
+  1002→          FLASH SALES - Ventes Flash avec compte à rebours
+  1003→          ============================================ */}
+  1004→      {flashSales.length > 0 && (
+  1005→        <section className="bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50 border-y border-rose-100">
+  1006→          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1007→            <div className="flex items-center justify-between mb-6 md:mb-8 gap-4 flex-wrap">
+  1008→              <div>
+  1009→                <div className="flex items-center gap-2 mb-1">
+  1010→                  <Zap className="size-6 text-rose-600" />
+  1011→                  <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1012→                    {lang === 'fr' ? '⚡ Ventes Flash' : '⚡ Flash Sales'}
+  1013→                  </h2>
+  1014→                  {flashCountdown > 0 && (
+  1015→                    <CountdownDisplay seconds={flashCountdown} lang={lang} />
+  1016→                  )}
+  1017→                </div>
+  1018→                <p className="text-muted-foreground text-sm md:text-base">
+  1019→                  {lang === 'fr'
+  1020→                    ? 'Profitez de offres exclusives à durée limitée !'
+  1021→                    : 'Enjoy exclusive limited-time offers!'}
+  1022→                </p>
+  1023→              </div>
+  1024→              <Badge className="bg-rose-100 text-rose-700 border-0 text-xs font-semibold">
+  1025→                <Flame className="size-3 mr-1" />
+  1026→                {flashSales.reduce((acc, fs) => acc + fs.products.length, 0)}{' '}
+  1027→                {lang === 'fr' ? 'produits en promo' : 'deals'}
+  1028→              </Badge>
+  1029→            </div>
+  1030→
+  1031→            {/* Horizontal scrollable row */}
+  1032→            <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin -mx-1 px-1">
+  1033→              {flashSales.flatMap((sale) =>
+  1034→                sale.products.map((product) => (
+  1035→                  <FlashSaleCard
+  1036→                    key={`${sale.id}-${product.id}`}
+  1037→                    product={product}
+  1038→                    discountPercent={sale.discountPercent}
+  1039→                    lang={lang}
+  1040→                    onAddToCart={() => handleFlashSaleAddToCart(product)}
+  1041→                  />
+  1042→                ))
+  1043→              )}
+  1044→            </div>
+  1045→          </div>
+  1046→        </section>
+  1047→      )}
+  1048→
+  1049→      {/* ============================================
+  1050→          FEATURED PRODUCTS
+  1051→          ============================================ */}
+  1052→      <section className="bg-muted/30">
+  1053→        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1054→          <div className="flex items-center justify-between mb-6 md:mb-8">
+  1055→            <div>
+  1056→              <div className="flex items-center gap-2 mb-1">
+  1057→                <TrendingUp className="size-5 text-blue-600" />
+  1058→                <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1059→                  {t('home.featured', lang)}
+  1060→                </h2>
+  1061→              </div>
+  1062→              <p className="text-muted-foreground text-sm md:text-base">
+  1063→                {t('home.featuredDesc', lang)}
+  1064→              </p>
+  1065→            </div>
+  1066→            <Button
+  1067→              variant="ghost"
+  1068→              onClick={() => navigate('search', { q: '' })}
+  1069→              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+  1070→            >
+  1071→              {t('home.viewAll', lang)}
+  1072→              <ChevronRight className="size-4" />
+  1073→            </Button>
+  1074→          </div>
+  1075→
+  1076→          {isLoading ? (
+  1077→            <ProductGridSkeleton count={8} />
+  1078→          ) : featuredProducts.length > 0 ? (
+  1079→            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+  1080→              {featuredProducts.slice(0, 8).map((product) => (
+  1081→                <HomeProductCard
+  1082→                  key={product.id}
+  1083→                  product={product}
+  1084→                  lang={lang}
+  1085→                  onAddToCart={() => handleAddToCart(product)}
+  1086→                  onAddToWishlist={() => handleAddToWishlist(product)}
+  1087→                />
+  1088→              ))}
+  1089→            </div>
+  1090→          ) : (
+  1091→            <div className="text-center py-12 text-muted-foreground">
+  1092→              <ShoppingBag className="size-12 mx-auto mb-3 opacity-50" />
+  1093→              <p className="font-medium">{t('home.noFeaturedProducts', lang)}</p>
+  1094→            </div>
+  1095→          )}
+  1096→        </div>
+  1097→      </section>
+  1098→
+  1099→      {/* ============================================
+  1100→          RECENTLY VIEWED - Vus récemment
+  1101→          ============================================ */}
+  1102→      {recentlyViewedProducts.length > 0 && (
+  1103→        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12">
+  1104→          <div className="flex items-center justify-between mb-6 md:mb-8 gap-4 flex-wrap">
+  1105→            <div>
+  1106→              <div className="flex items-center gap-2 mb-1">
+  1107→                <Eye className="size-5 text-blue-600" />
+  1108→                <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1109→                  {lang === 'fr' ? 'Vus récemment' : 'Recently Viewed'}
+  1110→                </h2>
+  1111→              </div>
+  1112→              <p className="text-muted-foreground text-sm md:text-base">
+  1113→                {lang === 'fr'
+  1114→                  ? 'Revenez sur les produits que vous avez consultés'
+  1115→                  : 'Get back to products you have viewed'}
+  1116→              </p>
+  1117→            </div>
+  1118→            <Button
+  1119→              variant="ghost"
+  1120→              size="sm"
+  1121→              onClick={handleClearRecentlyViewed}
+  1122→              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-medium gap-1.5"
+  1123→            >
+  1124→              <Trash2 className="size-4" />
+  1125→              {lang === 'fr' ? 'Tout effacer' : 'Clear all'}
+  1126→            </Button>
+  1127→          </div>
+  1128→
+  1129→          {isLoadingRecentlyViewed ? (
+  1130→            <div className="flex gap-4 overflow-hidden">
+  1131→              {Array.from({ length: 6 }).map((_, i) => (
+  1132→                <div
+  1133→                  key={i}
+  1134→                  className="w-[160px] sm:w-[180px] shrink-0 rounded-xl border bg-card overflow-hidden"
+  1135→                >
+  1136→                  <div className="aspect-square bg-muted animate-pulse" />
+  1137→                  <div className="p-2.5 space-y-2">
+  1138→                    <div className="h-3 w-3/4 bg-muted animate-pulse rounded" />
+  1139→                    <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
+  1140→                  </div>
+  1141→                </div>
+  1142→              ))}
+  1143→            </div>
+  1144→          ) : (
+  1145→            <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin -mx-1 px-1">
+  1146→              {recentlyViewedProducts.map((product) => (
+  1147→                <RecentlyViewedCard key={product.id} product={product} lang={lang} />
+  1148→              ))}
+  1149→            </div>
+  1150→          )}
+  1151→        </section>
+  1152→      )}
+  1153→
+  1154→      {/* ============================================
+  1155→          BEST SELLERS - Meilleures ventes
+  1156→          ============================================ */}
+  1157→      <section className="bg-muted/30">
+  1158→        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1159→          <div className="flex items-center justify-between mb-6 md:mb-8 gap-4 flex-wrap">
+  1160→            <div>
+  1161→              <div className="flex items-center gap-2 mb-1">
+  1162→                <Flame className="size-5 text-orange-500" />
+  1163→                <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1164→                  {t('home.bestSellers', lang)}
+  1165→                </h2>
+  1166→              </div>
+  1167→              <p className="text-muted-foreground text-sm md:text-base">
+  1168→                {lang === 'fr'
+  1169→                  ? 'Les produits les plus populaires chez MarketZone'
+  1170→                  : 'The most popular products at MarketZone'}
+  1171→              </p>
+  1172→            </div>
+  1173→            <Button
+  1174→              variant="ghost"
+  1175→              onClick={() => navigate('search', { q: '' })}
+  1176→              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+  1177→            >
+  1178→              {lang === 'fr' ? 'Voir tout' : 'See all'}
+  1179→              <ChevronRight className="size-4" />
+  1180→            </Button>
+  1181→          </div>
+  1182→
+  1183→          {isLoadingBestSellers ? (
+  1184→            <ProductGridSkeleton count={8} />
+  1185→          ) : bestSellers.length > 0 ? (
+  1186→            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+  1187→              {bestSellers.map((product) => (
+  1188→                <HomeProductCard
+  1189→                  key={product.id}
+  1190→                  product={product}
+  1191→                  lang={lang}
+  1192→                  onAddToCart={() => handleAddToCart(product)}
+  1193→                  onAddToWishlist={() => handleAddToWishlist(product)}
+  1194→                />
+  1195→              ))}
+  1196→            </div>
+  1197→          ) : (
+  1198→            <div className="text-center py-12 text-muted-foreground">
+  1199→              <TrendingUp className="size-12 mx-auto mb-3 opacity-50" />
+  1200→              <p className="font-medium">
+  1201→                {lang === 'fr' ? 'Aucune vente pour le moment' : 'No sales yet'}
+  1202→              </p>
+  1203→            </div>
+  1204→          )}
+  1205→        </div>
+  1206→      </section>
+  1207→
+  1208→      {/* ============================================
+  1209→          BOUTIQUES SECTION - Toutes les boutiques
+  1210→          ============================================ */}
+  1211→      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1212→        <div className="flex items-center justify-between mb-6 md:mb-8">
+  1213→          <div>
+  1214→            <div className="flex items-center gap-2 mb-1">
+  1215→              <Store className="size-5 text-blue-600" />
+  1216→              <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1217→                {lang === 'fr' ? 'Nos Boutiques' : 'Our Shops'}
+  1218→              </h2>
+  1219→            </div>
+  1220→            <p className="text-muted-foreground text-sm md:text-base">
+  1221→              {lang === 'fr'
+  1222→                ? 'Découvrez toutes nos boutiques et visitez-les pour explorer leurs produits'
+  1223→                : 'Discover all our shops and visit them to explore their products'}
+  1224→            </p>
+  1225→          </div>
+  1226→          <Button
+  1227→            variant="ghost"
+  1228→            onClick={() => navigate('shops')}
+  1229→            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+  1230→          >
+  1231→            {lang === 'fr' ? 'Voir tout' : 'View all'}
+  1232→            <ChevronRight className="size-4" />
+  1233→          </Button>
+  1234→        </div>
+  1235→
+  1236→        {isLoadingShops ? (
+  1237→          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+  1238→            {[1, 2, 3, 4].map((i) => (
+  1239→              <Card key={i} className="overflow-hidden">
+  1240→                <div className="aspect-[4/3] bg-muted animate-pulse" />
+  1241→                <CardContent className="p-4 space-y-3">
+  1242→                  <div className="h-5 w-3/4 bg-muted animate-pulse rounded" />
+  1243→                  <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
+  1244→                  <div className="h-9 w-full bg-muted animate-pulse rounded" />
+  1245→                </CardContent>
+  1246→              </Card>
+  1247→            ))}
+  1248→          </div>
+  1249→        ) : shops.length > 0 ? (
+  1250→          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+  1251→            {shops.slice(0, 8).map((shop) => (
+  1252→              <ShopCardMini key={shop.id} shop={shop} lang={lang} />
+  1253→            ))}
+  1254→          </div>
+  1255→        ) : (
+  1256→          <div className="text-center py-12 text-muted-foreground">
+  1257→            <Store className="size-12 mx-auto mb-3 opacity-50" />
+  1258→            <p className="font-medium">
+  1259→              {lang === 'fr' ? 'Aucune boutique disponible' : 'No shops available'}
+  1260→            </p>
+  1261→          </div>
+  1262→        )}
+  1263→      </section>
+  1264→
+  1265→      {/* ============================================
+  1266→          PROMOTIONS BANNER
+  1267→          ============================================ */}
+  1268→      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1269→        {activePromotions.length > 0 ? (
+  1270→          <div className="space-y-6">
+  1271→            <div className="flex items-center justify-between">
+  1272→              <div>
+  1273→                <div className="flex items-center gap-2 mb-1">
+  1274→                  <Zap className="size-5 text-blue-600" />
+  1275→                  <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1276→                    {t('promo.activePromos', lang)}
+  1277→                  </h2>
+  1278→                </div>
+  1279→                <p className="text-muted-foreground text-sm md:text-base">
+  1280→                  {activePromotions.length} {activePromotions.length <= 1 ? t('home.product', lang) : t('home.products', lang)} {t('promo.activePromos', lang).toLowerCase()}
+  1281→                </p>
+  1282→              </div>
+  1283→              <Button
+  1284→                variant="ghost"
+  1285→                onClick={() => navigate('search', { q: '' })}
+  1286→                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+  1287→              >
+  1288→                {t('home.viewAll', lang)}
+  1289→                <ChevronRight className="size-4" />
+  1290→              </Button>
+  1291→            </div>
+  1292→
+  1293→            {/* Featured promotion banner */}
+  1294→            {activePromotions[0] && (
+  1295→              <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 shadow-xl">
+  1296→                <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
+  1297→                <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
+  1298→                <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
+  1299→                  <div className="text-center md:text-left space-y-3">
+  1300→                    <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-sm font-semibold">
+  1301→                      <Zap className="size-4 text-yellow-300" />
+  1302→                      {t('home.promo.badge', lang)}
+  1303→                    </div>
+  1304→                    <h3 className="text-2xl md:text-4xl font-bold text-white">
+  1305→                      {activePromotions[0].type === 'PERCENTAGE'
+  1306→                        ? `${activePromotions[0].value}% ${t('promo.off', lang)}`
+  1307→                        : activePromotions[0].type === 'FIXED_AMOUNT'
+  1308→                        ? `${formatPrice(activePromotions[0].value, lang)} ${t('promo.off', lang)}`
+  1309→                        : t('promo.freeShipping', lang)}
+  1310→                      {' — '}{activePromotions[0].name}
+  1311→                    </h3>
+  1312→                    <p className="text-blue-100 text-sm md:text-base max-w-md">
+  1313→                      {activePromotions[0].description || t('home.promo.description', lang)}
+  1314→                    </p>
+  1315→                    {activePromotions[0].seller && (
+  1316→                      <p className="text-blue-200 text-xs">
+  1317→                        {t('promo.byShop', lang)} <span className="font-semibold">{activePromotions[0].seller.shopName}</span>
+  1318→                      </p>
+  1319→                    )}
+  1320→                  </div>
+  1321→                  <Button
+  1322→                    size="lg"
+  1323→                    onClick={() => navigate('search', { q: '' })}
+  1324→                    className="bg-white text-blue-700 hover:bg-blue-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
+  1325→                  >
+  1326→                    {t('home.promo.cta', lang)}
+  1327→                    <ArrowRight className="size-5 ml-2" />
+  1328→                  </Button>
+  1329→                </div>
+  1330→              </div>
+  1331→            )}
+  1332→
+  1333→            {/* Promotion cards grid */}
+  1334→            {activePromotions.length > 1 && (
+  1335→              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+  1336→                {activePromotions.slice(1).map((promo) => (
+  1337→                  <Card key={promo.id} className="border-blue-100 hover:border-blue-300 hover:shadow-md transition-all duration-200 overflow-hidden">
+  1338→                    <CardContent className="p-0">
+  1339→                      <div className="bg-gradient-to-r from-blue-50 to-teal-50 px-4 py-3 border-b border-blue-100">
+  1340→                        <div className="flex items-center justify-between">
+  1341→                          <Badge className="bg-blue-600 text-white border-0 text-xs font-bold">
+  1342→                            {promo.type === 'PERCENTAGE'
+  1343→                              ? `${promo.value}% ${t('promo.off', lang)}`
+  1344→                              : promo.type === 'FIXED_AMOUNT'
+  1345→                              ? `${formatPrice(promo.value, lang)} ${t('promo.off', lang)}`
+  1346→                              : t('promo.freeShipping', lang)}
+  1347→                          </Badge>
+  1348→                          <Badge variant="outline" className="text-xs border-blue-200 text-blue-700">
+  1349→                            {t(`promo.scope.${promo.scope}`, lang) || promo.scope}
+  1350→                          </Badge>
+  1351→                        </div>
+  1352→                      </div>
+  1353→                      <div className="p-4 space-y-2">
+  1354→                        <h4 className="font-semibold text-sm line-clamp-1">{promo.name}</h4>
+  1355→                        {promo.description && (
+  1356→                          <p className="text-xs text-muted-foreground line-clamp-2">{promo.description}</p>
+  1357→                        )}
+  1358→                        <div className="flex items-center justify-between text-xs text-muted-foreground">
+  1359→                          {promo.seller && (
+  1360→                            <span className="text-blue-600 font-medium">{promo.seller.shopName}</span>
+  1361→                          )}
+  1362→                          {promo.category && (
+  1363→                            <span>{promo.category.name}</span>
+  1364→                          )}
+  1365→                        </div>
+  1366→                      </div>
+  1367→                    </CardContent>
+  1368→                  </Card>
+  1369→                ))}
+  1370→              </div>
+  1371→            )}
+  1372→          </div>
+  1373→        ) : (
+  1374→          /* Fallback: static banner when no active promotions */
+  1375→          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-blue-600 via-blue-500 to-teal-500 shadow-xl">
+  1376→            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/4" />
+  1377→            <div className="absolute bottom-0 left-0 w-48 h-48 bg-white/10 rounded-full translate-y-1/2 -translate-x-1/4" />
+  1378→            <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6 p-6 md:p-10">
+  1379→              <div className="text-center md:text-left space-y-3">
+  1380→                <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-3 py-1 text-white text-sm font-semibold">
+  1381→                  <Zap className="size-4 text-yellow-300" />
+  1382→                  {t('home.promo.badge', lang)}
+  1383→                </div>
+  1384→                <h3 className="text-2xl md:text-4xl font-bold text-white">
+  1385→                  {t('home.promo.title', lang)}
+  1386→                </h3>
+  1387→                <p className="text-blue-100 text-sm md:text-base max-w-md">
+  1388→                  {t('home.promo.description', lang)}
+  1389→                </p>
+  1390→              </div>
+  1391→              <Button
+  1392→                size="lg"
+  1393→                onClick={() => navigate('search', { q: '' })}
+  1394→                className="bg-white text-blue-700 hover:bg-blue-50 font-bold px-8 h-12 rounded-xl shadow-lg transition-all duration-200 hover:scale-105 shrink-0"
+  1395→              >
+  1396→                {t('home.promo.cta', lang)}
+  1397→                <ArrowRight className="size-5 ml-2" />
+  1398→              </Button>
+  1399→            </div>
+  1400→          </div>
+  1401→        )}
+  1402→      </section>
+  1403→
+  1404→      {/* ============================================
+  1405→          NEW ARRIVALS
+  1406→          ============================================ */}
+  1407→      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1408→        <div className="flex items-center justify-between mb-6 md:mb-8">
+  1409→          <div>
+  1410→            <div className="flex items-center gap-2 mb-1">
+  1411→              <Sparkles className="size-5 text-blue-600" />
+  1412→              <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1413→                {t('home.newArrivals', lang)}
+  1414→              </h2>
+  1415→            </div>
+  1416→            <p className="text-muted-foreground text-sm md:text-base">
+  1417→              {t('home.newArrivalsDesc', lang)}
+  1418→            </p>
+  1419→          </div>
+  1420→          <Button
+  1421→            variant="ghost"
+  1422→            onClick={() => navigate('search', { q: '' })}
+  1423→            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+  1424→          >
+  1425→            {t('home.viewAll', lang)}
+  1426→            <ChevronRight className="size-4" />
+  1427→          </Button>
+  1428→        </div>
+  1429→
+  1430→        {isLoading ? (
+  1431→          <ProductGridSkeleton count={6} />
+  1432→        ) : newProducts.length > 0 ? (
+  1433→          <div className="flex gap-4 overflow-x-auto pb-4 md:overflow-visible md:grid md:grid-cols-4 md:pb-0 scrollbar-thin">
+  1434→            {newProducts.map((product) => (
+  1435→              <div key={product.id} className="min-w-[260px] md:min-w-0">
+  1436→                <HomeProductCard
+  1437→                  product={product}
+  1438→                  lang={lang}
+  1439→                  onAddToCart={() => handleAddToCart(product)}
+  1440→                  onAddToWishlist={() => handleAddToWishlist(product)}
+  1441→                />
+  1442→              </div>
+  1443→            ))}
+  1444→          </div>
+  1445→        ) : (
+  1446→          <div className="text-center py-12 text-muted-foreground">
+  1447→            <ShoppingBag className="size-12 mx-auto mb-3 opacity-50" />
+  1448→            <p className="font-medium">{t('home.noNewProducts', lang)}</p>
+  1449→          </div>
+  1450→        )}
+  1451→      </section>
+  1452→
+  1453→      {/* ============================================
+  1454→          WHY CHOOSE US
+  1455→          ============================================ */}
+  1456→      <section className="bg-muted/30">
+  1457→        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1458→          <div className="text-center mb-8 md:mb-10">
+  1459→            <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1460→              {t('home.whyChooseUs', lang)}
+  1461→            </h2>
+  1462→            <p className="text-muted-foreground mt-2 text-sm md:text-base">
+  1463→              {t('home.whyChooseUsDesc', lang)}
+  1464→            </p>
+  1465→          </div>
+  1466→
+  1467→          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+  1468→            <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
+  1469→              <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
+  1470→                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+  1471→                  <Truck className="size-7 text-blue-600" />
+  1472→                </div>
+  1473→                <h3 className="font-semibold text-foreground text-sm md:text-base">
+  1474→                  {t('home.freeShipping', lang)}
+  1475→                </h3>
+  1476→                <p className="text-muted-foreground text-xs md:text-sm">
+  1477→                  {t('home.freeShippingDesc', lang)}
+  1478→                </p>
+  1479→              </CardContent>
+  1480→            </Card>
+  1481→
+  1482→            <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
+  1483→              <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
+  1484→                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+  1485→                  <ShieldCheck className="size-7 text-blue-600" />
+  1486→                </div>
+  1487→                <h3 className="font-semibold text-foreground text-sm md:text-base">
+  1488→                  {t('home.securePayment', lang)}
+  1489→                </h3>
+  1490→                <p className="text-muted-foreground text-xs md:text-sm">
+  1491→                  {t('home.securePaymentDesc', lang)}
+  1492→                </p>
+  1493→              </CardContent>
+  1494→            </Card>
+  1495→
+  1496→            <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
+  1497→              <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
+  1498→                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+  1499→                  <Headphones className="size-7 text-blue-600" />
+  1500→                </div>
+  1501→                <h3 className="font-semibold text-foreground text-sm md:text-base">
+  1502→                  {t('home.support247', lang)}
+  1503→                </h3>
+  1504→                <p className="text-muted-foreground text-xs md:text-sm">
+  1505→                  {t('home.support247Desc', lang)}
+  1506→                </p>
+  1507→              </CardContent>
+  1508→            </Card>
+  1509→
+  1510→            <Card className="border-0 shadow-sm hover:shadow-md transition-shadow duration-200 bg-card">
+  1511→              <CardContent className="flex flex-col items-center text-center p-6 space-y-3">
+  1512→                <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center">
+  1513→                  <RotateCcw className="size-7 text-blue-600" />
+  1514→                </div>
+  1515→                <h3 className="font-semibold text-foreground text-sm md:text-base">
+  1516→                  {t('home.easyReturns', lang)}
+  1517→                </h3>
+  1518→                <p className="text-muted-foreground text-xs md:text-sm">
+  1519→                  {t('home.easyReturnsDesc', lang)}
+  1520→                </p>
+  1521→              </CardContent>
+  1522→            </Card>
+  1523→          </div>
+  1524→        </div>
+  1525→      </section>
+  1526→
+  1527→      {/* ============================================
+  1528→          NEWSLETTER
+  1529→          ============================================ */}
+  1530→      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+  1531→        <div className="bg-gradient-to-br from-blue-50 to-teal-50 rounded-2xl p-6 md:p-10 text-center border border-blue-100">
+  1532→          <div className="max-w-xl mx-auto space-y-4">
+  1533→            <div className="w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center mx-auto">
+  1534→              <Mail className="size-7 text-blue-600" />
+  1535→            </div>
+  1536→            <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+  1537→              {t('home.newsletterTitle', lang)}
+  1538→            </h2>
+  1539→            <p className="text-muted-foreground text-sm md:text-base">
+  1540→              {t('home.newsletterDesc', lang)}
+  1541→            </p>
+  1542→
+  1543→            {isSubscribed ? (
+  1544→              <div className="bg-blue-100 text-blue-700 rounded-xl px-4 py-3 font-medium text-sm flex items-center justify-center gap-2">
+  1545→                <ShieldCheck className="size-4" />
+  1546→                {t('home.newsletterSubscribed', lang)}
+  1547→              </div>
+  1548→            ) : (
+  1549→              <form onSubmit={handleNewsletterSubmit} className="flex gap-2 max-w-md mx-auto">
+  1550→                <Input
+  1551→                  type="email"
+  1552→                  placeholder={t('home.newsletterPlaceholder', lang)}
+  1553→                  value={email}
+  1554→                  onChange={(e) => setEmail(e.target.value)}
+  1555→                  required
+  1556→                  className="flex-1 bg-white border-blue-200 focus-visible:ring-blue-500"
+  1557→                />
+  1558→                <Button
+  1559→                  type="submit"
+  1560→                  disabled={newsletterLoading}
+  1561→                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 shrink-0"
+  1562→                >
+  1563→                  {newsletterLoading ? <Loader2 className="size-4 animate-spin" /> : t('home.newsletterSubscribe', lang)}
+  1564→                </Button>
+  1565→              </form>
+  1566→            )}
+  1567→          </div>
+  1568→        </div>
+  1569→      </section>
+  1570→    </div>
+  1571→  );
+  1572→}
+  1573→

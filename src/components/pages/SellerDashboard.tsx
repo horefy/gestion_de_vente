@@ -54,6 +54,7 @@ import {
   MessageCircle,
   CreditCard,
   ShieldCheck,
+  Zap,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -179,6 +180,7 @@ interface SellerOrderItem {
     status: string;
     createdAt: string;
     shippingAddress?: string;
+    trackingNumber?: string | null;
     user?: { id: string; name: string; email: string; phone?: string | null };
     payment?: {
       id: string;
@@ -234,6 +236,7 @@ interface SellerPromotion {
   startDate: string;
   endDate: string;
   isActive: boolean;
+  isFlashDeal?: boolean;
   scope: string; // GLOBAL, CATEGORY, PRODUCT, SELLER
   categoryId?: string | null;
   category?: { id: string; name: string; slug: string } | null;
@@ -445,6 +448,7 @@ export default function SellerDashboard() {
     categoryId: '',
     productIds: [] as string[],
     isActive: true,
+    isFlashDeal: false,
   });
 
   // Coupons
@@ -562,6 +566,10 @@ export default function SellerDashboard() {
   });
   const [savingDeliverySettings, setSavingDeliverySettings] = useState(false);
   const [deliverySettingsLoaded, setDeliverySettingsLoaded] = useState(false);
+
+  // Order status management (seller advancing orders through PROCESSING/SHIPPED/DELIVERED)
+  const [orderStatusUpdating, setOrderStatusUpdating] = useState<Record<string, boolean>>({});
+  const [orderTrackingInputs, setOrderTrackingInputs] = useState<Record<string, string>>({});
 
   // Shorthand
   const fmt = (amount: number) => formatCurrency(amount, language);
@@ -1178,6 +1186,52 @@ export default function SellerDashboard() {
       `Nous procédons à la préparation de votre colis. Merci de votre confiance ! 🙏`
     );
     return `https://wa.me/${cleanNumber}?text=${msg}`;
+  };
+
+  // ============================================
+  // FAIRE AVANCER LE STATUT D'UNE COMMANDE
+  // (CONFIRMED → PROCESSING → SHIPPED → DELIVERED)
+  // ============================================
+  const updateOrderStatus = async (
+    orderId: string,
+    status: 'PROCESSING' | 'SHIPPED' | 'DELIVERED',
+    trackingNumber?: string
+  ) => {
+    setOrderStatusUpdating((prev) => ({ ...prev, [orderId]: true }));
+    try {
+      const token = localStorage.getItem('marketzone_auth_token');
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['x-auth-token'] = token;
+      const res = await fetch(`/api/seller/orders/${orderId}/status`, {
+        method: 'PATCH',
+        headers,
+        credentials: 'include',
+        body: JSON.stringify({ status, trackingNumber }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        const successMsg: Record<'PROCESSING' | 'SHIPPED' | 'DELIVERED', string> = {
+          PROCESSING: language === 'fr' ? 'Commande en préparation — client notifié' : 'Order processing — customer notified',
+          SHIPPED: language === 'fr' ? 'Commande expédiée — client notifié' : 'Order shipped — customer notified',
+          DELIVERED: language === 'fr' ? 'Commande livrée — client notifié' : 'Order delivered — customer notified',
+        };
+        toast.success(successMsg[status]);
+        // Réinitialiser l'input de suivi pour cette commande
+        setOrderTrackingInputs((prev) => {
+          const next = { ...prev };
+          delete next[orderId];
+          return next;
+        });
+        fetchSellerOrders();
+        fetchDashboard();
+      } else {
+        toast.error(data.error || (language === 'fr' ? 'Erreur lors de la mise à jour' : 'Update failed'));
+      }
+    } catch {
+      toast.error(t('auth.networkError', language));
+    } finally {
+      setOrderStatusUpdating((prev) => ({ ...prev, [orderId]: false }));
+    }
   };
 
   // Revenue chart data from top products
@@ -2283,6 +2337,113 @@ export default function SellerDashboard() {
                         </a>
                       </div>
                     )}
+
+                    {/* Gestion du statut de la commande (CONFIRMED / PROCESSING / SHIPPED) */}
+                    {['CONFIRMED', 'PROCESSING', 'SHIPPED'].includes(order.status) && (
+                      <div className="px-4 py-3 border-t bg-blue-50/30 space-y-3">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                            <Truck className="size-3.5" />
+                            {language === 'fr' ? 'Statut de la commande' : 'Order status'}
+                          </p>
+                          <Badge className={`${getStatusColor(order.status)} border text-xs`}>
+                            {tr(`status.${order.status}`)}
+                          </Badge>
+                          {order.trackingNumber && (
+                            <span className="text-xs font-mono text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
+                              {language === 'fr' ? 'Suivi : ' : 'Tracking: '}
+                              {order.trackingNumber}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* CONFIRMED → bouton "Marquer en préparation" */}
+                        {order.status === 'CONFIRMED' && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Button
+                              size="sm"
+                              className="bg-blue-600 hover:bg-blue-700 text-white"
+                              disabled={!!orderStatusUpdating[order.id]}
+                              onClick={() => updateOrderStatus(order.id, 'PROCESSING')}
+                            >
+                              {orderStatusUpdating[order.id] ? (
+                                <Loader2 className="size-4 mr-1.5 animate-spin" />
+                              ) : (
+                                <Package className="size-4 mr-1.5" />
+                              )}
+                              {language === 'fr' ? 'Marquer en préparation' : 'Mark as processing'}
+                            </Button>
+                            <span className="text-xs text-muted-foreground">
+                              {language === 'fr'
+                                ? 'Indiquez au client que sa commande est en cours de préparation.'
+                                : 'Let the customer know their order is being prepared.'}
+                            </span>
+                          </div>
+                        )}
+
+                        {/* PROCESSING → input n° de suivi + bouton "Marquer comme expédié" */}
+                        {order.status === 'PROCESSING' && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Input
+                              type="text"
+                              placeholder={language === 'fr' ? 'Numéro de suivi (optionnel)' : 'Tracking number (optional)'}
+                              value={orderTrackingInputs[order.id] || ''}
+                              onChange={(e) =>
+                                setOrderTrackingInputs((prev) => ({
+                                  ...prev,
+                                  [order.id]: e.target.value,
+                                }))
+                              }
+                              className="h-9 w-full sm:w-64 text-sm"
+                              maxLength={100}
+                            />
+                            <Button
+                              size="sm"
+                              className="bg-blue-600 hover:bg-blue-700 text-white"
+                              disabled={!!orderStatusUpdating[order.id]}
+                              onClick={() =>
+                                updateOrderStatus(
+                                  order.id,
+                                  'SHIPPED',
+                                  orderTrackingInputs[order.id]?.trim() || undefined
+                                )
+                              }
+                            >
+                              {orderStatusUpdating[order.id] ? (
+                                <Loader2 className="size-4 mr-1.5 animate-spin" />
+                              ) : (
+                                <Truck className="size-4 mr-1.5" />
+                              )}
+                              {language === 'fr' ? 'Marquer comme expédié' : 'Mark as shipped'}
+                            </Button>
+                          </div>
+                        )}
+
+                        {/* SHIPPED → bouton "Marquer comme livré" (vert émeraude) */}
+                        {order.status === 'SHIPPED' && (
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Button
+                              size="sm"
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                              disabled={!!orderStatusUpdating[order.id]}
+                              onClick={() => updateOrderStatus(order.id, 'DELIVERED')}
+                            >
+                              {orderStatusUpdating[order.id] ? (
+                                <Loader2 className="size-4 mr-1.5 animate-spin" />
+                              ) : (
+                                <CheckCircle className="size-4 mr-1.5" />
+                              )}
+                              {language === 'fr' ? 'Marquer comme livré' : 'Mark as delivered'}
+                            </Button>
+                            <span className="text-xs text-muted-foreground">
+                              {language === 'fr'
+                                ? 'Confirmez la réception par le client pour finaliser la commande.'
+                                : 'Confirm delivery to finalize the order.'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </CardContent>
                 </Card>
               );
@@ -2302,7 +2463,7 @@ export default function SellerDashboard() {
       setPromotionForm({
         name: '', description: '', type: 'PERCENTAGE', value: '',
         minPurchase: '', maxDiscount: '', startDate: '', endDate: '',
-        scope: 'GLOBAL', categoryId: '', productIds: [], isActive: true,
+        scope: 'GLOBAL', categoryId: '', productIds: [], isActive: true, isFlashDeal: false,
       });
       setPromotionDialogOpen(true);
     };
@@ -2322,6 +2483,7 @@ export default function SellerDashboard() {
         categoryId: promo.categoryId || '',
         productIds: promo.products?.map((p) => p.id) || [],
         isActive: promo.isActive,
+        isFlashDeal: promo.isFlashDeal || false,
       });
       setPromotionDialogOpen(true);
     };
@@ -2342,6 +2504,7 @@ export default function SellerDashboard() {
           categoryId: promotionForm.scope === 'CATEGORY' ? promotionForm.categoryId || undefined : undefined,
           productIds: promotionForm.scope === 'PRODUCT' ? promotionForm.productIds : undefined,
           isActive: promotionForm.isActive,
+          isFlashDeal: promotionForm.isFlashDeal,
         };
 
         const url = editingPromotion ? `/api/promotions/${editingPromotion.id}` : '/api/promotions';
@@ -2486,17 +2649,25 @@ export default function SellerDashboard() {
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Badge className={`border text-xs ${
-                              isCurrentlyRunning ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                              isExpired ? 'bg-gray-100 text-slate-500 border-gray-200' :
-                              !promo.isActive ? 'bg-gray-100 text-slate-600 border-gray-200' :
-                              'bg-yellow-100 text-yellow-700 border-yellow-200'
-                            }`}>
-                              {isCurrentlyRunning ? tr('common.active') :
-                               isExpired ? (language === 'fr' ? 'Expirée' : 'Expired') :
-                               !promo.isActive ? tr('common.inactive') :
-                               (language === 'fr' ? 'Planifiée' : 'Scheduled')}
-                            </Badge>
+                            <div className="flex items-center gap-1 flex-wrap">
+                              <Badge className={`border text-xs ${
+                                isCurrentlyRunning ? 'bg-blue-100 text-blue-700 border-blue-200' :
+                                isExpired ? 'bg-gray-100 text-slate-500 border-gray-200' :
+                                !promo.isActive ? 'bg-gray-100 text-slate-600 border-gray-200' :
+                                'bg-yellow-100 text-yellow-700 border-yellow-200'
+                              }`}>
+                                {isCurrentlyRunning ? tr('common.active') :
+                                 isExpired ? (language === 'fr' ? 'Expirée' : 'Expired') :
+                                 !promo.isActive ? tr('common.inactive') :
+                                 (language === 'fr' ? 'Planifiée' : 'Scheduled')}
+                              </Badge>
+                              {promo.isFlashDeal && (
+                                <Badge className="border text-xs bg-rose-100 text-rose-700 border-rose-200 flex items-center gap-0.5">
+                                  <Zap className="size-3" />
+                                  {language === 'fr' ? 'Flash' : 'Flash'}
+                                </Badge>
+                              )}
+                            </div>
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-1">
@@ -2661,10 +2832,24 @@ export default function SellerDashboard() {
                   <Label>{tr('seller.promotionEndDate')} *</Label>
                   <Input type="date" value={promotionForm.endDate} onChange={(e) => setPromotionForm(f => ({ ...f, endDate: e.target.value }))} />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 flex flex-col gap-3">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input type="checkbox" checked={promotionForm.isActive} onChange={(e) => setPromotionForm(f => ({ ...f, isActive: e.target.checked }))} className="rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
                     <span className="text-sm">{tr('seller.activeLabel')}</span>
+                  </label>
+                  <label className="flex items-start gap-2 cursor-pointer p-3 rounded-lg border-2 border-rose-200 bg-rose-50 hover:bg-rose-100 transition-colors">
+                    <input type="checkbox" checked={promotionForm.isFlashDeal} onChange={(e) => setPromotionForm(f => ({ ...f, isFlashDeal: e.target.checked }))} className="mt-0.5 rounded border-rose-300 text-rose-600 focus:ring-rose-500" />
+                    <span className="text-sm">
+                      <span className="font-semibold text-rose-700 flex items-center gap-1">
+                        <Zap className="size-4" />
+                        {language === 'fr' ? 'Vente Flash' : 'Flash Sale'}
+                      </span>
+                      <span className="block text-xs text-rose-600 mt-0.5">
+                        {language === 'fr'
+                          ? 'Affiché avec un compte à rebours sur la page d\u2019accueil pour créer un sentiment d\u2019urgence.'
+                          : 'Displayed with a countdown timer on the home page to create urgency.'}
+                      </span>
+                    </span>
                   </label>
                 </div>
               </div>

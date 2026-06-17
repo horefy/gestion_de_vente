@@ -45,6 +45,10 @@ import {
   PackageCheck,
   X,
   Loader2,
+  Sparkles,
+  Eye,
+  Trash2,
+  Flame,
 } from 'lucide-react';
 import StarRating from '@/components/shared/StarRating';
 import PriceDisplay from '@/components/shared/PriceDisplay';
@@ -133,10 +137,66 @@ interface ReviewStats {
 }
 
 // ============================================
+// COMPACT PRODUCT CARD - For "Recently Viewed" horizontal scroll row
+// ============================================
+function CompactProductCard({ product, lang }: { product: any; lang: string }) {
+  const { navigate } = useStore();
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+
+  const images = JSON.parse(product.images || '[]');
+  const img = images[0] || '/placeholder.png';
+
+  const formatCompactPrice = (price: number) => {
+    const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
+    }).format(price);
+    return lang === 'fr' ? `${formatted} Ar` : `${formatted} MGA`;
+  };
+
+  const handleClick = () => {
+    navigate('product', { id: product.id, slug: product.slug });
+  };
+
+  return (
+    <button
+      onClick={handleClick}
+      className="group relative w-[160px] sm:w-[180px] shrink-0 rounded-xl overflow-hidden border bg-card cursor-pointer transition-all duration-200 hover:shadow-md hover:border-blue-300 text-left"
+    >
+      <div className="relative aspect-square overflow-hidden bg-muted">
+        <img
+          src={img}
+          alt={product.name}
+          onLoad={() => setIsImageLoaded(true)}
+          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+            isImageLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        {!isImageLoaded && <div className="absolute inset-0 bg-muted animate-pulse" />}
+        {product.isFeatured && (
+          <Badge className="absolute top-1.5 left-1.5 bg-blue-600 text-white border-0 text-[10px] font-semibold">
+            <Flame className="size-2.5 mr-0.5" />
+            {lang === 'fr' ? 'Top' : 'Top'}
+          </Badge>
+        )}
+      </div>
+      <div className="p-2.5 space-y-1">
+        <h3 className="text-xs font-medium text-foreground line-clamp-1 group-hover:text-blue-700 transition-colors">
+          {product.name}
+        </h3>
+        <p className="text-sm font-bold text-blue-700">
+          {formatCompactPrice(product.price)}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+// ============================================
 // COMPONENT
 // ============================================
 export default function ProductDetailPage() {
-  const { pageParams, navigate, addToCart, user, language } = useStore();
+  const { pageParams, navigate, addToCart, user, language, recentlyViewed, addRecentlyViewed, clearRecentlyViewed } = useStore();
   const lang = language;
   const productId = pageParams?.id || pageParams?.slug;
 
@@ -193,6 +253,14 @@ export default function ProductDetailPage() {
   const [relatedProducts, setRelatedProducts] = useState<any[]>([]);
   const [isLoadingRelated, setIsLoadingRelated] = useState(false);
 
+  // "You may also like" - related products via /api/products/related
+  const [youMayLikeProducts, setYouMayLikeProducts] = useState<any[]>([]);
+  const [isLoadingYouMayLike, setIsLoadingYouMayLike] = useState(false);
+
+  // Recently viewed products (excluding current)
+  const [recentlyViewedProducts, setRecentlyViewedProducts] = useState<any[]>([]);
+  const [isLoadingRecentlyViewed, setIsLoadingRecentlyViewed] = useState(false);
+
   // Tab
   const [activeTab, setActiveTab] = useState('description');
 
@@ -217,6 +285,10 @@ export default function ProductDetailPage() {
         if (cancelled) return;
         if (data.success && data.data) {
           setProduct(data.data);
+          // Record this product visit in the recently viewed list
+          if (data.data?.id) {
+            addRecentlyViewed(data.data.id);
+          }
           if (data.data.variants?.length > 0) {
             setSelectedVariant(data.data.variants[0]);
             try {
@@ -320,6 +392,77 @@ export default function ProductDetailPage() {
     loadRelated();
     return () => { cancelled = true; };
   }, [product?.category?.slug, product?.id]);
+
+  // ============================================
+  // FETCH "YOU MAY ALSO LIKE" PRODUCTS
+  // Uses the dedicated /api/products/related endpoint which sorts by
+  // isFeatured DESC, salesCount DESC, rating DESC.
+  // ============================================
+  useEffect(() => {
+    if (!product?.id) return;
+    let cancelled = false;
+
+    async function loadYouMayLike() {
+      setIsLoadingYouMayLike(true);
+      try {
+        const res = await fetch(`/api/products/related?productId=${product.id}&limit=8`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.success && Array.isArray(data.data)) {
+          setYouMayLikeProducts(data.data);
+        }
+      } catch {
+        // silent
+      } finally {
+        if (!cancelled) setIsLoadingYouMayLike(false);
+      }
+    }
+
+    loadYouMayLike();
+    return () => { cancelled = true; };
+  }, [product?.id]);
+
+  // ============================================
+  // FETCH RECENTLY VIEWED PRODUCTS (excluding current)
+  // Uses the global recentlyViewed list from the store and fetches their details.
+  // ============================================
+  useEffect(() => {
+    if (!product?.id) return;
+    // Filter out the current product from the recently viewed list
+    const otherIds = recentlyViewed.filter((id) => id !== product.id).slice(0, 8);
+    if (otherIds.length === 0) {
+      setRecentlyViewedProducts([]);
+      return;
+    }
+    let cancelled = false;
+
+    async function loadRecentlyViewed() {
+      setIsLoadingRecentlyViewed(true);
+      try {
+        const idsParam = otherIds.join(',');
+        const res = await fetch(`/api/products?ids=${encodeURIComponent(idsParam)}&limit=8`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.success && data.data?.products) {
+          // Re-sort products to match the localStorage order
+          const orderMap = new Map(otherIds.map((id, idx) => [id, idx]));
+          const sorted = [...data.data.products].sort((a, b) => {
+            const ai = orderMap.has(a.id) ? orderMap.get(a.id)! : 999;
+            const bi = orderMap.has(b.id) ? orderMap.get(b.id)! : 999;
+            return ai - bi;
+          });
+          setRecentlyViewedProducts(sorted);
+        }
+      } catch {
+        // silent
+      } finally {
+        if (!cancelled) setIsLoadingRecentlyViewed(false);
+      }
+    }
+
+    loadRecentlyViewed();
+    return () => { cancelled = true; };
+  }, [product?.id, recentlyViewed]);
 
   // ============================================
   // COMPUTED VALUES
@@ -1368,6 +1511,77 @@ export default function ProductDetailPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {relatedProducts.map((p: any) => (
                 <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ========== YOU MAY ALSO LIKE ========== */}
+      {(youMayLikeProducts.length > 0 || isLoadingYouMayLike) && (
+        <section className="mt-12">
+          <div className="flex items-center gap-2 mb-6">
+            <Sparkles className="size-5 text-blue-600" />
+            <h2 className="text-xl md:text-2xl font-bold text-foreground">
+              {lang === 'fr' ? 'Vous aimerez aussi' : 'You may also like'}
+            </h2>
+          </div>
+          {isLoadingYouMayLike ? (
+            <ProductGridSkeleton count={4} />
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+              {youMayLikeProducts.map((p: any) => (
+                <ProductCard key={p.id} product={p} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ========== RECENTLY VIEWED ========== */}
+      {recentlyViewedProducts.length > 0 && (
+        <section className="mt-12">
+          <div className="flex items-center justify-between mb-6 gap-4 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Eye className="size-5 text-blue-600" />
+              <h2 className="text-xl md:text-2xl font-bold text-foreground">
+                {lang === 'fr' ? 'Vus récemment' : 'Recently Viewed'}
+              </h2>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                clearRecentlyViewed();
+                setRecentlyViewedProducts([]);
+                toast.success(lang === 'fr' ? 'Historique effacé' : 'History cleared');
+              }}
+              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-medium gap-1.5"
+            >
+              <Trash2 className="size-4" />
+              {lang === 'fr' ? 'Tout effacer' : 'Clear all'}
+            </Button>
+          </div>
+
+          {isLoadingRecentlyViewed ? (
+            <div className="flex gap-4 overflow-hidden">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="w-[160px] sm:w-[180px] shrink-0 rounded-xl border bg-card overflow-hidden"
+                >
+                  <div className="aspect-square bg-muted animate-pulse" />
+                  <div className="p-2.5 space-y-2">
+                    <div className="h-3 w-3/4 bg-muted animate-pulse rounded" />
+                    <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin -mx-1 px-1">
+              {recentlyViewedProducts.map((p: any) => (
+                <CompactProductCard key={p.id} product={p} lang={lang} />
               ))}
             </div>
           )}

@@ -30,6 +30,11 @@ import {
   Pencil,
   Bell,
   AlertTriangle,
+  ShoppingCart,
+  TrendingDown,
+  Calendar,
+  Trophy,
+  Crown,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -71,7 +76,76 @@ import {
 // ============================================
 // TYPES
 // ============================================
-type AdminTab = 'overview' | 'users' | 'sellers' | 'orders' | 'products' | 'notifications';
+type AdminTab = 'overview' | 'users' | 'sellers' | 'orders' | 'products' | 'notifications' | 'analytics';
+
+type AnalyticsPeriod = 7 | 14 | 30 | 90;
+
+interface AnalyticsSummary {
+  totalRevenue: number;
+  ordersCount: number;
+  newUsersCount: number;
+  newSellersCount: number;
+  avgOrderValue: number;
+  pendingApprovals: number;
+  activeProducts: number;
+}
+
+interface AnalyticsComparisons {
+  prevTotalRevenue: number;
+  prevOrdersCount: number;
+  prevNewUsersCount: number;
+  revenueChange: number;
+  ordersChange: number;
+  usersChange: number;
+}
+
+interface RevenueByDay {
+  date: string;
+  revenue: number;
+  orders: number;
+}
+
+interface TopSeller {
+  sellerId: string;
+  shopName: string;
+  shopLogo: string | null;
+  ordersCount: number;
+  revenue: number;
+  rating: number;
+}
+
+interface TopProduct {
+  productId: string;
+  name: string;
+  images: string[];
+  quantitySold: number;
+  revenue: number;
+  shopName: string;
+}
+
+interface AnalyticsRecentOrder {
+  id: string;
+  orderNumber: string;
+  userName: string;
+  totalAmount: number;
+  status: string;
+  createdAt: string;
+}
+
+interface OrdersByStatusItem {
+  status: string;
+  count: number;
+}
+
+interface AnalyticsData {
+  summary: AnalyticsSummary;
+  comparisons: AnalyticsComparisons;
+  revenueByDay: RevenueByDay[];
+  topSellers: TopSeller[];
+  topProducts: TopProduct[];
+  recentOrders: AnalyticsRecentOrder[];
+  ordersByStatus: OrdersByStatusItem[];
+}
 
 interface AdminStats {
   totalUsers: number;
@@ -285,6 +359,11 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
+  // Analytics states
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsPeriod, setAnalyticsPeriod] = useState<AnalyticsPeriod>(30);
+
   // Product detail dialog
   const [productDetailDialogOpen, setProductDetailDialogOpen] = useState(false);
   const [viewingProduct, setViewingProduct] = useState<AdminProduct | null>(null);
@@ -356,6 +435,29 @@ export default function AdminDashboard() {
       if (data.success) setProducts(data.data?.products || data.data || []);
     } catch { /* silent */ }
   }, []);
+
+  // Fetch analytics data (only when analytics tab is active)
+  const fetchAnalytics = useCallback(async (period: AnalyticsPeriod) => {
+    setAnalyticsLoading(true);
+    try {
+      const res = await fetch(`/api/admin/analytics?days=${period}`, {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (data.success) setAnalyticsData(data.data);
+    } catch {
+      /* silent */
+    } finally {
+      setAnalyticsLoading(false);
+    }
+  }, [getAuthHeaders]);
+
+  useEffect(() => {
+    if (activeTab === 'analytics') {
+      fetchAnalytics(analyticsPeriod);
+    }
+  }, [activeTab, analyticsPeriod, fetchAnalytics]);
 
   useEffect(() => {
     let cancelled = false;
@@ -470,6 +572,7 @@ export default function AdminDashboard() {
   // Nav items
   const navItems: { key: AdminTab; icon: React.ReactNode; label: string; badge?: number }[] = [
     { key: 'overview', icon: <LayoutDashboard className="size-4" />, label: t('admin.overview', language) },
+    { key: 'analytics', icon: <BarChart3 className="size-4" />, label: language === 'fr' ? 'Statistiques' : 'Analytics' },
     { key: 'users', icon: <Users className="size-4" />, label: t('admin.users', language), badge: stats?.totalUsers },
     { key: 'sellers', icon: <Store className="size-4" />, label: t('admin.sellers', language), badge: stats?.pendingSellers },
     { key: 'orders', icon: <ShoppingBag className="size-4" />, label: t('admin.orders', language), badge: stats?.totalOrders },
@@ -492,6 +595,8 @@ export default function AdminDashboard() {
     switch (activeTab) {
       case 'overview':
         return renderOverview();
+      case 'analytics':
+        return renderAnalytics();
       case 'users':
         return renderUsers();
       case 'sellers':
@@ -668,6 +773,541 @@ export default function AdminDashboard() {
       </div>
     </div>
   );
+
+  // ============================================
+  // ANALYTICS
+  // ============================================
+  const ANALYTICS_PERIODS: AnalyticsPeriod[] = [7, 14, 30, 90];
+
+  const renderChangeBadge = (change: number) => {
+    if (change === 0) {
+      return (
+        <Badge className="text-xs border bg-slate-100 text-slate-600 border-slate-200">
+          — 0%
+        </Badge>
+      );
+    }
+    const positive = change > 0;
+    return (
+      <Badge
+        className={`text-xs border ${
+          positive
+            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+            : 'bg-rose-50 text-rose-700 border-rose-200'
+        }`}
+      >
+        {positive ? (
+          <TrendingUp className="size-3 mr-0.5" />
+        ) : (
+          <TrendingDown className="size-3 mr-0.5" />
+        )}
+        {positive ? '+' : ''}
+        {change.toFixed(1)}%
+      </Badge>
+    );
+  };
+
+  const renderAnalyticsStatCard = ({
+    icon,
+    label,
+    value,
+    change,
+    iconBg,
+  }: {
+    icon: React.ReactNode;
+    label: string;
+    value: string | number;
+    change?: number;
+    iconBg: string;
+  }) => (
+    <Card className="hover:shadow-md transition-shadow">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between gap-2">
+          <div className={`p-2.5 rounded-xl ${iconBg}`}>{icon}</div>
+          {change != null && renderChangeBadge(change)}
+        </div>
+        <p className="text-sm text-muted-foreground mt-3">{label}</p>
+        <p className="text-2xl font-bold tracking-tight">{value}</p>
+      </CardContent>
+    </Card>
+  );
+
+  const renderRevenueChart = () => {
+    if (!analyticsData) return null;
+    const data = analyticsData.revenueByDay;
+    if (!data.length) {
+      return (
+        <div className="h-64 flex items-center justify-center text-muted-foreground text-sm">
+          {language === 'fr' ? 'Aucune donnée disponible' : 'No data available'}
+        </div>
+      );
+    }
+    const maxRevenue = Math.max(...data.map((d) => d.revenue), 1);
+    // Choose label density to avoid crowding
+    let labelEvery = 1;
+    if (data.length > 60) labelEvery = 14;
+    else if (data.length > 30) labelEvery = 7;
+    else if (data.length > 14) labelEvery = 3;
+    else if (data.length > 7) labelEvery = 2;
+
+    return (
+      <div>
+        {/* Chart */}
+        <div className="flex items-end gap-[2px] h-56 w-full" role="img" aria-label={language === 'fr' ? "Évolution du chiffre d'affaires" : 'Revenue trend'}>
+          {data.map((d) => {
+            const heightPct = maxRevenue > 0 ? (d.revenue / maxRevenue) * 100 : 0;
+            const hasValue = d.revenue > 0;
+            return (
+              <div
+                key={d.date}
+                className="flex-1 min-w-0 flex flex-col justify-end h-full group relative"
+                title={`${formatDate(d.date, language)} — ${fc(d.revenue)} (${d.revenue} ${language === 'fr' ? 'Ar' : 'MGA'} • ${d.orders} ${language === 'fr' ? 'commandes' : 'orders'})`}
+              >
+                <div
+                  className={`w-full rounded-t-sm transition-all duration-200 ${
+                    hasValue
+                      ? 'bg-blue-600 group-hover:bg-blue-700'
+                      : 'bg-slate-100'
+                  }`}
+                  style={{ height: `${Math.max(hasValue ? 4 : 2, heightPct)}%` }}
+                />
+              </div>
+            );
+          })}
+        </div>
+        {/* X-axis labels */}
+        <div className="flex gap-[2px] mt-2">
+          {data.map((d, idx) => {
+            const showLabel = idx % labelEvery === 0 || idx === data.length - 1;
+            return (
+              <div key={d.date} className="flex-1 min-w-0 text-center">
+                {showLabel && (
+                  <span className="text-[10px] text-muted-foreground whitespace-nowrap">
+                    {new Date(d.date).toLocaleDateString(
+                      language === 'fr' ? 'fr-FR' : 'en-US',
+                      { day: '2-digit', month: '2-digit' }
+                    )}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {/* Y-axis max */}
+        <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+          <span>
+            {language === 'fr' ? 'Max' : 'Max'}: <span className="font-medium text-foreground">{fc(maxRevenue)}</span>
+          </span>
+          <span>
+            {language === 'fr' ? 'Période' : 'Period'}: {analyticsPeriod} {language === 'fr' ? 'jours' : 'days'}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const renderTopSellers = () => {
+    if (!analyticsData) return null;
+    const sellers = analyticsData.topSellers;
+    if (!sellers.length) {
+      return (
+        <p className="text-muted-foreground text-sm text-center py-8">
+          {language === 'fr' ? 'Aucun vendeur sur cette période' : 'No sellers in this period'}
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-2">
+        {sellers.map((s, idx) => (
+          <div
+            key={s.sellerId}
+            className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors"
+          >
+            <div
+              className={`size-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                idx === 0
+                  ? 'bg-yellow-100 text-yellow-700'
+                  : idx === 1
+                  ? 'bg-slate-200 text-slate-700'
+                  : idx === 2
+                  ? 'bg-orange-100 text-orange-700'
+                  : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {idx === 0 ? <Crown className="size-4" /> : idx + 1}
+            </div>
+            <div className="size-9 rounded-lg bg-blue-50 flex items-center justify-center shrink-0 overflow-hidden">
+              {s.shopLogo ? (
+                <img src={s.shopLogo} alt={s.shopName} className="size-full object-cover" />
+              ) : (
+                <Store className="size-4 text-blue-600" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm truncate">{s.shopName}</p>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>
+                  {s.ordersCount} {language === 'fr' ? 'commandes' : 'orders'}
+                </span>
+                <span className="flex items-center gap-0.5">
+                  <Star className="size-3 text-yellow-500 fill-yellow-500" />
+                  {s.rating?.toFixed(1) || '0.0'}
+                </span>
+              </div>
+            </div>
+            <p className="font-semibold text-sm text-blue-700 shrink-0">{fc(s.revenue)}</p>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderTopProducts = () => {
+    if (!analyticsData) return null;
+    const products = analyticsData.topProducts;
+    if (!products.length) {
+      return (
+        <p className="text-muted-foreground text-sm text-center py-8">
+          {language === 'fr' ? 'Aucun produit vendu sur cette période' : 'No products sold in this period'}
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-2">
+        {products.map((p, idx) => (
+          <div
+            key={p.productId}
+            className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/50 transition-colors"
+          >
+            <div
+              className={`size-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                idx === 0
+                  ? 'bg-yellow-100 text-yellow-700'
+                  : idx === 1
+                  ? 'bg-slate-200 text-slate-700'
+                  : idx === 2
+                  ? 'bg-orange-100 text-orange-700'
+                  : 'bg-muted text-muted-foreground'
+              }`}
+            >
+              {idx === 0 ? <Trophy className="size-4" /> : idx + 1}
+            </div>
+            <div className="w-9 h-9 rounded-lg bg-muted overflow-hidden shrink-0 flex items-center justify-center">
+              {p.images?.[0] ? (
+                <img src={p.images[0]} alt={p.name} className="w-full h-full object-cover" />
+              ) : (
+                <Package className="size-4 text-muted-foreground" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-medium text-sm truncate">{p.name}</p>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{p.shopName || '—'}</span>
+                <span>•</span>
+                <span>
+                  {p.quantitySold} {language === 'fr' ? 'vendus' : 'sold'}
+                </span>
+              </div>
+            </div>
+            <p className="font-semibold text-sm text-blue-700 shrink-0">{fc(p.revenue)}</p>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderOrdersByStatusBars = () => {
+    if (!analyticsData) return null;
+    const items = analyticsData.ordersByStatus;
+    const total = items.reduce((sum, it) => sum + it.count, 0);
+    if (total === 0) {
+      return (
+        <p className="text-muted-foreground text-sm text-center py-8">
+          {language === 'fr' ? 'Aucune commande sur cette période' : 'No orders in this period'}
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-2.5">
+        {items.map((it) => {
+          const pct = total > 0 ? (it.count / total) * 100 : 0;
+          return (
+            <div key={it.status} className="space-y-1">
+              <div className="flex items-center justify-between text-xs">
+                <Badge className={`${getStatusColor(it.status)} border text-xs`}>
+                  {t(`status.${it.status}`, language)}
+                </Badge>
+                <span className="text-muted-foreground">
+                  {it.count} ({pct.toFixed(0)}%)
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-muted overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor:
+                      it.status === 'DELIVERED'
+                        ? '#059669'
+                        : it.status === 'CANCELLED'
+                        ? '#ef4444'
+                        : it.status === 'REFUNDED'
+                        ? '#f97316'
+                        : it.status === 'PENDING'
+                        ? '#eab308'
+                        : it.status === 'CONFIRMED'
+                        ? '#2563eb'
+                        : it.status === 'PROCESSING'
+                        ? '#9333ea'
+                        : it.status === 'SHIPPED'
+                        ? '#0d9488'
+                        : '#64748b',
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderRecentOrdersTable = () => {
+    if (!analyticsData) return null;
+    const rows = analyticsData.recentOrders;
+    if (!rows.length) {
+      return (
+        <p className="text-muted-foreground text-sm text-center py-8">
+          {language === 'fr' ? 'Aucune commande récente' : 'No recent orders'}
+        </p>
+      );
+    }
+    return (
+      <div className="overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{language === 'fr' ? 'N° Commande' : 'Order #'}</TableHead>
+              <TableHead>{language === 'fr' ? 'Client' : 'Customer'}</TableHead>
+              <TableHead>{language === 'fr' ? 'Montant' : 'Amount'}</TableHead>
+              <TableHead>{t('admin.status', language)}</TableHead>
+              <TableHead>{language === 'fr' ? 'Date' : 'Date'}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((o) => (
+              <TableRow key={o.id}>
+                <TableCell className="font-medium text-sm text-blue-700">
+                  {o.orderNumber}
+                </TableCell>
+                <TableCell className="text-sm">{o.userName}</TableCell>
+                <TableCell className="font-medium text-sm">{fc(o.totalAmount)}</TableCell>
+                <TableCell>
+                  <Badge className={`${getStatusColor(o.status)} border text-xs`}>
+                    {t(`status.${o.status}`, language)}
+                  </Badge>
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                  {fd(o.createdAt)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    );
+  };
+
+  const renderAnalytics = () => {
+    const isFr = language === 'fr';
+    return (
+      <div className="space-y-6">
+        {/* Header + Period selector */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-bold flex items-center gap-2">
+              <BarChart3 className="size-7 text-blue-600" />
+              {isFr ? 'Statistiques' : 'Analytics'}
+            </h2>
+            <p className="text-muted-foreground mt-1">
+              {isFr
+                ? "Analyse détaillée des performances de la plateforme"
+                : 'Detailed platform performance analysis'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Calendar className="size-4 text-muted-foreground" />
+            <div className="flex bg-muted rounded-lg p-1 gap-0.5">
+              {ANALYTICS_PERIODS.map((p) => (
+                <Button
+                  key={p}
+                  size="sm"
+                  variant="ghost"
+                  className={`h-8 px-3 text-xs ${
+                    analyticsPeriod === p
+                      ? 'bg-white text-blue-700 shadow-sm font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                  onClick={() => setAnalyticsPeriod(p)}
+                  disabled={analyticsLoading}
+                >
+                  {p}{isFr ? 'j' : 'd'}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Loading skeleton */}
+        {analyticsLoading && !analyticsData ? (
+          <div className="flex items-center justify-center py-32">
+            <Loader2 className="size-8 animate-spin text-blue-600" />
+          </div>
+        ) : !analyticsData ? (
+          <EmptyState
+            icon={<BarChart3 className="size-16" strokeWidth={1} />}
+            title={isFr ? 'Aucune donnée disponible' : 'No data available'}
+            description={isFr ? "Impossible de charger les statistiques." : 'Could not load analytics data.'}
+          />
+        ) : (
+          <>
+            {/* Stat cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              {renderAnalyticsStatCard({
+                icon: <DollarSign className="size-5 text-emerald-600" />,
+                label: isFr ? "Chiffre d'affaires" : 'Total Revenue',
+                value: fc(analyticsData.summary.totalRevenue),
+                change: analyticsData.comparisons.revenueChange,
+                iconBg: 'bg-emerald-50',
+              })}
+              {renderAnalyticsStatCard({
+                icon: <ShoppingCart className="size-5 text-blue-600" />,
+                label: isFr ? 'Commandes' : 'Orders',
+                value: analyticsData.summary.ordersCount,
+                change: analyticsData.comparisons.ordersChange,
+                iconBg: 'bg-blue-50',
+              })}
+              {renderAnalyticsStatCard({
+                icon: <Users className="size-5 text-purple-600" />,
+                label: isFr ? 'Nouveaux utilisateurs' : 'New Users',
+                value: analyticsData.summary.newUsersCount,
+                change: analyticsData.comparisons.usersChange,
+                iconBg: 'bg-purple-50',
+              })}
+              {renderAnalyticsStatCard({
+                icon: <TrendingUp className="size-5 text-yellow-600" />,
+                label: isFr ? 'Valeur panier moyen' : 'Avg Order Value',
+                value: fc(analyticsData.summary.avgOrderValue),
+                iconBg: 'bg-yellow-50',
+              })}
+            </div>
+
+            {/* Secondary info row */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <Card className="bg-muted/30">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{isFr ? 'Nouveaux vendeurs' : 'New Sellers'}</p>
+                  <p className="text-lg font-bold text-teal-700">{analyticsData.summary.newSellersCount}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-muted/30">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{isFr ? 'Approbations en attente' : 'Pending Approvals'}</p>
+                  <p className="text-lg font-bold text-orange-700">{analyticsData.summary.pendingApprovals}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-muted/30">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{isFr ? 'Produits actifs' : 'Active Products'}</p>
+                  <p className="text-lg font-bold text-blue-700">{analyticsData.summary.activeProducts}</p>
+                </CardContent>
+              </Card>
+              <Card className="bg-muted/30">
+                <CardContent className="p-3 text-center">
+                  <p className="text-xs text-muted-foreground">{isFr ? 'CA période précédente' : 'Prev. Period Revenue'}</p>
+                  <p className="text-lg font-bold text-slate-700">{fc(analyticsData.comparisons.prevTotalRevenue)}</p>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Revenue chart */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <BarChart3 className="size-5 text-blue-600" />
+                  {isFr ? "Évolution du chiffre d'affaires" : 'Revenue trend'}
+                </CardTitle>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {isFr
+                    ? `Sur les ${analyticsPeriod} derniers jours`
+                    : `Over the last ${analyticsPeriod} days`}
+                </p>
+              </CardHeader>
+              <CardContent>{renderRevenueChart()}</CardContent>
+            </Card>
+
+            {/* Top sellers + Top products */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Store className="size-5 text-blue-600" />
+                    {isFr ? 'Top 5 vendeurs' : 'Top 5 Sellers'}
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    {isFr ? 'Par chiffre d’affaires' : 'By revenue'}
+                  </p>
+                </CardHeader>
+                <CardContent>{renderTopSellers()}</CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Package className="size-5 text-blue-600" />
+                    {isFr ? 'Top 5 produits' : 'Top 5 Products'}
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    {isFr ? 'Par quantité vendue' : 'By quantity sold'}
+                  </p>
+                </CardHeader>
+                <CardContent>{renderTopProducts()}</CardContent>
+              </Card>
+            </div>
+
+            {/* Orders by status + Recent orders */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Activity className="size-5 text-blue-600" />
+                    {isFr ? 'Commandes par statut' : 'Orders by Status'}
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    {isFr ? 'Distribution sur la période' : 'Distribution over the period'}
+                  </p>
+                </CardHeader>
+                <CardContent>{renderOrdersByStatusBars()}</CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <ShoppingBag className="size-5 text-blue-600" />
+                    {isFr ? 'Commandes récentes' : 'Recent Orders'}
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground">
+                    {isFr ? '10 dernières commandes' : 'Last 10 orders'}
+                  </p>
+                </CardHeader>
+                <CardContent>{renderRecentOrdersTable()}</CardContent>
+              </Card>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  };
 
   // ============================================
   // USERS

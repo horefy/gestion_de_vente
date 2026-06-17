@@ -78,7 +78,7 @@ function PageRouter() {
 }
 
 export default function Home() {
-  const { checkAuth, loadCart, loadNotifications, user, isLoadingAuth, _hydrateLanguage } = useStore();
+  const { checkAuth, loadCart, loadNotifications, user, isLoadingAuth, _hydrateLanguage, _hydrateRecentlyViewed } = useStore();
   const role = user?.role || 'CLIENT';
   const isSellerOrAdmin = role === 'SELLER' || role === 'ADMIN';
   const initialized = useRef(false);
@@ -90,8 +90,9 @@ export default function Home() {
     initialized.current = true;
 
     const init = async () => {
-      // Hydrate language from localStorage (after mount to avoid hydration mismatch)
+      // Hydrate language and recently viewed from localStorage (after mount to avoid hydration mismatch)
       _hydrateLanguage();
+      _hydrateRecentlyViewed();
       await checkAuth();
       // Load cart for all users after auth is resolved
       await loadCart();

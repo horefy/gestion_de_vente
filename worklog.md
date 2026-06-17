@@ -232,3 +232,192 @@ Stage Summary:
 - Verified via agent-browser: HomePage renders "Nos Boutiques" section with TechZone card showing contact phone link, ShopsPage renders with "Toutes les boutiques" header and search filters, ShopPage renders with all contact info (Phone, Email, WhatsApp) clickable, SellerDashboard Settings renders "Coordonnées de contact" Card with 4 input fields
 - Lint passes cleanly for all modified files (no new errors introduced)
 - Dev server runs without errors after Prisma client regeneration
+
+---
+Task ID: 7
+Agent: full-stack-developer
+Task: Order lifecycle management - cancel + status management + timeline UI
+
+Work Log:
+- Read worklog.md, existing /api/orders/[id]/status/route.ts (ADMIN), /api/seller/orders/[orderId]/verify-payment/route.ts, lib/auth.ts, lib/notifications.ts, lib/db.ts, prisma/schema.prisma (OrderStatusHistory model), OrderDetailPage.tsx, SellerDashboard.tsx (renderOrders, SellerOrderItem interface, verifyPayment, buildWhatsappConfirmLink, fetchSellerOrders)
+- Created src/app/api/orders/[id]/cancel/route.ts (POST):
+  - Auth via getAuthUserFromRequest; 401 if no user, 404 if order missing, 403 if not owner/admin
+  - Only allows cancellation when status is in ['PENDING','CONFIRMED','PROCESSING'] (400 otherwise)
+  - Sets status=CANCELLED, cancelledAt=now
+  - Creates OrderStatusHistory (actorRole=CLIENT, note = body.reason or 'Annulé par le client')
+  - Marks payments as REFUNDED with refundedAt
+  - Notifies each seller (via createNotification) of the cancellation with orderNumber and reason
+- Created src/app/api/orders/[id]/timeline/route.ts (GET):
+  - Auth check: owner, seller with items in the order, or admin (403 otherwise)
+  - Returns OrderStatusHistory entries merged with synthesized entries from timestamps:
+    * PENDING from order.createdAt (if no history entry exists for PENDING)
+    * CONFIRMED from payment.verifiedAt (note: 'Paiement vérifié') when present
+    * DELIVERED from order.deliveredAt when present
+    * CANCELLED from order.cancelledAt when present
+  - Merged and sorted by createdAt ascending
+  - Returns { timeline, currentStatus, trackingNumber, paymentStatus } for context
+- Created src/app/api/seller/orders/[orderId]/status/route.ts (PATCH):
+  - Auth: SELLER or ADMIN; resolves seller profile, verifies seller has items in the order (404 otherwise)
+  - Accepts { status: 'PROCESSING'|'SHIPPED'|'DELIVERED', trackingNumber?, note? }
+  - Validates forward-only transition via STATUS_FLOW map; rejects backward/identical (400)
+  - Enforces seller-specific allowed next step (CONFIRMED→PROCESSING, PROCESSING→SHIPPED, SHIPPED→DELIVERED). If seller tries to advance a PENDING order, returns 400 with clear message
+  - Sets trackingNumber when SHIPPED + trackingNumber provided
+  - Sets deliveredAt = now when DELIVERED
+  - Creates OrderStatusHistory (actorRole=SELLER, note = tracking or note)
+  - Notifies the client (title depends on status: 'Commande en préparation' / 'Commande expédiée' / 'Commande livrée', message includes orderNumber and trackingNumber when SHIPPED)
+- Modified src/components/pages/OrderDetailPage.tsx:
+  - Added timeline state, cancel dialog state (cancelReason, cancelling, cancelDialogOpen)
+  - Added loadTimeline callback that fetches GET /api/orders/[id]/timeline on mount
+  - Added handleCancel function: POSTs to /api/orders/[id]/cancel with reason, shows success toast via sonner, refreshes order + timeline
+  - Added visual "Suivi de commande" timeline Card with 5 vertical steps (PENDING→CONFIRMED→PROCESSING→SHIPPED→DELIVERED), each with an icon (Clock, CreditCard, Package, Truck, CheckCircle), label, and timestamp from timeline API
+    * Completed steps = blue-600 fill with CheckCircle2 icon
+    * Current step = blue-600 fill with ring-4 ring-blue-100 highlight
+    * Future steps = muted slate-300 with "En attente" / "Pending"
+  - Added prominent blue info box "Numéro de suivi: XXX" when order.trackingNumber is set (Truck icon, font-mono)
+  - Added red "Commande annulée" banner with reason (from timeline CANCELLED entry's note) when status is CANCELLED
+  - Added red outline "Annuler la commande" button next to the status badge, visible only when order.status in ['PENDING','CONFIRMED','PROCESSING'] and user is the order owner (order.userId === user.id)
+  - Cancel button opens Dialog with optional Textarea reason + confirm/cancel buttons; spinner on confirm button while submitting
+  - All labels bilingual FR/EN via inline `lang === 'fr' ? '...' : '...'`
+  - Preserved existing InvoiceDownload, items list, summary, address, payment cards
+- Modified src/components/pages/SellerDashboard.tsx:
+  - Extended SellerOrderItem.order interface to include optional trackingNumber
+  - Added state: orderStatusUpdating (Record<string, boolean>), orderTrackingInputs (Record<string, string>)
+  - Added updateOrderStatus(orderId, status, trackingNumber?) function: PATCHes /api/seller/orders/[orderId]/status, shows sonner toast on success, resets tracking input, refreshes orders + dashboard via fetchSellerOrders/fetchDashboard
+  - In renderOrders() added a "Gestion du statut de la commande" section below the WhatsApp confirmation block, visible only when order.status is in ['CONFIRMED','PROCESSING','SHIPPED']:
+    * Row showing Truck icon + "Statut de la commande" label + current status Badge + tracking number chip if set
+    * CONFIRMED → blue "Marquer en préparation" button (Package icon) → calls updateOrderStatus(order.id, 'PROCESSING')
+    * PROCESSING → Input for tracking number (h-9, w-full sm:w-64) + blue "Marquer comme expédié" button (Truck icon) → calls updateOrderStatus with the input value
+    * SHIPPED → emerald "Marquer comme livré" button (CheckCircle icon) → calls updateOrderStatus(order.id, 'DELIVERED')
+    * All buttons show Loader2 spinner while orderStatusUpdating[order.id] is true and are disabled during update
+  - Did NOT touch any other tab (settings, products, coupons, promotions, notifications, overview) — only the orders rendering was modified
+  - Existing payment verification UI (verifyPayment, verify/reject buttons, WhatsApp confirmation link) is fully preserved and unchanged
+- Ran `bun run lint`: no errors or warnings for any of the modified/created files. The only lint issue in src/ is in ClientDashboard.tsx (pre-existing, not my file).
+- Smoke-tested all three new endpoints with curl (no auth): all returned HTTP 401 (Unauthorized) as expected, confirming successful compilation (dev log: "GET /api/orders/test-id/timeline 401", "POST /api/orders/test-id/cancel 401", "PATCH /api/seller/orders/test-id/status 401")
+- Verified home page (HTTP 200) still compiles after the component modifications (page.tsx statically imports OrderDetailPage and SellerDashboard)
+
+Stage Summary:
+- Three new backend API routes implementing client-side cancellation, timeline retrieval, and seller-side status advancement, with OrderStatusHistory audit trail and Notification fan-out to the relevant parties (sellers notified on cancel; client notified on each seller status change)
+- OrderDetailPage now provides a complete order-tracking experience: a 5-step visual timeline (PENDING→DELIVERED) with icons/timestamps/highlight states, a prominent tracking-number info box, an annulation banner for cancelled orders, and an owner-only cancellation flow with optional reason dialog
+- SellerDashboard orders tab lets sellers advance orders through PROCESSING → SHIPPED (with tracking number capture) → DELIVERED directly from the order card, with per-button loading spinners and automatic list refresh; the existing payment verification UI is untouched and continues to drive the CONFIRMED transition
+- All UI is bilingual FR/EN using the inline `lang === 'fr'` pattern, currency formatted as `... Ar`, blue-600/blue-700 primary, slate neutrals, emerald-600 only for the WhatsApp/delivered button — consistent with the project's design system
+- All responses follow `{ success, data?, error? }`; 401/403/404/400 status codes used appropriately; existing /api/orders/[id]/status/route.ts (ADMIN) left unchanged
+
+---
+Task ID: 8
+Agent: full-stack-developer
+Task: Admin analytics dashboard with charts
+
+Work Log:
+- Read worklog.md + AdminDashboard.tsx (1,269 lines) to understand existing tab structure (overview | users | sellers | orders | products | notifications), blue-600/slate theme, formatCurrency helper, getStatusColor helper
+- Confirmed src/lib/auth.ts exposes getAuthUserFromRequest (used this, not getUserFromToken which doesn't exist) — mirrors /api/admin/stats pattern
+- Created src/app/api/admin/analytics/route.ts (GET): ADMIN-only auth (401/403), ?days= validated against [7,14,30,90] (default 30). Computes 7 data sections:
+  1. summary: totalRevenue (excl CANCELLED/REFUNDED), ordersCount, newUsersCount, newSellersCount, avgOrderValue, pendingApprovals, activeProducts
+  2. comparisons: prevTotalRevenue/prevOrdersCount/prevNewUsersCount + revenueChange/ordersChange/usersChange (pct change, edge-case: prev=0 → 100%)
+  3. revenueByDay: full date range [periodStart..today] UTC with 0-filled empty days, returns {date, revenue, orders}[]
+  4. topSellers: OrderItem aggregation grouped by seller, top 5 by revenue, returns {sellerId, shopName, shopLogo, ordersCount, revenue, rating}
+  5. topProducts: OrderItem aggregation grouped by product, top 5 by quantity sold, returns {productId, name, images[], quantitySold, revenue, shopName}
+  6. recentOrders: last 10 with userName joined
+  7. ordersByStatus: {status, count}[] for all 7 statuses (zero-filled)
+  - SQLite-safe: fetches orders >= prevPeriodStart in one query, buckets in JS by ISO date
+- Modified src/components/pages/AdminDashboard.tsx to add new Analytics tab:
+  - Added 'analytics' to AdminTab union + 9 TS interfaces (AnalyticsPeriod, AnalyticsSummary, AnalyticsComparisons, RevenueByDay, TopSeller, TopProduct, AnalyticsRecentOrder, OrdersByStatusItem, AnalyticsData)
+  - Added icons ShoppingCart, TrendingDown, Calendar, Trophy, Crown
+  - Added state: analyticsData, analyticsLoading, analyticsPeriod (default 30)
+  - Added fetchAnalytics(period) callback + useEffect that triggers when activeTab === 'analytics' or period changes
+  - Added 'analytics' nav item (BarChart3 icon, bilingual label Statistiques/Analytics) right after Overview
+  - Implemented renderAnalytics() + 7 helpers: renderChangeBadge, renderAnalyticsStatCard, renderRevenueChart (CSS bar chart), renderTopSellers, renderTopProducts, renderOrdersByStatusBars, renderRecentOrdersTable
+  - Period selector: 4 segmented buttons (7j/14j/30j/90j), active highlighted
+  - 4 KPI stat cards (responsive 2x2 mobile / 4x1 desktop): Revenue (emerald + change badge), Orders (blue + change), New Users (purple + change), Avg Order Value (yellow)
+  - Secondary info row: New Sellers, Pending Approvals, Active Products, Prev Period Revenue
+  - Revenue bar chart: pure-CSS flex bars, blue-600 fill, slate-100 for empty days, title attr for hover, density-adaptive X-axis labels, Max + Period indicators
+  - Top 5 sellers: rank pill (Crown for #1), shop logo, name, order count + rating stars, revenue
+  - Top 5 products: rank pill (Trophy for #1), product image, name, shop + qty sold, revenue
+  - Orders by status: per-status row with Badge + count + % + horizontal progress bar with status-specific colors (emerald/rose/orange/yellow/blue/purple/teal)
+  - Recent orders: compact Table (Order # / Customer / Amount / Status / Date), last 10
+  - Loading spinner + EmptyState fallback; bilingual via inline `language === 'fr' ? ... : ...`
+- Verified end-to-end via curl: 30d → totalRevenue 25,307,004 Ar, 5 orders, 13 new users, 5 new sellers, 31 revenueByDay entries, topSellers [TechZone 23.1M, FashionHub 2.2M], topProducts [Nike Air Max 270 (4 sold), Sony WH-1000XM5 (3 sold), iPhone 15 Pro Max (2 sold), HP Spectre (2 sold), Yoga Mat (1 sold)]; 7d/14d/30d/90d all correct counts; invalid ?days=365 falls back to 30; client → 403; no auth → 401
+- Verified via agent-browser: clicked Panneau admin → clicked Statistiques tab → all sections render correctly (4 stat cards with +100.0% emerald badges, revenue chart with date labels 18/05...17/06 and Max: 22,990,000 Ar, Top 5 vendeurs showing TechZone + FashionHub, Top 5 produits showing Nike + Sony, Recent orders table); clicked 7j → "Période: 7 jours"; clicked 90j → "Période: 90 jours"
+- bun run lint: zero errors and zero warnings for both AdminDashboard.tsx and analytics/route.ts
+
+Stage Summary:
+- New file: src/app/api/admin/analytics/route.ts — comprehensive ADMIN-only analytics endpoint with 7 data sections, period-over-period comparisons, SQLite-safe JS date bucketing
+- Modified file: src/components/pages/AdminDashboard.tsx — new "Statistiques / Analytics" tab (between Overview and Users) with period selector (7/14/30/90 days), 4 KPI stat cards with emerald/rose change badges, secondary info row, pure-CSS revenue bar chart with adaptive label density, Top 5 sellers + Top 5 products ranking tables with medal pills (Crown/Trophy), orders-by-status horizontal bar visualization with status-specific colors, recent orders compact table
+- Fully bilingual FR/EN via inline conditionals; Ariary currency; blue-600/slate theme with emerald-for-positive/rose-for-negative change indicators; NO indigo, NO default blue-500/400
+- Lint clean for both modified files; dev server compiles; verified end-to-end via curl + agent-browser
+
+---
+Task ID: 9
+Agent: full-stack-developer
+Task: Client engagement - recently viewed + recommended products + flash sales
+
+Work Log:
+- Read worklog.md (Tasks 1-8) and existing HomePage.tsx, ProductDetailPage.tsx, /api/products/route.ts to understand patterns and prior work
+- Verified that all 5 in-scope files were already implemented in the working tree (file mtimes today 05:33–05:55) and confirmed each meets the task spec:
+  - src/app/api/flash-sales/route.ts (GET, public) — uses $queryRaw for the promotion lookup to bypass the stale cached Prisma client that does not know about the isFlashDeal column; joins products via the _ProductToPromotion Prisma join table; computes discounted price (PERCENTAGE / FIXED_AMOUNT / FREE_SHIPPING) and timeLeftSeconds; sorts by endDate ASC; limits to 4
+  - src/app/api/products/related/route.ts (GET, public, ?productId=xxx&limit=8) — finds source product (404 if missing), fetches related from same category excluding self, joins seller + inventory, re-sorts in JS by isFeatured DESC → salesCount DESC → rating DESC, returns {id, name, slug, price, comparePrice, images, isFeatured, salesCount, rating, reviewCount, stock, seller:{shopName, shopSlug}}
+  - src/app/api/products/route.ts (modified) — added `sort=best-sellers` alias (normalized to salesCount orderBy) and `ids=id1,id2,...` query param (filters by explicit ID list, used by both Recently Viewed sections)
+  - src/components/pages/HomePage.tsx (modified) — added 3 sections (existing sections untouched):
+    * "Ventes Flash / Flash Sales" after hero/categories (before featured products): header with Zap icon + live countdown timer (useEffect + setInterval decrementing every second, initialised from soonest-ending flash sale's timeLeftSeconds), horizontal scrollable row of FlashSaleCard components (rose gradient image overlay, -X% rose badge, strikethrough original price + rose discounted price, rose-600 "Ajouter au panier" button calling addToCart + sonner toast); section only renders when flashSales.length > 0
+    * "Vus récemment / Recently Viewed" after featured products: header with Eye icon + "Tout effacer" ghost button calling clearRecentlyViewed(); fetches products via /api/products?ids=...&limit=8 re-sorted to match the store order; horizontal scrollable row of compact RecentlyViewedCard components navigating to product detail on click; only renders when recentlyViewed.length > 0
+    * "Meilleures ventes / Best Sellers" after Recently Viewed: fetches /api/products?sort=best-sellers&limit=8; 2-col (mobile) / 4-col (desktop) grid of HomeProductCard components
+    * New sub-components: FlashSaleCard, RecentlyViewedCard, CountdownDisplay
+  - src/components/pages/ProductDetailPage.tsx (modified) — added 2 sections after the existing reviews tab:
+    * "Vous aimerez aussi / You may also like": fetches /api/products/related?productId=xxx&limit=8; 2-col / 4-col grid of ProductCard components; header with Sparkles icon; only renders when products.length > 0
+    * "Vus récemment / Recently Viewed": filters recentlyViewed to exclude current productId, fetches details via /api/products?ids=...&limit=8 re-sorted to match store order, horizontal scrollable row of CompactProductCard components
+    * addRecentlyViewed(product.id) is called inside the existing product-load useEffect right after the product is fetched, so every visit is recorded
+    * New sub-component: CompactProductCard
+- Ran bun run lint: zero errors and zero warnings in any of the 5 modified/created files. The only lint error in src/ is in ClientDashboard.tsx (pre-existing, out of scope)
+- Verified all endpoints with curl: /api/flash-sales → 200 with active flash sale (iPhone 15 Pro Max 15% off, timeLeftSeconds:6544); /api/products/related?productId=<valid> → 200 with related products from same category (Sony WH-1000XM5, Samsung Galaxy S24 Ultra, ...); /api/products/related?productId=nonexistent → 404 as required; /api/products?sort=best-sellers&limit=8 → 200 with salesCount-DESC products
+- Checked dev.log: clean 200 responses for /api/flash-sales, /api/products?sort=best-sellers, /api/products/related, and GET / (HomePage). Older "no such table: _ProductPromotion" errors in the log are from a previous iteration of the flash-sales route before it was corrected to use _ProductToPromotion; the current endpoint works correctly (HTTP 200 with proper data)
+- Verified useStore.ts exposes recentlyViewed, addRecentlyViewed, clearRecentlyViewed, _hydrateRecentlyViewed (lines 228-231, 585-602) — used as-is, not modified
+- Wrote work record to /agent-ctx/9-full-stack-developer.md
+
+Stage Summary:
+- New file: src/app/api/flash-sales/route.ts — public GET endpoint listing up to 4 active flash-deal promotions with linked products, discounted prices, timeLeftSeconds, and discountPercent; sorts by endDate ASC; uses $queryRaw to bypass stale Prisma client cache
+- New file: src/app/api/products/related/route.ts — public GET ?productId=xxx&limit=8 returning related products from the same category, sorted by isFeatured DESC → salesCount DESC → rating DESC; 404 when source product is missing
+- Modified: src/app/api/products/route.ts — added `sort=best-sellers` alias (normalized to salesCount orderBy) and `ids=id1,id2,...` query param (used by both Recently Viewed sections)
+- Modified: src/components/pages/HomePage.tsx — three new sections (Flash Sales with live countdown, Recently Viewed with clear-all, Best Sellers grid) inserted around the existing Featured Products section without breaking any existing section; new sub-components FlashSaleCard, RecentlyViewedCard, CountdownDisplay; flash-sale add-to-cart shows sonner toast
+- Modified: src/components/pages/ProductDetailPage.tsx — calls addRecentlyViewed(productId) on product load; two new sections (Vous aimerez aussi via /api/products/related, and Vus récemment filtering out current product); new sub-component CompactProductCard
+- Fully bilingual FR/EN via inline conditionals; Ariary currency via Intl.NumberFormat('fr-FR'); blue-600/700 primary, slate neutrals, rose/red for flash-sale urgency, amber not needed; uses Lucide icons (Zap, Clock, Flame, Eye, Trash2, Sparkles, TrendingUp, ChevronRight, Star); shadcn/ui Card, Button, Badge; sonner for toasts
+- All API responses follow { success: boolean, data?, error? } shape; 404 returned for missing source product in /related; all endpoints public (no auth)
+- bun run lint passes cleanly for all 5 modified/created files; no compile errors in dev.log for these endpoints; verified end-to-end via curl
+
+---
+Task ID: 10
+Agent: main
+Task: Add competitive sales features - order lifecycle, admin analytics, client engagement, flash sales
+
+Work Log:
+- Updated Prisma schema: added OrderStatusHistory model (orderId, status, note, actorId, actorRole, createdAt) with index on [orderId, createdAt]; added isFlashDeal Boolean field to Promotion model
+- Ran `bun run db:push` to sync schema and regenerate Prisma client
+- Updated useStore.ts: added recentlyViewed state (string[]), addRecentlyViewed action (localStorage-backed, max 10 items, dedupes + moves to front), clearRecentlyViewed action, _hydrateRecentlyViewed action, RECENTLY_VIEWED_KEY constant
+- Updated page.tsx: call _hydrateRecentlyViewed() during app initialization alongside _hydrateLanguage()
+- Launched 3 parallel subagents:
+  - Task 7 (Order lifecycle): created /api/orders/[id]/cancel (POST), /api/orders/[id]/timeline (GET), /api/seller/orders/[orderId]/status (PATCH); updated OrderDetailPage with visual 5-step timeline + cancel dialog; updated SellerDashboard orders tab with status management (Marquer en préparation / Marquer comme expédié + tracking number / Marquer comme livré)
+  - Task 8 (Admin analytics): created /api/admin/analytics (GET with ?days=7|14|30|90); updated AdminDashboard with new "Statistiques" tab containing period selector, 4 KPI cards with period-over-period % change, CSS bar chart for revenue trend, top 5 sellers table, top 5 products table, orders by status distribution, recent orders table
+  - Task 9 (Client engagement): created /api/products/related (GET), /api/flash-sales (GET); updated /api/products to support ?sort=best-sellers and ?ids= params; updated HomePage with 3 new sections (⚡ Ventes Flash with live countdown, Vus récemment, Meilleures ventes); updated ProductDetailPage with "Vous aimerez aussi" + "Vus récemment" sections + addRecentlyViewed on mount
+- Added isFlashDeal support to promotions API: POST /api/promotions now accepts isFlashDeal field; PUT /api/promotions/[id] now accepts isFlashDeal field
+- Updated SellerDashboard promotion form: added isFlashDeal to SellerPromotion interface, promotionForm state, openAddPromotion reset, openEditPromotion, savePromotion payload; added "Vente Flash" checkbox with rose-themed styling and explanatory text in the promotion dialog; added "Flash" badge next to promotion status in the promotions list; imported Zap icon from lucide-react
+- Restarted dev server to pick up regenerated Prisma client (OrderStatusHistory relation)
+- Verified all features via agent-browser:
+  - HomePage: ⚡ Ventes Flash section with -15% iPhone 15 Pro Max + countdown; Meilleures ventes section; Vus récemment appears after visiting products
+  - ProductDetailPage: "Produits similaires" + "Vous aimerez aussi" sections with related products; recently viewed tracking works
+  - AdminDashboard: Statistiques tab renders with 7j/14j/30j/90j period selector, 4 KPI cards (Chiffre d'affaires, Commandes, Nouveaux utilisateurs, Valeur panier moyen), revenue chart, Top 5 vendeurs, Top 5 produits, Commandes par statut, Commandes récentes
+  - SellerDashboard: Promotions tab has "Vente Flash" checkbox in creation dialog with explanatory text; promotions list shows "Flash" badge; Orders tab shows "Marquer en préparation" status management button
+  - OrderDetailPage: "Suivi de commande" timeline section + "Annuler la commande" button + cancel dialog with optional reason field
+- Verified APIs via curl: /api/flash-sales returns 200 with active flash sale data; /api/orders/[id]/timeline returns 200 with timeline entries; /api/admin/analytics returns 200 with full analytics payload
+- Lint passes cleanly for all modified files (only pre-existing ClientDashboard.tsx warning remains)
+
+Stage Summary:
+- 6 new competitive features added across all 3 user spaces (client, seller, admin):
+  1. Order tracking timeline + client cancellation (client space)
+  2. Seller order status management with tracking numbers (seller space)
+  3. Admin analytics dashboard with charts and KPIs (admin space)
+  4. Flash sales with live countdown timer (client + seller spaces)
+  5. Recently viewed products with localStorage persistence (client space)
+  6. Recommended/related products + best sellers (client space)
+- New Prisma model: OrderStatusHistory (tracks all order status changes with actor info)
+- New API routes: /api/orders/[id]/cancel, /api/orders/[id]/timeline, /api/seller/orders/[orderId]/status, /api/admin/analytics, /api/products/related, /api/flash-sales
+- Modified API routes: /api/promotions (POST + PUT now support isFlashDeal), /api/products (GET now supports ?sort=best-sellers and ?ids=)
+- Modified components: HomePage (3 new sections), ProductDetailPage (2 new sections + recently viewed tracking), OrderDetailPage (timeline + cancel), SellerDashboard (flash sale checkbox + order status management), AdminDashboard (analytics tab), useStore (recentlyViewed state), page.tsx (hydrate recently viewed)
+- Dev server running on port 3000 without errors; all features browser-verified

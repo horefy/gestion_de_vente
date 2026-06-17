@@ -167,6 +167,9 @@ export async function PUT(
     if (body.isActive !== undefined) {
       updateData.isActive = body.isActive;
     }
+    if (body.isFlashDeal !== undefined) {
+      updateData.isFlashDeal = body.isFlashDeal === true;
+    }
     if (body.scope !== undefined) {
       const validScopes = ['GLOBAL', 'CATEGORY', 'PRODUCT', 'SELLER'];
       if (!validScopes.includes(body.scope)) {

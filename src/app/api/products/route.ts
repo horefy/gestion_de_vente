@@ -9,7 +9,9 @@ export async function GET(request: Request) {
     const search = searchParams.get('search');
     const minPrice = searchParams.get('minPrice');
     const maxPrice = searchParams.get('maxPrice');
-    const sort = searchParams.get('sort') || 'createdAt';
+    // Normalize "best-sellers" alias to salesCount sort
+    const rawSort = searchParams.get('sort') || 'createdAt';
+    const sort = rawSort === 'best-sellers' ? 'salesCount' : rawSort;
     const order = searchParams.get('order') || 'desc';
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '12');
@@ -19,7 +21,17 @@ export async function GET(request: Request) {
     const user = await getAuthUserFromRequest(request);
     const canSeeInactive = includeInactive && user && (user.role === 'ADMIN' || user.role === 'SELLER');
 
+    // Optional: filter by a specific set of product IDs (used by "recently viewed" sections)
+    const idsParam = searchParams.get('ids');
+    const requestedIds = idsParam
+      ? idsParam.split(',').map((s) => s.trim()).filter(Boolean)
+      : null;
+
     const where: any = canSeeInactive ? {} : { isActive: true };
+
+    if (requestedIds && requestedIds.length > 0) {
+      where.id = { in: requestedIds };
+    }
 
     if (category) {
       where.category = { slug: category };

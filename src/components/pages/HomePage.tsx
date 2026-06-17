@@ -31,6 +31,10 @@ import {
   MapPin,
   Phone,
   MessageCircle,
+  Clock,
+  Flame,
+  Trash2,
+  Eye,
 } from 'lucide-react';
 import { ProductGridSkeleton, CategoryCardSkeleton, ProductCardSkeleton } from '@/components/shared/LoadingSkeleton';
 import { toast } from 'sonner';
@@ -73,6 +77,30 @@ interface ActivePromotion {
   isActive: boolean;
   seller?: { id: string; shopName: string; shopSlug: string } | null;
   category?: { id: string; name: string; slug: string } | null;
+}
+
+interface FlashSaleProduct {
+  id: string;
+  name: string;
+  slug: string;
+  price: number;
+  comparePrice?: number | null;
+  images: string;
+  discountedPrice: number;
+  seller: { shopName: string; shopSlug: string };
+}
+
+interface FlashSale {
+  id: string;
+  name: string;
+  description?: string | null;
+  type: string;
+  value: number;
+  startDate: string;
+  endDate: string;
+  timeLeftSeconds: number;
+  discountPercent: number;
+  products: FlashSaleProduct[];
 }
 
 interface Shop {
@@ -462,10 +490,172 @@ function ShopCardMini({ shop, lang }: { shop: Shop; lang: string }) {
 }
 
 // ============================================
+// FLASH SALE CARD - Carte Vente Flash
+// ============================================
+function FlashSaleCard({
+  product,
+  discountPercent,
+  lang,
+  onAddToCart,
+}: {
+  product: FlashSaleProduct;
+  discountPercent: number;
+  lang: string;
+  onAddToCart: () => void;
+}) {
+  const { navigate } = useStore();
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
+
+  const images = JSON.parse(product.images || '[]');
+  const img = images[0] || '/placeholder.png';
+
+  const handleCardClick = () => {
+    navigate('product', { id: product.id, slug: product.slug });
+  };
+
+  const handleAddToCart = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isAdding) return;
+    setIsAdding(true);
+    try {
+      onAddToCart();
+    } finally {
+      setTimeout(() => setIsAdding(false), 800);
+    }
+  };
+
+  return (
+    <div
+      onClick={handleCardClick}
+      className="group relative w-[200px] sm:w-[220px] shrink-0 rounded-xl overflow-hidden border border-rose-200 bg-card cursor-pointer transition-all duration-200 hover:shadow-lg hover:shadow-rose-100 hover:border-rose-300"
+    >
+      {/* Image with rose gradient overlay */}
+      <div className="relative aspect-square overflow-hidden bg-muted">
+        <img
+          src={img}
+          alt={product.name}
+          onLoad={() => setIsImageLoaded(true)}
+          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+            isImageLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        {!isImageLoaded && <div className="absolute inset-0 bg-muted animate-pulse" />}
+        {/* Rose gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-t from-rose-600/30 via-transparent to-transparent" />
+        {/* Discount badge */}
+        <Badge className="absolute top-2 left-2 bg-rose-600 text-white border-0 text-xs font-bold shadow-md">
+          -{discountPercent}%
+        </Badge>
+      </div>
+
+      {/* Content */}
+      <div className="p-3 space-y-2">
+        <p className="text-[11px] text-blue-600 font-medium truncate">
+          {product.seller.shopName}
+        </p>
+        <h3 className="text-sm font-medium text-foreground line-clamp-1 group-hover:text-rose-700 transition-colors">
+          {product.name}
+        </h3>
+
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <span className="text-base font-bold text-rose-600">
+            {formatPrice(product.discountedPrice, lang)}
+          </span>
+          {product.comparePrice && product.comparePrice > product.discountedPrice && (
+            <span className="text-xs text-muted-foreground line-through">
+              {formatPrice(product.comparePrice, lang)}
+            </span>
+          )}
+        </div>
+
+        <Button
+          onClick={handleAddToCart}
+          disabled={isAdding}
+          className="w-full h-9 text-xs gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
+          aria-label={`${lang === 'fr' ? 'Ajouter au panier' : 'Add to cart'} - ${product.name}`}
+        >
+          {isAdding ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <ShoppingCart className="size-3.5" />
+          )}
+          {lang === 'fr' ? 'Ajouter au panier' : 'Add to cart'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ============================================
+// RECENTLY VIEWED CARD - Carte compacte pour produits vus récemment
+// ============================================
+function RecentlyViewedCard({ product, lang }: { product: Product; lang: string }) {
+  const { navigate } = useStore();
+  const [isImageLoaded, setIsImageLoaded] = useState(false);
+
+  const images = JSON.parse(product.images || '[]');
+  const img = images[0] || '/placeholder.png';
+
+  const handleClick = () => {
+    navigate('product', { id: product.id, slug: product.slug });
+  };
+
+  return (
+    <button
+      onClick={handleClick}
+      className="group relative w-[160px] sm:w-[180px] shrink-0 rounded-xl overflow-hidden border bg-card cursor-pointer transition-all duration-200 hover:shadow-md hover:border-blue-300 text-left"
+    >
+      <div className="relative aspect-square overflow-hidden bg-muted">
+        <img
+          src={img}
+          alt={product.name}
+          onLoad={() => setIsImageLoaded(true)}
+          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+            isImageLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+        {!isImageLoaded && <div className="absolute inset-0 bg-muted animate-pulse" />}
+        <div className="absolute top-1.5 right-1.5 size-7 rounded-full bg-white/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+          <Eye className="size-3.5 text-blue-600" />
+        </div>
+      </div>
+      <div className="p-2.5 space-y-1">
+        <h3 className="text-xs font-medium text-foreground line-clamp-1 group-hover:text-blue-700 transition-colors">
+          {product.name}
+        </h3>
+        <p className="text-sm font-bold text-blue-700">
+          {formatPrice(product.price, lang)}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+// ============================================
+// COUNTDOWN TIMER DISPLAY
+// ============================================
+function CountdownDisplay({ seconds, lang }: { seconds: number; lang: string }) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  return (
+    <div className="inline-flex items-center gap-1.5 bg-rose-600 text-white rounded-lg px-3 py-1.5 text-sm font-mono font-bold shadow-md">
+      <Clock className="size-4 animate-pulse" />
+      <span aria-label={lang === 'fr' ? 'Temps restant' : 'Time left'}>
+        {pad(h)}:{pad(m)}:{pad(s)}
+      </span>
+    </div>
+  );
+}
+
+// ============================================
 // MAIN HOME PAGE COMPONENT
 // ============================================
 export default function HomePage() {
-  const { language, navigate, user, addToCart, searchQuery, setSearchQuery } = useStore();
+  const { language, navigate, user, addToCart, searchQuery, setSearchQuery, recentlyViewed, clearRecentlyViewed } = useStore();
   const lang = language;
 
   const [categories, setCategories] = useState<Category[]>([]);
@@ -479,21 +669,45 @@ export default function HomePage() {
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [newsletterLoading, setNewsletterLoading] = useState(false);
 
+  // Flash sales state
+  const [flashSales, setFlashSales] = useState<FlashSale[]>([]);
+  const [flashCountdown, setFlashCountdown] = useState<number>(0);
+
+  // Recently viewed products state
+  const [recentlyViewedProducts, setRecentlyViewedProducts] = useState<Product[]>([]);
+  const [isLoadingRecentlyViewed, setIsLoadingRecentlyViewed] = useState(false);
+
+  // Best sellers state
+  const [bestSellers, setBestSellers] = useState<Product[]>([]);
+  const [isLoadingBestSellers, setIsLoadingBestSellers] = useState(false);
+
   useEffect(() => {
     async function loadData() {
       try {
-        const [catRes, featRes, prodRes, promoRes, shopsRes] = await Promise.all([
+        const [catRes, featRes, prodRes, promoRes, shopsRes, flashRes, bestRes] = await Promise.all([
           fetch('/api/categories').then((r) => r.json()),
           fetch('/api/products/featured').then((r) => r.json()),
           fetch('/api/products?limit=8&sort=createdAt&order=desc').then((r) => r.json()),
           fetch('/api/promotions/active?limit=6').then((r) => r.json()),
           fetch('/api/shops?limit=12').then((r) => r.json()),
+          fetch('/api/flash-sales').then((r) => r.json()).catch(() => ({ success: false })),
+          fetch('/api/products?sort=best-sellers&limit=8').then((r) => r.json()).catch(() => ({ success: false })),
         ]);
         if (catRes.success) setCategories(catRes.data);
         if (featRes.success) setFeaturedProducts(featRes.data);
         if (prodRes.success) setNewProducts(prodRes.data.products || prodRes.data);
         if (promoRes.success && promoRes.data) setActivePromotions(promoRes.data.promotions || []);
         if (shopsRes.success && shopsRes.data) setShops(shopsRes.data);
+        if (flashRes.success && Array.isArray(flashRes.data)) {
+          setFlashSales(flashRes.data);
+          // Initialize countdown from the soonest-ending flash sale
+          if (flashRes.data.length > 0) {
+            setFlashCountdown(flashRes.data[0].timeLeftSeconds);
+          }
+        }
+        if (bestRes.success && bestRes.data?.products) {
+          setBestSellers(bestRes.data.products);
+        }
       } catch (error) {
         console.error('Failed to load home data:', error);
       } finally {
@@ -503,6 +717,55 @@ export default function HomePage() {
     }
     loadData();
   }, []);
+
+  // Countdown timer: update every second until 0
+  useEffect(() => {
+    if (flashSales.length === 0) return;
+    const timer = setInterval(() => {
+      setFlashCountdown((prev) => {
+        if (prev <= 1) {
+          // Refresh flash sales when the timer expires
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [flashSales]);
+
+  // Fetch recently viewed products when the list of IDs changes
+  useEffect(() => {
+    if (!recentlyViewed || recentlyViewed.length === 0) {
+      setRecentlyViewedProducts([]);
+      return;
+    }
+    let cancelled = false;
+    async function loadRecentlyViewed() {
+      setIsLoadingRecentlyViewed(true);
+      try {
+        const ids = recentlyViewed.slice(0, 8).join(',');
+        const res = await fetch(`/api/products?ids=${encodeURIComponent(ids)}&limit=8`);
+        const data = await res.json();
+        if (cancelled) return;
+        if (data.success && data.data?.products) {
+          // Re-sort products to match the localStorage order (most recent first)
+          const orderMap = new Map(recentlyViewed.map((id, idx) => [id, idx]));
+          const sorted = [...data.data.products].sort((a, b) => {
+            const ai = orderMap.has(a.id) ? orderMap.get(a.id)! : 999;
+            const bi = orderMap.has(b.id) ? orderMap.get(b.id)! : 999;
+            return ai - bi;
+          });
+          setRecentlyViewedProducts(sorted);
+        }
+      } catch {
+        // silent
+      } finally {
+        if (!cancelled) setIsLoadingRecentlyViewed(false);
+      }
+    }
+    loadRecentlyViewed();
+    return () => { cancelled = true; };
+  }, [recentlyViewed]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -567,6 +830,38 @@ export default function HomePage() {
     },
     [user, navigate]
   );
+
+  // Flash sale add-to-cart handler - adds the product and shows a sonner toast
+  const handleFlashSaleAddToCart = useCallback(
+    async (product: FlashSaleProduct) => {
+      if (!user) {
+        navigate('auth');
+        return;
+      }
+      try {
+        const success = await addToCart(product.id);
+        if (success) {
+          toast.success(
+            lang === 'fr'
+              ? `${product.name} ajouté au panier !`
+              : `${product.name} added to cart!`
+          );
+        } else {
+          toast.error(lang === 'fr' ? 'Erreur lors de l\'ajout au panier' : 'Failed to add to cart');
+        }
+      } catch {
+        toast.error(lang === 'fr' ? 'Erreur réseau' : 'Network error');
+      }
+    },
+    [user, addToCart, navigate, lang]
+  );
+
+  // Clear all recently viewed products
+  const handleClearRecentlyViewed = useCallback(() => {
+    clearRecentlyViewed();
+    setRecentlyViewedProducts([]);
+    toast.success(lang === 'fr' ? 'Historique effacé' : 'History cleared');
+  }, [clearRecentlyViewed, lang]);
 
   return (
     <div className="flex flex-col">
@@ -704,6 +999,54 @@ export default function HomePage() {
       </section>
 
       {/* ============================================
+          FLASH SALES - Ventes Flash avec compte à rebours
+          ============================================ */}
+      {flashSales.length > 0 && (
+        <section className="bg-gradient-to-br from-rose-50 via-orange-50 to-amber-50 border-y border-rose-100">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+            <div className="flex items-center justify-between mb-6 md:mb-8 gap-4 flex-wrap">
+              <div>
+                <div className="flex items-center gap-2 mb-1">
+                  <Zap className="size-6 text-rose-600" />
+                  <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+                    {lang === 'fr' ? '⚡ Ventes Flash' : '⚡ Flash Sales'}
+                  </h2>
+                  {flashCountdown > 0 && (
+                    <CountdownDisplay seconds={flashCountdown} lang={lang} />
+                  )}
+                </div>
+                <p className="text-muted-foreground text-sm md:text-base">
+                  {lang === 'fr'
+                    ? 'Profitez de offres exclusives à durée limitée !'
+                    : 'Enjoy exclusive limited-time offers!'}
+                </p>
+              </div>
+              <Badge className="bg-rose-100 text-rose-700 border-0 text-xs font-semibold">
+                <Flame className="size-3 mr-1" />
+                {flashSales.reduce((acc, fs) => acc + fs.products.length, 0)}{' '}
+                {lang === 'fr' ? 'produits en promo' : 'deals'}
+              </Badge>
+            </div>
+
+            {/* Horizontal scrollable row */}
+            <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin -mx-1 px-1">
+              {flashSales.flatMap((sale) =>
+                sale.products.map((product) => (
+                  <FlashSaleCard
+                    key={`${sale.id}-${product.id}`}
+                    product={product}
+                    discountPercent={sale.discountPercent}
+                    lang={lang}
+                    onAddToCart={() => handleFlashSaleAddToCart(product)}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ============================================
           FEATURED PRODUCTS
           ============================================ */}
       <section className="bg-muted/30">
@@ -748,6 +1091,115 @@ export default function HomePage() {
             <div className="text-center py-12 text-muted-foreground">
               <ShoppingBag className="size-12 mx-auto mb-3 opacity-50" />
               <p className="font-medium">{t('home.noFeaturedProducts', lang)}</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ============================================
+          RECENTLY VIEWED - Vus récemment
+          ============================================ */}
+      {recentlyViewedProducts.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-12">
+          <div className="flex items-center justify-between mb-6 md:mb-8 gap-4 flex-wrap">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <Eye className="size-5 text-blue-600" />
+                <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+                  {lang === 'fr' ? 'Vus récemment' : 'Recently Viewed'}
+                </h2>
+              </div>
+              <p className="text-muted-foreground text-sm md:text-base">
+                {lang === 'fr'
+                  ? 'Revenez sur les produits que vous avez consultés'
+                  : 'Get back to products you have viewed'}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleClearRecentlyViewed}
+              className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-medium gap-1.5"
+            >
+              <Trash2 className="size-4" />
+              {lang === 'fr' ? 'Tout effacer' : 'Clear all'}
+            </Button>
+          </div>
+
+          {isLoadingRecentlyViewed ? (
+            <div className="flex gap-4 overflow-hidden">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="w-[160px] sm:w-[180px] shrink-0 rounded-xl border bg-card overflow-hidden"
+                >
+                  <div className="aspect-square bg-muted animate-pulse" />
+                  <div className="p-2.5 space-y-2">
+                    <div className="h-3 w-3/4 bg-muted animate-pulse rounded" />
+                    <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin -mx-1 px-1">
+              {recentlyViewedProducts.map((product) => (
+                <RecentlyViewedCard key={product.id} product={product} lang={lang} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ============================================
+          BEST SELLERS - Meilleures ventes
+          ============================================ */}
+      <section className="bg-muted/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
+          <div className="flex items-center justify-between mb-6 md:mb-8 gap-4 flex-wrap">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <Flame className="size-5 text-orange-500" />
+                <h2 className="text-2xl md:text-3xl font-bold text-foreground">
+                  {t('home.bestSellers', lang)}
+                </h2>
+              </div>
+              <p className="text-muted-foreground text-sm md:text-base">
+                {lang === 'fr'
+                  ? 'Les produits les plus populaires chez MarketZone'
+                  : 'The most popular products at MarketZone'}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              onClick={() => navigate('search', { q: '' })}
+              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 font-medium gap-1"
+            >
+              {lang === 'fr' ? 'Voir tout' : 'See all'}
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+
+          {isLoadingBestSellers ? (
+            <ProductGridSkeleton count={8} />
+          ) : bestSellers.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6">
+              {bestSellers.map((product) => (
+                <HomeProductCard
+                  key={product.id}
+                  product={product}
+                  lang={lang}
+                  onAddToCart={() => handleAddToCart(product)}
+                  onAddToWishlist={() => handleAddToWishlist(product)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="text-center py-12 text-muted-foreground">
+              <TrendingUp className="size-12 mx-auto mb-3 opacity-50" />
+              <p className="font-medium">
+                {lang === 'fr' ? 'Aucune vente pour le moment' : 'No sales yet'}
+              </p>
             </div>
           )}
         </div>
